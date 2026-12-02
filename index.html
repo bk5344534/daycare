@@ -555,7 +555,9 @@
     </div>
   </div>
 
-  <!-- JAVASCRIPT & FIREBASE LOGIC -->
+
+  
+<!-- JAVASCRIPT & FIREBASE LOGIC -->
   <script>
     const firebaseConfig = {
       apiKey: "AIzaSyDa3GhpCBYBDtzg73WZHQSwzKbHFasldJk",
@@ -569,6 +571,7 @@
 
     let firebaseDb = null;
     let isFirebaseConnected = false;
+    let isDataLoadedFromFirebase = false; // 💡 서버 데이터 수신 완료 플래그
 
     // 🔒 PIN 및 관리자 암호 (초기 관리자 암호: 2356)
     let systemPin = localStorage.getItem('center_pin_code') || '1234';
@@ -582,7 +585,7 @@
     let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
     let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
 
-    // 파이어베이스 수신 리스너
+    // 💡 파이어베이스 수신 리스너 (새 디바이스 안전 동기화 보완)
     try {
       if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
         firebase.initializeApp(firebaseConfig);
@@ -592,8 +595,9 @@
         firebaseDb.ref('daycare_center_data').on('value', (snapshot) => {
           const data = snapshot.val();
           if (data) {
-            if (data.users && data.users.length > 0) users = data.users;
-            if (data.staff && data.staff.length > 0) staff = data.staff;
+            // 새 디바이스 접속 시 서버 데이터가 존재하면 빈 값 여부와 상관없이 동기화
+            if (data.users) users = data.users;
+            if (data.staff) staff = data.staff;
             if (data.vacationLogs) vacationLogs = data.vacationLogs;
             if (data.paidProgramConfigs) paidProgramConfigs = data.paidProgramConfigs;
             if (data.extraCosts) extraCosts = data.extraCosts;
@@ -601,16 +605,35 @@
             if (data.systemPin) systemPin = data.systemPin;
             if (data.adminPass) adminPass = data.adminPass;
             
-            renderUsersList();
-            renderStaffList();
-            renderVacationCalendar();
-            renderProgramSchedule();
-            renderCostSection();
+            // 새 디바이스의 로컬스토리지에도 최신 데이터 동기화 저장
+            localStorage.setItem('center_users', JSON.stringify(users));
+            localStorage.setItem('center_staff', JSON.stringify(staff));
+            localStorage.setItem('center_vacations', JSON.stringify(vacationLogs));
+            localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
+            localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
+            localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
+            localStorage.setItem('center_pin_code', systemPin);
+            localStorage.setItem('center_admin_pass', adminPass);
           }
+
+          isDataLoadedFromFirebase = true;
+          updateSyncBadgeUI();
+          initScheduleForWeek(currentWeekOffset);
+          renderAllScreens();
         });
       }
     } catch (err) {
       console.warn("Firebase Local Fallback Active", err);
+    }
+
+    // 💡 전체 화면 일괄 렌더링 함수
+    function renderAllScreens() {
+      renderUsersList();
+      renderStaffList();
+      renderVacationCalendar();
+      renderProgramSchedule();
+      renderCostSection();
+      if (typeof selectDay === 'function') selectDay(currentDayIdx);
     }
 
     function checkPinAuto(e) { if (document.getElementById('pinInput').value.length === 4) verifyPin(); }
@@ -625,7 +648,6 @@
         document.getElementById('pinErrorMsg').classList.remove('hidden');
       }
     }
-
     function lockApp() {
       document.getElementById('pinInput').value = '';
       document.getElementById('pinLockScreen').classList.remove('hidden');
