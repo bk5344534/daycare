@@ -124,7 +124,7 @@
           </div>
           <div class="relative mb-4">
             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-sm"></i>
-            <input type="text" id="userSearchInput" oninput="renderUsersList()" placeholder="이용인 이름 또는 비율 검색..." 
+            <input type="text" id="userSearchInput" oninput="renderUsersList()" placeholder="이용인 이름 또는 비율(집중, 2인그룹, 3인그룹) 검색..." 
                    class="w-full pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-xl outline-none focus:border-indigo-500">
           </div>
           <div id="usersListGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
@@ -155,7 +155,7 @@
                 <i class="fa-solid fa-user-tie text-emerald-600"></i> 종사자(제공인력) 및 연차 관리
               </h2>
               <p class="text-xs text-slate-500 mt-0.5">
-                등록 제공인력: <strong id="staffTotalCount" class="text-emerald-600 font-extrabold">11</strong>명 | 입사일 기준 자동 연차 산출
+                등록 제공인력: <strong id="staffTotalCount" class="text-emerald-600 font-extrabold">11</strong>명 | 입사일 기준 자동 연차 산출 (종사자당 최대 3명 매칭)
               </p>
             </div>
             <button onclick="openStaffModal()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-1.5 transition-all">
@@ -302,7 +302,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: USER MODAL (ORDER: SAVE, CANCEL, DELETE) -->
+  <!-- MODAL 2: USER MODAL (SUPPORT RATIO SELECTOR REMOVED) -->
   <div id="userModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -314,23 +314,13 @@
           <label class="block font-bold text-slate-700 mb-1">이름</label>
           <input type="text" id="uName" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">지원 비율</label>
-            <select id="uRatio" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
-              <option value="1:1">1:1 (1인)</option>
-              <option value="1:2">1:2 (2인)</option>
-              <option value="1:4">1:4 (3~4인)</option>
-            </select>
-          </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">이용 상태</label>
-            <select id="uStatus" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
-              <option value="이용중">이용중</option>
-              <option value="휴원">휴원</option>
-              <option value="퇴소">퇴소</option>
-            </select>
-          </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">이용 상태</label>
+          <select id="uStatus" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
+            <option value="이용중">이용중</option>
+            <option value="휴원">휴원</option>
+            <option value="퇴소">퇴소</option>
+          </select>
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">이용시간 설정</label>
@@ -385,7 +375,7 @@
           <input type="date" id="sHireDate" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
         </div>
         <div>
-          <label class="block font-bold text-slate-700 mb-1">담당 이용인 매칭 선택</label>
+          <label class="block font-bold text-slate-700 mb-1">담당 이용인 매칭 선택 (최대 3명)</label>
           <div id="staffUserMatchContainer" class="flex flex-wrap gap-1.5 p-2 bg-slate-50 border border-slate-200 rounded-xl min-h-[60px]"></div>
         </div>
       </div>
@@ -396,7 +386,7 @@
     </div>
   </div>
 
-  <!-- MODAL 3-B: VACATION REGISTRATION (CLEAN RADIO LABELS) -->
+  <!-- MODAL 3-B: VACATION REGISTRATION -->
   <div id="vacationRegisterModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -636,7 +626,6 @@
     const DEFAULT_USERS = Array.from({length: 19}, (_, i) => ({
       id: `u_${i+1}`,
       name: `이용자 ${String(i+1).padStart(2, '0')}`,
-      ratio: i < 3 ? '1:1' : i < 10 ? '1:2' : '1:4',
       status: '이용중',
       hoursType: i === 0 ? '09~15' : i === 1 ? '12~17' : i === 2 ? '기타' : '09~17',
       customSchedule: {
@@ -739,8 +728,25 @@
     }
 
     // =========================================================================
-    // 👤 [기능 1] 이용인 관리 (등록, 수정, 삭제 및 제공인력 자동 매칭 해제)
+    // 👤 [기능 1] 이용인 관리 (등록, 수정, 삭제, 지원비율 자동계산 및 제공인력 매칭 해제)
     // =========================================================================
+    /**
+     * 이용인 지원비율 자동 산출 (종사자 매칭 인원수 기준)
+     * - 1명 매칭 -> '집중'
+     * - 2명 매칭 -> '2인그룹'
+     * - 3명 매칭 -> '3인그룹'
+     * - 미매칭 -> '미배정'
+     */
+    function getUserRatioText(userName) {
+      const assignedStaff = staff.find(s => (s.matchedUsers || []).includes(userName));
+      if (!assignedStaff) return '미배정';
+      const count = (assignedStaff.matchedUsers || []).length;
+      if (count === 1) return '집중';
+      if (count === 2) return '2인그룹';
+      if (count === 3) return '3인그룹';
+      return `${count}인그룹`;
+    }
+
     function setUserFilter(filter) {
       userFilter = filter;
       document.getElementById('btnFilterActive').className = filter === 'active' ? 'px-3 py-1.5 rounded-lg bg-white shadow-sm text-indigo-700 font-bold' : 'px-3 py-1.5 rounded-lg text-slate-500 hover:text-slate-800 font-bold';
@@ -757,17 +763,31 @@
       document.getElementById('userActiveCount').innerText = activeList.length;
 
       let filtered = userFilter === 'active' ? activeList : users;
-      if (query) filtered = filtered.filter(u => u.name.toLowerCase().includes(query) || u.ratio.includes(query));
+      if (query) {
+        filtered = filtered.filter(u => 
+          u.name.toLowerCase().includes(query) || 
+          getUserRatioText(u.name).includes(query)
+        );
+      }
 
       grid.innerHTML = filtered.map(u => {
         const staffAssigned = staff.find(s => (s.matchedUsers || []).includes(u.name))?.name || '미매칭';
+        const autoRatio = getUserRatioText(u.name);
         let hoursDesc = u.hoursType;
         if (u.hoursType === '기타') hoursDesc = '기타(맞춤)';
+        
+        // 지원비율별 뱃지 스타일 정의
+        let badgeClass = "bg-indigo-100 text-indigo-800 font-bold";
+        if (autoRatio === '집중') badgeClass = "bg-rose-100 text-rose-800 font-black";
+        else if (autoRatio === '2인그룹') badgeClass = "bg-indigo-100 text-indigo-800 font-bold";
+        else if (autoRatio === '3인그룹') badgeClass = "bg-amber-100 text-amber-800 font-bold";
+        else if (autoRatio === '미배정') badgeClass = "bg-slate-100 text-slate-500 font-medium";
+
         return `
           <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm space-y-1 relative">
             <div class="flex justify-between items-center">
               <h4 class="font-black text-sm text-slate-900">${u.name} <span class="text-xs text-slate-400 font-semibold">(${u.status})</span></h4>
-              <span class="bg-indigo-100 text-indigo-800 text-xs font-black px-2 py-0.5 rounded">${u.ratio}</span>
+              <span class="${badgeClass} text-xs px-2 py-0.5 rounded">${autoRatio}</span>
             </div>
             <p class="text-xs text-slate-600"><i class="fa-regular fa-clock text-indigo-500"></i> 시간: ${hoursDesc}</p>
             <p class="text-xs text-slate-600"><i class="fa-solid fa-car text-indigo-500"></i> 송영: ${u.transport || '미이용'}</p>
@@ -781,10 +801,9 @@
     let editingUserId = null;
     function openUserModal(id = null) {
       editingUserId = id;
-      const u = users.find(x => x.id === id) || { name: '', ratio: '1:2', status: '이용중', hoursType: '09~17', transport: '이용', customSchedule: {} };
+      const u = users.find(x => x.id === id) || { name: '', status: '이용중', hoursType: '09~17', transport: '이용', customSchedule: {} };
       document.getElementById('userModalTitle').innerText = id ? '이용인 정보 수정' : '이용인 신규 등록';
       document.getElementById('uName').value = u.name;
-      document.getElementById('uRatio').value = u.ratio;
       document.getElementById('uStatus').value = u.status;
       document.getElementById('uHoursType').value = u.hoursType || '09~17';
       
@@ -830,7 +849,6 @@
     function saveUserModal() {
       const name = document.getElementById('uName').value.trim();
       if (!name) return alert('이름을 입력하세요.');
-      const ratio = document.getElementById('uRatio').value;
       const status = document.getElementById('uStatus').value;
       const hoursType = document.getElementById('uHoursType').value;
       const transport = document.querySelector('input[name="uTransport"]:checked')?.value || '이용';
@@ -845,9 +863,9 @@
 
       if (editingUserId) {
         const target = users.find(x => x.id === editingUserId);
-        Object.assign(target, { name, ratio, status, hoursType, transport, customSchedule });
+        Object.assign(target, { name, status, hoursType, transport, customSchedule });
       } else {
-        users.push({ id: `u_${Date.now()}`, name, ratio, status, hoursType, transport, customSchedule });
+        users.push({ id: `u_${Date.now()}`, name, status, hoursType, transport, customSchedule });
       }
       saveAll();
       closeUserModal();
@@ -856,28 +874,28 @@
 
     /**
      * 🗑️ 이용인 삭제 처리
-     * - 이용인 데이터 삭제
-     * - 종사자 매칭 목록에서도 해당 이용인 이름 자동 제거 연동
+     * - 이용인 데이터 완전 제거
+     * - 종사자 매칭 데이터(matchedUsers)에서도 해당 이름 제거 연동
      */
     function deleteUserModal() {
       if (!editingUserId) return;
       const targetUser = users.find(x => x.id === editingUserId);
       if (!targetUser) return;
 
-      if (confirm(`'${targetUser.name}' 이용인 정보 및 기초데이터를 삭제하시겠습니까?\n(담당 제공인력의 매칭 정보에서도 자동으로 삭제됩니다.)`)) {
+      if (confirm(`'${targetUser.name}' 이용인 정보를 정말 삭제하시겠습니까?\n(담당 제공인력의 매칭 목록에서도 자동으로 제거됩니다.)`)) {
         const targetName = targetUser.name;
 
-        // 1. 이용인 데이터 배열에서 삭제
+        // 1. 이용인 데이터 삭제
         users = users.filter(x => x.id !== editingUserId);
 
-        // 2. 종사자 매칭 목록에서도 삭제할 이용인 이름 자동 제외
+        // 2. 종사자 매칭 목록에서 해당 이용인 자동 제거
         staff.forEach(s => {
-          if (s.matchedUsers && s.matchedUsers.includes(targetName)) {
+          if (Array.isArray(s.matchedUsers)) {
             s.matchedUsers = s.matchedUsers.filter(uName => uName !== targetName);
           }
         });
 
-        // 3. 로컬/파이어베이스 저장 및 전체 뷰 즉시 새로고침
+        // 3. 동기화 및 뷰 즉시 새로고침
         saveAll();
         closeUserModal();
         renderUsersList();
@@ -888,7 +906,7 @@
     function editUser(id) { openUserModal(id); }
 
     // =========================================================================
-    // 👔 [기능 2] 종사자 관리 및 연차/휴가 현황
+    // 👔 [기능 2] 종사자 관리 및 연차/휴가 현황 (최대 3명 매칭 제한)
     // =========================================================================
     function calcLeaveStats(hireDateStr) {
       if (!hireDateStr) return { total: 15, expire: '2028-01-01' };
@@ -972,8 +990,19 @@
       }).join('');
     }
 
+    /**
+     * 종사자 매칭 이용인 토글 (최대 3명 제한)
+     */
     function toggleStaffUserMatch(uName) {
-      tempStaffMatchedUsers = tempStaffMatchedUsers.includes(uName) ? tempStaffMatchedUsers.filter(n => n !== uName) : [...tempStaffMatchedUsers, uName];
+      if (tempStaffMatchedUsers.includes(uName)) {
+        tempStaffMatchedUsers = tempStaffMatchedUsers.filter(n => n !== uName);
+      } else {
+        if (tempStaffMatchedUsers.length >= 3) {
+          alert('종사자 1인당 담당 이용인은 최대 3명까지만 매칭 가능합니다.');
+          return;
+        }
+        tempStaffMatchedUsers.push(uName);
+      }
       renderStaffUserChips();
     }
 
@@ -1513,7 +1542,7 @@
 
     function openUserScheduleModal() {
       const select = document.getElementById('scheduleUserSelect');
-      select.innerHTML = users.map(u => `<option value="${u.name}">${u.name} (${u.ratio})</option>`).join('');
+      select.innerHTML = users.map(u => `<option value="${u.name}">${u.name} (${getUserRatioText(u.name)})</option>`).join('');
       renderIndividualSchedule();
       document.getElementById('userScheduleModal').classList.remove('hidden');
     }
