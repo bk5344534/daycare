@@ -2,6 +2,7 @@
 // [1번 모듈] 환경 설정, 글로벌 데이터 상태 & 파이어베이스 동기화
 // =========================================================================
 
+// 📌 1-1. Firebase 데이터베이스 설정 정보
 const firebaseConfig = {
   apiKey: "AIzaSyDa3GhpCBYBDtzg73WZHQSwzKbHFasldJk",
   authDomain: "daycare-app-fdce7.firebaseapp.com",
@@ -16,9 +17,11 @@ let firebaseDb = null;
 let isFirebaseConnected = false;
 let isDataLoadedFromFirebase = false;
 
+// 📌 1-2. 시스템 PIN 및 관리자 암호 로컬스토리지 로드
 let systemPin = localStorage.getItem('center_pin_code') || '1234';
 let adminPass = localStorage.getItem('center_admin_pass') || '2356';
 
+// 📌 1-3. 주요 핵심 전역 데이터 배열 및 객체 초기화
 let users = JSON.parse(localStorage.getItem('center_users')) || [];
 let staff = JSON.parse(localStorage.getItem('center_staff')) || [];
 let vacationLogs = JSON.parse(localStorage.getItem('center_vacations')) || [];
@@ -26,6 +29,7 @@ let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs'))
 let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
 let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
 
+// 📌 1-4. Firebase 실시간 데이터베이스 초기화 및 자동 리스너(on) 연결
 try {
   if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
     firebase.initializeApp(firebaseConfig);
@@ -64,8 +68,10 @@ try {
   console.warn("Firebase Local Fallback Active", err);
 }
 
+// 📌 1-5. PIN 입력창 4자리 자동 감지 후 검증 실행
 function checkPinAuto(e) { if (document.getElementById('pinInput').value.length === 4) verifyPin(); }
 
+// 📌 1-6. 입력한 PIN 번호 일치 여부 검증 및 앱 잠금 해제
 function verifyPin() {
   const input = document.getElementById('pinInput').value;
   if (input === systemPin) {
@@ -77,20 +83,24 @@ function verifyPin() {
   }
 }
 
+// 📌 1-7. 앱 즉시 잠금 처리
 function lockApp() {
   document.getElementById('pinInput').value = '';
   document.getElementById('pinLockScreen').classList.remove('hidden');
   document.getElementById('appContent').classList.add('hidden');
 }
 
+// 📌 1-8. PIN 번호 변경 모달 열기
 function openChangePinModal() {
   document.getElementById('adminPassInput').value = '';
   document.getElementById('newPinInput').value = '';
   document.getElementById('changePinModal').classList.remove('hidden');
 }
 
+// 📌 1-9. PIN 번호 변경 모달 닫기
 function closeChangePinModal() { document.getElementById('changePinModal').classList.add('hidden'); }
 
+// 📌 1-10. 관리자 암호 확인 후 새 PIN 번호 저장
 function saveNewPin() {
   const adminInput = document.getElementById('adminPassInput').value;
   const nextPin = document.getElementById('newPinInput').value;
@@ -109,6 +119,7 @@ const _now = new Date();
 let calYear = _now.getFullYear(), calMonth = _now.getMonth() + 1;
 let costYear = _now.getFullYear(), costMonth = _now.getMonth() + 1;
 
+// 📌 1-11. 주차 산정을 위한 기준월요일(BASE_MONDAY) 기준 앵커 계산
 const BASE_MONDAY = new Date(2027, 0, 4); 
 const _todayDay = _now.getDay(); 
 const _diffToMon = (_todayDay === 0 ? -6 : 1 - _todayDay);
@@ -127,6 +138,7 @@ const TIME_SLOTS = [
 ];
 const DAY_NAMES = ['월', '화', '수', '목', '금'];
 
+// 📌 1-12. DOM 로드 완료 시 초기 화면 렌더링 호출
 window.addEventListener('DOMContentLoaded', () => {
   updateSyncBadgeUI();
   if (!isFirebaseConnected) {
@@ -135,6 +147,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+// 📌 1-13. 애플리케이션 내 모든 탭 화면 일괄 렌더링
 function renderAllScreens() {
   renderUsersList();
   renderStaffList();
@@ -144,6 +157,7 @@ function renderAllScreens() {
   if (typeof selectDay === 'function') selectDay(currentDayIdx);
 }
 
+// 📌 1-14. 상단 네트워크 배지 UI (🟢 연동 / 🟡 로컬) 업데이트
 function updateSyncBadgeUI() {
   const badge = document.getElementById('syncBadge');
   const text = document.getElementById('syncBadgeText');
@@ -156,6 +170,7 @@ function updateSyncBadgeUI() {
   }
 }
 
+// 📌 1-15. 로컬스토리지 및 파이어베이스 데이터 전체 저장
 function saveAll() {
   localStorage.setItem('center_users', JSON.stringify(users));
   localStorage.setItem('center_staff', JSON.stringify(staff));
@@ -173,6 +188,7 @@ function saveAll() {
   }
 }
 
+// 📌 1-16. 메인 네비게이션 탭 전환 처리
 function switchMainTab(tabName) {
   document.querySelectorAll('.main-section').forEach(el => el.classList.add('hidden'));
   document.querySelectorAll('nav button').forEach(btn => {
@@ -189,6 +205,7 @@ function switchMainTab(tabName) {
 // [2번 모듈] 이용인 관리 (Users)
 // =========================================================================
 
+// 📌 2-1. 이용인의 담당 교사 배정 수 기반 비율 텍스트(집중, 2인그룹 등) 반환
 function getUserRatioText(userName) {
   const assignedStaff = staff.find(s => (s.matchedUsers || []).includes(userName));
   if (!assignedStaff) return '미배정';
@@ -199,6 +216,7 @@ function getUserRatioText(userName) {
   return `${count}인그룹`;
 }
 
+// 📌 2-2. 이용인 필터(이용중 / 전체) 설정
 function setUserFilter(filter) {
   userFilter = filter;
   document.getElementById('btnFilterActive').className = filter === 'active' ? 'px-4 py-2 rounded-lg bg-white shadow-2xs text-blue-700 font-black' : 'px-4 py-2 rounded-lg text-slate-500 hover:text-slate-800 font-bold';
@@ -206,6 +224,7 @@ function setUserFilter(filter) {
   renderUsersList();
 }
 
+// 📌 2-3. 이용인 목록 카드 그리드 UI 렌더링
 function renderUsersList() {
   const grid = document.getElementById('usersListGrid');
   const query = (document.getElementById('userSearchInput')?.value || '').toLowerCase();
@@ -258,6 +277,7 @@ function renderUsersList() {
 
 let editingUserId = null;
 
+// 📌 2-4. 이용인 등록 및 수정 모달창 열기
 function openUserModal(id = null) {
   editingUserId = id;
   const todayStr = new Date().toISOString().split('T')[0];
@@ -283,8 +303,10 @@ function openUserModal(id = null) {
   document.getElementById('userModal').classList.remove('hidden');
 }
 
+// 📌 2-5. 이용인 등록 및 수정 모달창 닫기
 function closeUserModal() { document.getElementById('userModal').classList.add('hidden'); }
 
+// 📌 2-6. 시간 구분이 '기타'인 경우 요일별 커스텀 체크박스 UI 표시/숨김
 function toggleCustomScheduleUI(savedSchedule = null) {
   const type = document.getElementById('uHoursType').value;
   const box = document.getElementById('customScheduleBox');
@@ -309,6 +331,7 @@ function toggleCustomScheduleUI(savedSchedule = null) {
   }
 }
 
+// 📌 2-7. 날짜 입력 스트링을 YYYY-MM-DD 포맷으로 변환
 function formatDateString(str) {
   if (!str) return '';
   const cleaned = str.replace(/[^0-9]/g, '');
@@ -318,6 +341,7 @@ function formatDateString(str) {
   return str;
 }
 
+// 📌 2-8. 이용인 신규 등록 및 수정 정보 저장
 function saveUserModal() {
   const name = document.getElementById('uName').value.trim();
   if (!name) return alert('이름을 입력하세요.');
@@ -347,6 +371,7 @@ function saveUserModal() {
   renderProgramSchedule();
 }
 
+// 📌 2-9. 이용인 삭제 및 종사자 매칭 연결 정보 해제
 function deleteUserModal() {
   if (!editingUserId) return;
   const targetUser = users.find(x => x.id === editingUserId);
@@ -370,12 +395,14 @@ function deleteUserModal() {
   }
 }
 
+// 📌 2-10. 이용인 수정 편의를 위한 래퍼 함수
 function editUser(id) { openUserModal(id); }
 
 // =========================================================================
 // [3번 모듈] 제공인력 & 연차/휴가 관리 (Staff & Vacation)
 // =========================================================================
 
+// 📌 3-1. 입사일 기준 발생 연차 및 사용 만료일 계산
 function calcLeaveStats(hireDateStr) {
   if (!hireDateStr) return { total: 15, expire: '2028-01-01' };
   const hire = new Date(hireDateStr);
@@ -397,6 +424,7 @@ function calcLeaveStats(hireDateStr) {
   return { total, expire };
 }
 
+// 📌 3-2. 제공인력 목록 및 연차 현황 카드 그리드 UI 렌더링
 function renderStaffList() {
   const grid = document.getElementById('staffListGrid');
   document.getElementById('staffTotalCount').innerText = staff.length;
@@ -441,6 +469,7 @@ function renderStaffList() {
 let editingStaffId = null;
 let tempStaffMatchedUsers = [];
 
+// 📌 3-3. 종사자 등록 및 수정 모달창 열기
 function openStaffModal(id = null) {
   editingStaffId = id;
   const s = staff.find(x => x.id === id) || { name: '', phone: '', hireDate: '2025-03-01', matchedUsers: [] };
@@ -458,8 +487,10 @@ function openStaffModal(id = null) {
   document.getElementById('staffModal').classList.remove('hidden');
 }
 
+// 📌 3-4. 종사자 모달창 닫기
 function closeStaffModal() { document.getElementById('staffModal').classList.add('hidden'); }
 
+// 📌 3-5. 종사자 모달 내부 매칭 이용인 선택 칩 버튼들 렌더링
 function renderStaffUserChips() {
   const container = document.getElementById('staffUserMatchContainer');
   container.innerHTML = users.map(u => {
@@ -468,6 +499,7 @@ function renderStaffUserChips() {
   }).join('');
 }
 
+// 📌 3-6. 종사자 담당 이용인 매칭 토글 (최대 3명 제약 검증)
 function toggleStaffUserMatch(uName) {
   if (tempStaffMatchedUsers.includes(uName)) {
     tempStaffMatchedUsers = tempStaffMatchedUsers.filter(n => n !== uName);
@@ -481,6 +513,7 @@ function toggleStaffUserMatch(uName) {
   renderStaffUserChips();
 }
 
+// 📌 3-7. 종사자 신규 등록 및 수정 정보 저장
 function saveStaffModal() {
   const name = document.getElementById('sName').value.trim();
   if (!name) return alert('이름을 입력하세요.');
@@ -500,6 +533,7 @@ function saveStaffModal() {
   renderProgramSchedule();
 }
 
+// 📌 3-8. 종사자 정보 및 연차 내역 삭제
 function deleteStaffModal() {
   if (!editingStaffId) return;
   const targetStaff = staff.find(x => x.id === editingStaffId);
@@ -519,10 +553,12 @@ function deleteStaffModal() {
   }
 }
 
+// 📌 3-9. 종사자 수정 호출 래퍼 함수
 function editStaff(id) { openStaffModal(id); }
 
 let curVacStaffName = '';
 
+// 📌 3-10. 휴가 등록 모달창 열기
 function openVacationModal(sName) {
   curVacStaffName = sName;
   document.getElementById('vacTargetStaffName').innerText = `${sName} 선생님 휴가 등록`;
@@ -531,8 +567,10 @@ function openVacationModal(sName) {
   document.getElementById('vacationRegisterModal').classList.remove('hidden');
 }
 
+// 📌 3-11. 휴가 등록 모달창 닫기
 function closeVacationModal() { document.getElementById('vacationRegisterModal').classList.add('hidden'); }
 
+// 📌 3-12. 휴가 신규 등록 내역 저장
 function saveVacationModal() {
   const date = document.getElementById('vacDate').value.trim();
   if (!date) return alert('날짜를 입력하세요.');
@@ -546,6 +584,7 @@ function saveVacationModal() {
   renderVacationCalendar();
 }
 
+// 📌 3-13. 휴가 사용 상세 내역 모달창 열기
 function openVacationHistoryModal(sName) {
   curVacStaffName = sName;
   const s = staff.find(x => x.name === sName);
@@ -569,8 +608,10 @@ function openVacationHistoryModal(sName) {
   document.getElementById('vacationHistoryModal').classList.remove('hidden');
 }
 
+// 📌 3-14. 휴가 내역 모달창 닫기
 function closeVacationHistoryModal() { document.getElementById('vacationHistoryModal').classList.add('hidden'); }
 
+// 📌 3-15. 휴가 내역 취소 및 삭제
 function cancelVacation(vId) {
   if (confirm('해당 휴가 등록을 취소하시겠습니까?')) {
     vacationLogs = vacationLogs.filter(v => v.id !== vId);
@@ -581,6 +622,7 @@ function cancelVacation(vId) {
   }
 }
 
+// 📌 3-16. 연차 달력 월 변경 (이전달 / 다음달)
 function changeCalMonth(dir) {
   calMonth += dir;
   if (calMonth < 1) { calMonth = 12; calYear -= 1; }
@@ -588,6 +630,7 @@ function changeCalMonth(dir) {
   renderVacationCalendar();
 }
 
+// 📌 3-17. 연차 및 휴가 달력 그리드 UI 렌더링
 function renderVacationCalendar() {
   document.getElementById('calMonthTitle').innerText = `${calYear}년 ${calMonth}월`;
   const container = document.getElementById('staffVacationCalendar');
@@ -614,6 +657,7 @@ function renderVacationCalendar() {
 // [4번 모듈] 주간 프로그램 관리 (Program Schedules)
 // =========================================================================
 
+// 📌 4-1. 오프셋(offset) 기반 특정 주차의 년, 월, 주차 번호 및 날짜 배열 계산
 function getWeekInfo(offset) {
   const targetMonday = new Date(BASE_MONDAY.getTime() + offset * 7 * 24 * 60 * 60 * 1000);
   const targetFriday = new Date(targetMonday.getTime() + 4 * 24 * 60 * 60 * 1000);
@@ -659,6 +703,7 @@ function getWeekInfo(offset) {
   };
 }
 
+// 📌 4-2. 지정한 주차의 시간표 데이터가 없을 경우 기본 템플릿 구조 생성
 function initScheduleForWeek(offset) {
   if (!weeklySchedules[offset]) {
     weeklySchedules[offset] = Array.from({length: 5}, (_, dayIdx) => ({
@@ -677,6 +722,7 @@ function initScheduleForWeek(offset) {
   }
 }
 
+// 📌 4-3. 주차 변경 (지난주 / 다음주 이동)
 function changeWeek(dir) {
   currentWeekOffset += dir;
   initScheduleForWeek(currentWeekOffset);
@@ -685,6 +731,7 @@ function changeWeek(dir) {
   renderCostSection();
 }
 
+// 📌 4-4. 요일별 탭 및 휴무 체크박스 렌더링
 function renderProgramWeekHeader() {
   const info = getWeekInfo(currentWeekOffset);
   document.getElementById('currentWeekTitle').innerText = info.title;
@@ -716,6 +763,7 @@ function renderProgramWeekHeader() {
   }).join('');
 }
 
+// 📌 4-5. 요일별 센터 휴무 여부 체크 처리
 function toggleDayOff(dayIdx, checked) {
   initScheduleForWeek(currentWeekOffset);
   weeklySchedules[currentWeekOffset][dayIdx].isOffDay = checked;
@@ -725,12 +773,14 @@ function toggleDayOff(dayIdx, checked) {
   renderCostSection();
 }
 
+// 📌 4-6. 특정 요일 선택
 function selectDay(idx) {
   currentDayIdx = idx;
   renderProgramWeekHeader();
   renderProgramSchedule();
 }
 
+// 📌 4-7. 이용인의 이용시간 및 시작일 기준 특정 타임슬롯 출석 여부 판별
 function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   if (u.status !== '이용중') return false;
   
@@ -747,6 +797,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
+// 📌 4-8. 선택된 요일의 타임슬롯별(오전, 오후1, 오후2) A, B, C 그룹 카드의 프로그램 일정 렌더링
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -874,6 +925,7 @@ function renderProgramSchedule() {
 let editingSlotIdx = null, editingGroupIdx = null;
 let tempGroupStaffNames = [];
 
+// 📌 4-9. 특정 그룹의 프로그램 내용 및 담당 종사자 배정 수정 모달창 열기
 function openEditGroupModal(slotIdx, gIdx) {
   editingSlotIdx = slotIdx;
   editingGroupIdx = gIdx;
@@ -897,8 +949,10 @@ function openEditGroupModal(slotIdx, gIdx) {
   document.getElementById('editModal').classList.remove('hidden');
 }
 
+// 📌 4-10. 그룹 프로그램 수정 모달창 닫기
 function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
 
+// 📌 4-11. 그룹 수정 모달 내부 매칭 가능한 제공인력 리스트 렌더링 (타 그룹에 중복 선택된 제공인력 비활성화)
 function renderModalMatchingGroups() {
   const container = document.getElementById('modalMatchingGroupsContainer');
   const dayName = DAY_NAMES[currentDayIdx];
@@ -954,11 +1008,13 @@ function renderModalMatchingGroups() {
   }).join('');
 }
 
+// 📌 4-12. 모달 내 제공인력 배정 체크박스 토글
 function toggleModalMatchingGroup(sName) {
   tempGroupStaffNames = tempGroupStaffNames.includes(sName) ? tempGroupStaffNames.filter(n => n !== sName) : [...tempGroupStaffNames, sName];
   renderModalMatchingGroups();
 }
 
+// 📌 4-13. 수정된 그룹 프로그램 정보 및 배정 제공인력 저장
 function saveGroupModal() {
   if (editingSlotIdx === null || editingGroupIdx === null) return;
 
@@ -977,6 +1033,7 @@ function saveGroupModal() {
   renderCostSection();
 }
 
+// 📌 4-14. 지난주 주간 시간표 데이터 그대로 복사해오기
 function copyPreviousWeek() {
   if (confirm('지난주 시간표를 그대로 복사해오시겠습니까?')) {
     initScheduleForWeek(currentWeekOffset - 1);
@@ -991,6 +1048,7 @@ function copyPreviousWeek() {
 // [5번 모듈] 비용 관리 & 기타 지출 (Cost & Expenses)
 // =========================================================================
 
+// 📌 5-1. 비용 관리 연월 변경 (이전달 / 다음달)
 function changeCostMonth(dir) {
   costMonth += dir;
   if (costMonth < 1) { costMonth = 12; costYear -= 1; }
@@ -998,7 +1056,7 @@ function changeCostMonth(dir) {
   renderCostSection();
 }
 
-// 📌 월별 및 휴무 제외 정확한 비용 집계 로직 (중복 괄호 수정 완료)
+// 📌 5-2. 선택 월별 유료 프로그램 자동 집계 및 해당 월 기타 지출 내역 합산 렌더링
 function renderCostSection() {
   document.getElementById('costMonthTitle').innerText = `${costYear}년 ${costMonth}월 지출 관리`;
 
@@ -1101,6 +1159,7 @@ function renderCostSection() {
 
 let curConfigProgName = '', curConfigProgCount = 0;
 
+// 📌 5-3. 프로그램 산정 방식(정액형, 재료비형, 체험비형) 설정 모달창 열기
 function openPaidCostModal(pName, count) {
   curConfigProgName = pName;
   curConfigProgCount = count;
@@ -1115,8 +1174,10 @@ function openPaidCostModal(pName, count) {
   document.getElementById('paidProgCostModal').classList.remove('hidden');
 }
 
+// 📌 5-4. 프로그램 비용 설정 모달창 닫기
 function closePaidCostModal() { document.getElementById('paidProgCostModal').classList.add('hidden'); }
 
+// 📌 5-5. 산정 방식 타입 선택에 따른 세부 금액/인원 입력 폼 렌더링
 function renderCostInputs(cfgData = null) {
   const type = document.querySelector('input[name="costType"]:checked').value;
   const container = document.getElementById('costInputsContainer');
@@ -1164,6 +1225,7 @@ function renderCostInputs(cfgData = null) {
   calcPredictedCost();
 }
 
+// 📌 5-6. 모달 내부 예측 월 합계 금액 실시간 계산
 function calcPredictedCost() {
   const type = document.querySelector('input[name="costType"]:checked').value;
   let total = 0;
@@ -1183,6 +1245,7 @@ function calcPredictedCost() {
   document.getElementById('predictedMonthlyCost').innerText = `${total.toLocaleString()} 원`;
 }
 
+// 📌 5-7. 프로그램 지출 단가 및 옵션 설정 저장
 function savePaidCostModal() {
   const type = document.querySelector('input[name="costType"]:checked').value;
   paidProgramConfigs[curConfigProgName] = {
@@ -1197,12 +1260,13 @@ function savePaidCostModal() {
   renderCostSection();
 }
 
+// 📌 5-8. 기타 지출 신규 등록 팝업 실행 (현재 비용관리 선택월 1일 날짜 자동 매깅)
 function openAddExtraCostModal() {
   const item = prompt('지출 항목명을 입력하세요');
   if (!item) return;
-  const price = Number(prompt('단가를 입력하세요 (원 - 5,000원 단위)', '5000'));
+  const price = Number(prompt('단가를 입력하세요 ', '10000'));
   if (!price) return;
-  const qty = Number(prompt('수량을 입력하세요', '10')) || 1;
+  const qty = Number(prompt('수량을 입력하세요', '1')) || 1;
 
   const dateStr = `${costYear}-${String(costMonth).padStart(2, '0')}-01`;
 
@@ -1220,6 +1284,7 @@ function openAddExtraCostModal() {
 
 let editingExtraCostId = null;
 
+// 📌 5-9. 기타 지출 항목 수정 모달창 열기
 function openEditExtraCostModal(id) {
   editingExtraCostId = id;
   const c = extraCosts.find(x => x.id === id);
@@ -1232,10 +1297,12 @@ function openEditExtraCostModal(id) {
   document.getElementById('editExtraCostModal').classList.remove('hidden');
 }
 
+// 📌 5-10. 기타 지출 수정 모달창 닫기
 function closeEditExtraCostModal() {
   document.getElementById('editExtraCostModal').classList.add('hidden');
 }
 
+// 📌 5-11. 수정된 기타 지출 항목 정보 저장
 function saveEditExtraCostModal() {
   if (!editingExtraCostId) return;
   const c = extraCosts.find(x => x.id === editingExtraCostId);
@@ -1260,6 +1327,7 @@ function saveEditExtraCostModal() {
   renderCostSection();
 }
 
+// 📌 5-12. 기타 지출 항목 삭제 처리
 function deleteExtraCostFromModal() {
   if (!editingExtraCostId) return;
   if (confirm('해당 지출 내역을 삭제하시겠습니까?')) {
@@ -1274,6 +1342,7 @@ function deleteExtraCostFromModal() {
 // [6번 모듈] 이용자별 개별 주간 일정 모달 (Individual User Schedule)
 // =========================================================================
 
+// 📌 6-1. 특정 이용자별 개별 주간 일정 조회 모달창 열기
 function openUserScheduleModal() {
   const select = document.getElementById('scheduleUserSelect');
   select.innerHTML = users.map(u => `<option value="${u.name}">${u.name} (${getUserRatioText(u.name)})</option>`).join('');
@@ -1281,8 +1350,10 @@ function openUserScheduleModal() {
   document.getElementById('userScheduleModal').classList.remove('hidden');
 }
 
+// 📌 6-2. 이용자별 개별 일정 조회 모달창 닫기
 function closeUserScheduleModal() { document.getElementById('userScheduleModal').classList.add('hidden'); }
 
+// 📌 6-3. 선택된 이용자의 주간(월~금) 프로그램 참여 일정 추출 및 렌더링
 function renderIndividualSchedule() {
   const userName = document.getElementById('scheduleUserSelect').value;
   const container = document.getElementById('userWeeklyScheduleContent');
