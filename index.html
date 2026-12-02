@@ -1,217 +1,611 @@
-.hidden { display: none !important; }
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>행복 주간활동센터 통합 관리 시스템</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-10 antialiased selection:bg-indigo-500 selection:text-white">
 
-/* PIN LOCK OVERLAY */
-#pinLockScreen { position: fixed; inset: 0; background: #1e1b4b; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; }
-.pin-card { background: #ffffff; border-radius: 24px; max-width: 360px; width: 100%; padding: 32px 24px; text-align: center; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); }
-.pin-icon { width: 64px; height: 64px; background: #e0e7ff; color: #4338ca; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 28px; margin: 0 auto 16px; }
-.pin-title { font-size: 20px; font-weight: 800; color: #111827; margin-bottom: 4px; }
-.pin-sub { font-size: 12px; color: #6b7280; margin-bottom: 24px; }
-.pin-input { width: 160px; text-align: center; font-size: 28px; font-weight: 900; letter-spacing: 8px; padding: 10px; border: 2px solid #a5b4fc; border-radius: 12px; background: #f5f3ff; margin-bottom: 12px; outline: none; }
-.pin-input:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2); }
-.pin-error { font-size: 12px; color: #dc2626; font-weight: 700; margin-bottom: 12px; }
-.btn-primary { width: 100%; padding: 14px; background: #4f46e5; color: #ffffff; font-size: 14px; font-weight: 700; border: none; border-radius: 12px; cursor: pointer; transition: background 0.2s; }
-.btn-primary:hover { background: #4338ca; }
-
-/* HEADER & NAVIGATION */
-header { position: sticky; top: 0; z-index: 100; background: #4338ca; color: #ffffff; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
-.header-top { max-width: 1100px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
-.logo-area { display: flex; align-items: center; gap: 10px; }
-.logo-icon { background: #ffffff; color: #4338ca; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900; }
-.logo-title { font-size: 16px; font-weight: 800; line-height: 1.2; }
-.logo-sub { font-size: 10px; color: #c7d2fe; }
-.header-btns { display: flex; gap: 6px; }
-.btn-sm-header { font-size: 11px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.15); color: #ffffff; font-weight: 600; cursor: pointer; }
-.btn-sm-header:hover { background: rgba(0,0,0,0.3); }
-
-.nav-tabs { background: #3730a3; border-top: 1px solid rgba(255,255,255,0.1); }
-.nav-tabs-inner { max-width: 1100px; margin: 0 auto; display: flex; }
-.tab-btn { flex: 1; padding: 12px 4px; text-align: center; border: none; background: transparent; color: #c7d2fe; font-size: 13px; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent; display: flex; align-items: center; justify-content: center; gap: 6px; }
-.tab-btn.active { color: #fde047; border-bottom-color: #fde047; font-weight: 800; }
-
-/* MAIN CONTAINER */
-main { max-width: 1100px; margin: 0 auto; padding: 16px; }
-.card { background: #ffffff; border-radius: 16px; border: 1px solid #e5e7eb; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
-.card-title { font-size: 16px; font-weight: 800; color: #111827; display: flex; align-items: center; gap: 8px; }
-
-/* GRID LAYOUTS */
-.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
-
-/* USER & STAFF ITEM CARDS */
-.item-card { background: #ffffff; border-radius: 12px; border: 1px solid #e5e7eb; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
-.item-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.badge-indigo { background: #e0e7ff; color: #3730a3; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; }
-.badge-emerald { background: #d1fae5; color: #065f46; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; }
-
-/* PROGRAM WEEK & DAY NAVIGATION */
-.week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.day-bar { display: flex; gap: 4px; overflow-x: auto; background: #ffffff; padding: 4px; border-radius: 12px; border: 1px solid #e5e7eb; margin-bottom: 16px; }
-.day-tab-btn { flex: 1; min-width: 65px; padding: 8px 4px; text-align: center; border: none; background: transparent; border-radius: 8px; font-size: 12px; font-weight: 700; color: #4b5563; cursor: pointer; }
-.day-tab-btn.active { background: #4f46e5; color: #ffffff; box-shadow: 0 2px 4px rgba(79,70,229,0.3); }
-
-/* PROGRAM GROUPS GRID */
-.slot-box { background: #ffffff; border-radius: 16px; border: 1px solid #e5e7eb; padding: 16px; margin-bottom: 16px; }
-.slot-title { font-size: 14px; font-weight: 800; color: #1f2937; padding-bottom: 10px; border-bottom: 1px solid #f3f4f6; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
-.group-card { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; min-height: 180px; }
-.group-tag { background: #4f46e5; color: #ffffff; font-size: 10px; font-weight: 900; padding: 2px 6px; border-radius: 4px; }
-
-.chip { font-size: 11px; padding: 2px 6px; border-radius: 4px; display: inline-block; margin: 2px 1px; }
-.chip-user { background: #e0e7ff; color: #3730a3; }
-.chip-staff { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
-
-/* MODAL POPUPS */
-.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 999; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.modal-card { background: #ffffff; border-radius: 20px; max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 20px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
-.modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 12px; margin-bottom: 14px; }
-.form-group { margin-bottom: 12px; }
-.form-label { display: block; font-size: 12px; font-weight: 700; color: #374151; margin-bottom: 4px; }
-.form-input { width: 100%; padding: 8px 12px; font-size: 13px; border: 1px solid #d1d5db; border-radius: 8px; outline: none; }
-.form-input:focus { border-color: #4f46e5; }
-
-.chip-select-box { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; min-height: 44px; }
-.chip-btn { padding: 4px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; border: 1px solid #d1d5db; background: #ffffff; color: #374151; cursor: pointer; }
-.chip-btn.selected { background: #4f46e5; color: #ffffff; border-color: #4f46e5; }
-
-/* BUTTON STYLES */
-.btn-action { padding: 6px 12px; font-size: 12px; font-weight: 700; border-radius: 8px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-.btn-indigo { background: #4f46e5; color: #ffffff; }
-.btn-emerald { background: #059669; color: #ffffff; }
-.btn-amber { background: #f59e0b; color: #ffffff; }
-.btn-gray { background: #e5e7eb; color: #374151; }
-
-/* TABLE */
-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
-th, td { padding: 10px; border-bottom: 1px solid #e5e7eb; }
-th { background: #f9fafb; color: #4b5563; font-weight: 700; }
-
-
-  <div>
-    <p style="font-size: 12px; font-weight: 700; color: #4338ca; margin-bottom: 8px;">센터 공통 4자리 PIN 번호를 입력하세요</p>
-    <input type="password" maxlength="4" id="pinInput" autofocus onkeyup="checkPinAuto(event)" placeholder="• • • •" class="pin-input">
-    <p id="pinErrorMsg" class="pin-error hidden">⚠️ 암호가 올바르지 않습니다.</p>
-    <p style="font-size: 11px; color: #9ca3af; margin-bottom: 16px;">초기 비밀번호: 1234</p>
-  </div>
-
-  <button onclick="verifyPin()" class="btn-primary">확인 및 접속하기</button>
-</div>
-
-
-<!-- HEADER BAR -->
-<header>
-  <div class="header-top">
-    <div class="logo-area">
-      <div class="logo-icon"><i class="fa-solid fa-hands-holding-child"></i></div>
-      <div>
-        <h1 class="logo-title">행복 주간활동센터</h1>
-        <p class="logo-sub">통합 운영 관리 시스템</p>
+  <!-- 1. PIN LOCK OVERLAY SCREEN -->
+  <div id="pinLockScreen" class="fixed inset-0 bg-slate-900/90 backdrop-blur-md z-[9999] flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-8 text-center shadow-2xl border border-slate-100">
+      <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4">
+        <i class="fa-solid fa-shield-halved"></i>
       </div>
-    </div>
-    <div class="header-btns">
-      <button onclick="openChangePinModal()" class="btn-sm-header" style="color:#fde047;"><i class="fa-solid fa-key"></i> PIN 변경</button>
-      <button onclick="lockApp()" class="btn-sm-header"><i class="fa-solid fa-lock"></i> 잠금</button>
+      <h2 class="text-xl font-black text-slate-900 tracking-tight">행복 주간활동센터</h2>
+      <p class="text-xs text-slate-500 mt-1 mb-6">센터 종사자 전용 통합 관리 시스템</p>
+      
+      <div class="space-y-3">
+        <p class="text-xs font-bold text-indigo-700">센터 공통 4자리 PIN 번호를 입력하세요</p>
+        <input type="password" maxlength="4" id="pinInput" autofocus onkeyup="checkPinAuto(event)" placeholder="• • • •" 
+               class="w-40 text-center text-3xl font-black tracking-widest py-3 border-2 border-indigo-200 rounded-2xl bg-indigo-50/50 outline-none focus:border-indigo-600 focus:bg-white transition-all mx-auto block">
+        <p id="pinErrorMsg" class="text-xs text-rose-600 font-bold hidden">⚠️ 암호가 올바르지 않습니다.</p>
+        <p class="text-[11px] text-slate-400">초기 비밀번호: <span class="font-bold text-slate-600">1234</span></p>
+      </div>
+
+      <button onclick="verifyPin()" class="w-full mt-6 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-indigo-200 active:scale-95 transition-all">
+        확인 및 접속하기
+      </button>
     </div>
   </div>
 
-  <!-- MAIN TOP TABS -->
-  <nav class="nav-tabs">
-    <div class="nav-tabs-inner">
-      <button onclick="switchMainTab('users')" id="mainTab-users" class="tab-btn active"><i class="fa-solid fa-users"></i> 이용인 관리</button>
-      <button onclick="switchMainTab('staff')" id="mainTab-staff" class="tab-btn"><i class="fa-solid fa-user-tie"></i> 종사자 관리</button>
-      <button onclick="switchMainTab('program')" id="mainTab-program" class="tab-btn"><i class="fa-solid fa-calendar-days"></i> 프로그램 관리</button>
-      <button onclick="switchMainTab('cost')" id="mainTab-cost" class="tab-btn"><i class="fa-solid fa-coins"></i> 비용 관리</button>
-    </div>
-  </nav>
-</header>
+  <!-- 2. MAIN APPLICATION CONTENT -->
+  <div id="appContent" class="hidden">
 
-<!-- MAIN BODY SECTION -->
-<main>
-
-  <!-- 1. 이용인 관리 -->
-  <section id="section-users" class="main-section">
-    <div class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title"><i class="fa-solid fa-users" style="color:#4f46e5;"></i> 이용인 등록 및 기초데이터 관리</h2>
-          <p style="font-size: 11px; color: #6b7280; margin-top: 2px;">총 등록 이용인: <strong id="userTotalCount" style="color:#4f46e5;">19</strong>명 | 서비스 비율 및 이용시간 설정</p>
-        </div>
-        <button onclick="alert('이용인 신규 등록 기능 준비 중')" class="btn-action btn-indigo"><i class="fa-solid fa-user-plus"></i> 이용인 신규 등록</button>
-      </div>
-      <input type="text" id="userSearchInput" oninput="renderUsersList()" placeholder="이용인 이름 검색..." class="form-input" style="margin-bottom: 12px;">
-      <div id="usersListGrid" class="grid-3"></div>
-    </div>
-  </section>
-
-  <!-- 2. 종사자 관리 -->
-  <section id="section-staff" class="main-section hidden">
-    <div class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title"><i class="fa-solid fa-user-tie" style="color:#059669;"></i> 종사자(제공인력) 및 연차 관리</h2>
-          <p style="font-size: 11px; color: #6b7280; margin-top: 2px;">등록 제공인력: <strong id="staffTotalCount" style="color:#059669;">11</strong>명 | 연차 잔여 현황 및 정보</p>
-        </div>
-        <button onclick="alert('종사자 신규 등록 기능 준비 중')" class="btn-action btn-emerald"><i class="fa-solid fa-plus"></i> 제공인력 신규 등록</button>
-      </div>
-      <div id="staffListGrid" class="grid-3"></div>
-    </div>
-  </section>
-
-  <!-- 3. 프로그램 관리 (주간 시간표) -->
-  <section id="section-program" class="main-section hidden">
-    <div class="card">
-      <div class="week-nav">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <button onclick="changeWeek(-1)" class="btn-action btn-gray"><i class="fa-solid fa-chevron-left"></i></button>
-          <div style="text-align: center;">
-            <span id="currentWeekTitle" style="font-weight: 800; font-size: 15px; display: block;">2026년 12월 1주차</span>
-            <span id="currentWeekSub" style="font-size: 11px; color: #6b7280;">(12/01 ~ 12/05)</span>
+    <!-- HEADER BAR -->
+    <header class="sticky top-0 z-50 bg-indigo-700 text-white shadow-md">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-white text-indigo-700 rounded-xl flex items-center justify-center text-xl font-black shadow-sm">
+            <i class="fa-solid fa-hands-holding-child"></i>
           </div>
-          <button onclick="changeWeek(1)" class="btn-action btn-gray"><i class="fa-solid fa-chevron-right"></i></button>
+          <div>
+            <h1 class="text-base font-black leading-tight">행복 주간활동센터</h1>
+            <p class="text-[11px] text-indigo-200">통합 운영 관리 시스템</p>
+          </div>
         </div>
-        <div style="display: flex; gap: 6px;">
-          <button onclick="copyPreviousWeek()" class="btn-action btn-indigo" style="background:#e0e7ff; color:#3730a3;"><i class="fa-solid fa-copy"></i> 지난주 복사</button>
-          <button onclick="openUserScheduleModal()" class="btn-action btn-amber"><i class="fa-solid fa-user-clock"></i> 이용자별 일정</button>
+        <div class="flex items-center gap-2">
+          <button onclick="openChangePinModal()" class="px-2.5 py-1.5 rounded-lg bg-indigo-800/80 hover:bg-indigo-800 text-amber-300 text-xs font-bold border border-indigo-500/30 flex items-center gap-1.5 transition-all">
+            <i class="fa-solid fa-key"></i> <span class="hidden sm:inline">PIN</span> 변경
+          </button>
+          <button onclick="lockApp()" class="px-2.5 py-1.5 rounded-lg bg-indigo-800/80 hover:bg-indigo-800 text-white text-xs font-bold border border-indigo-500/30 flex items-center gap-1.5 transition-all">
+            <i class="fa-solid fa-lock"></i> 잠금
+          </button>
         </div>
       </div>
-    </div>
 
-    <!-- DAY TABS -->
-    <div class="day-bar">
-      <button onclick="selectDay(0)" id="dayTab-0" class="day-tab-btn active">12/01 (월)</button>
-      <button onclick="selectDay(1)" id="dayTab-1" class="day-tab-btn">12/02 (화)</button>
-      <button onclick="selectDay(2)" id="dayTab-2" class="day-tab-btn">12/03 (수)</button>
-      <button onclick="selectDay(3)" id="dayTab-3" class="day-tab-btn">12/04 (목)</button>
-      <button onclick="selectDay(4)" id="dayTab-4" class="day-tab-btn">12/05 (금)</button>
-    </div>
-
-    <!-- PROGRAM SLOTS CONTAINER -->
-    <div id="programSlotsContainer"></div>
-  </section>
-
-  <!-- 4. 비용 관리 -->
-  <section id="section-cost" class="main-section hidden">
-    <div class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title"><i class="fa-solid fa-coins" style="color:#f59e0b;"></i> 프로그램 지출 비용 관리</h2>
-          <p style="font-size: 11px; color: #6b7280; margin-top: 2px;">재료비, 체험 입장료, 외부 강사료 내역 집계</p>
+      <!-- MAIN NAVIGATION TABS -->
+      <nav class="bg-indigo-800/90 border-t border-indigo-600/50">
+        <div class="max-w-6xl mx-auto flex overflow-x-auto">
+          <button onclick="switchMainTab('users')" id="mainTab-users" class="flex-1 min-w-[90px] py-3 text-center text-xs font-bold text-indigo-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition-all active-tab">
+            <i class="fa-solid fa-users"></i> 이용인 관리
+          </button>
+          <button onclick="switchMainTab('staff')" id="mainTab-staff" class="flex-1 min-w-[90px] py-3 text-center text-xs font-bold text-indigo-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition-all">
+            <i class="fa-solid fa-user-tie"></i> 종사자 관리
+          </button>
+          <button onclick="switchMainTab('program')" id="mainTab-program" class="flex-1 min-w-[90px] py-3 text-center text-xs font-bold text-indigo-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition-all">
+            <i class="fa-solid fa-calendar-days"></i> 프로그램 관리
+          </button>
+          <button onclick="switchMainTab('cost')" id="mainTab-cost" class="flex-1 min-w-[90px] py-3 text-center text-xs font-bold text-indigo-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition-all">
+            <i class="fa-solid fa-coins"></i> 비용 관리
+          </button>
         </div>
-        <button onclick="alert('비용 항목 추가 기능 준비 중')" class="btn-action btn-amber"><i class="fa-solid fa-plus"></i> 비용 항목 추가</button>
+      </nav>
+    </header>
+
+    <!-- MAIN BODY CONTAINERS -->
+    <main class="max-w-6xl mx-auto p-4 space-y-4">
+
+      <!-- SECTION 1: 이용인 관리 -->
+      <section id="section-users" class="main-section space-y-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-users text-indigo-600"></i> 이용인 등록 및 기초데이터 관리
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                총 등록 이용인: <strong id="userTotalCount" class="text-indigo-600 font-extrabold">19</strong>명 | 서비스 비율 및 이용시간 설정
+              </p>
+            </div>
+            <button onclick="alert('이용인 신규 등록 모달 준비 중입니다.')" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition-all">
+              <i class="fa-solid fa-user-plus"></i> 이용인 신규 등록
+            </button>
+          </div>
+          <div class="relative mb-4">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+            <input type="text" id="userSearchInput" oninput="renderUsersList()" placeholder="이용인 이름 검색..." 
+                   class="w-full pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+          </div>
+          <div id="usersListGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: 종사자 관리 -->
+      <section id="section-staff" class="main-section hidden space-y-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-user-tie text-emerald-600"></i> 종사자(제공인력) 및 연차 관리
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                등록 제공인력: <strong id="staffTotalCount" class="text-emerald-600 font-extrabold">11</strong>명 | 연차 잔여 현황 및 세부 정보
+              </p>
+            </div>
+            <button onclick="alert('종사자 신규 등록 모달 준비 중입니다.')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition-all">
+              <i class="fa-solid fa-plus"></i> 제공인력 신규 등록
+            </button>
+          </div>
+          <div id="staffListGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: 프로그램 관리 -->
+      <section id="section-program" class="main-section hidden space-y-4">
+        <!-- WEEK & ACTIONS BAR -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <button onclick="changeWeek(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold transition-all">
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <div class="text-center">
+              <span id="currentWeekTitle" class="text-sm font-black text-slate-900 block">2026년 12월 1주차</span>
+              <span id="currentWeekSub" class="text-[11px] text-slate-500 font-medium">(12/01 ~ 12/05)</span>
+            </div>
+            <button onclick="changeWeek(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold transition-all">
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 w-full md:w-auto">
+            <button onclick="copyPreviousWeek()" class="flex-1 md:flex-none px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl border border-indigo-200 flex items-center justify-center gap-1.5 transition-all">
+              <i class="fa-solid fa-copy"></i> 지난주 복사
+            </button>
+            <button onclick="openUserScheduleModal()" class="flex-1 md:flex-none px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition-all">
+              <i class="fa-solid fa-user-clock"></i> 이용자별 일정
+            </button>
+          </div>
+        </div>
+
+        <!-- DAY TABS -->
+        <div class="flex gap-1.5 overflow-x-auto bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+          <button onclick="selectDay(0)" id="dayTab-0" class="flex-1 min-w-[70px] py-2 text-center text-xs font-bold rounded-xl transition-all day-tab active-day">12/01 (월)</button>
+          <button onclick="selectDay(1)" id="dayTab-1" class="flex-1 min-w-[70px] py-2 text-center text-xs font-bold rounded-xl transition-all day-tab">12/02 (화)</button>
+          <button onclick="selectDay(2)" id="dayTab-2" class="flex-1 min-w-[70px] py-2 text-center text-xs font-bold rounded-xl transition-all day-tab">12/03 (수)</button>
+          <button onclick="selectDay(3)" id="dayTab-3" class="flex-1 min-w-[70px] py-2 text-center text-xs font-bold rounded-xl transition-all day-tab">12/04 (목)</button>
+          <button onclick="selectDay(4)" id="dayTab-4" class="flex-1 min-w-[70px] py-2 text-center text-xs font-bold rounded-xl transition-all day-tab">12/05 (금)</button>
+        </div>
+
+        <!-- TIME SLOTS (3 SLOTS x 3 GROUPS) GRID -->
+        <div id="programSlotsContainer" class="space-y-4"></div>
+      </section>
+
+      <!-- SECTION 4: 비용 관리 -->
+      <section id="section-cost" class="main-section hidden space-y-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-coins text-amber-500"></i> 프로그램 지출 비용 관리
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">재료비, 체험 입장료, 외부 강사료 내역 집계</p>
+            </div>
+            <button onclick="alert('비용 항목 추가 모달 준비 중입니다.')" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition-all">
+              <i class="fa-solid fa-plus"></i> 비용 항목 추가
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                  <th class="p-3">일자/시간</th>
+                  <th class="p-3">프로그램명</th>
+                  <th class="p-3">비용 항목</th>
+                  <th class="p-3">금액</th>
+                  <th class="p-3">담당 종사자</th>
+                </tr>
+              </thead>
+              <tbody id="costTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL 1: PIN CHANGING -->
+  <div id="changePinModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-key text-amber-500"></i> PIN 암호 변경
+        </h3>
+        <button onclick="closeChangePinModal()" class="text-slate-400 hover:text-slate-600 text-sm"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div style="overflow-x: auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>일자/시간</th>
-              <th>프로그램명</th>
-              <th>비용 항목</th>
-              <th>금액</th>
-              <th>담당 종사자</th>
-            </tr>
-          </thead>
-          <tbody id="costTableBody"></tbody>
-        </table>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">현재 PIN 암호</label>
+        <input type="password" id="curPinInput" maxlength="4" class="w-full text-center text-lg font-black tracking-widest py-2 border border-slate-200 rounded-xl outline-none focus:border-indigo-500">
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">새로운 4자리 PIN 암호</label>
+        <input type="password" id="newPinInput" maxlength="4" class="w-full text-center text-lg font-black tracking-widest py-2 border-2 border-indigo-500 rounded-xl outline-none">
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeChangePinModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">취소</button>
+        <button onclick="saveNewPin()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-md">변경하기</button>
       </div>
     </div>
-  </section>
+  </div>
 
-</main>
+  <!-- MODAL 2: EDIT PROGRAM GROUP -->
+  <div id="editModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 id="modalSlotTitle" class="text-base font-black text-slate-900">그룹 프로그램 수정</h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-sm"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">프로그램명</label>
+        <input type="text" id="modalProgName" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl outline-none focus:border-indigo-500">
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">장소</label>
+        <input type="text" id="modalProgLoc" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl outline-none focus:border-indigo-500">
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">담당 제공인력 선택</label>
+        <div id="modalStaffChips" class="flex flex-wrap gap-1.5 p-2 bg-slate-50 border border-slate-200 rounded-xl min-h-[44px]"></div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">참여 이용자 선택</label>
+        <div id="modalUserChips" class="flex flex-wrap gap-1.5 p-2 bg-slate-50 border border-slate-200 rounded-xl min-h-[80px]"></div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">취소</button>
+        <button onclick="saveGroupModal()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-md">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: INDIVIDUAL USER SCHEDULE -->
+  <div id="userScheduleModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-user-clock text-amber-500"></i> 이용자별 주간 일정 보기
+        </h3>
+        <button onclick="closeUserScheduleModal()" class="text-slate-400 hover:text-slate-600 text-sm"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">이용자 선택</label>
+        <select id="scheduleUserSelect" onchange="renderIndividualSchedule()" class="w-full px-3 py-2 text-xs font-bold bg-amber-50 border border-amber-200 rounded-xl outline-none">
+        </select>
+      </div>
+      <div id="userWeeklyScheduleContent" class="space-y-2"></div>
+      <button onclick="alert('보호자 전송용 개별 안내 문구가 복사되었습니다.')" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5">
+        <i class="fa-solid fa-copy"></i> 보호자 전송용 텍스트 복사
+      </button>
+    </div>
+  </div>
+
+  <!-- STYLE OVERRIDES FOR TAB ACTIVE STATES -->
+  <style>
+    .active-tab { color: #fde047 !important; border-bottom-color: #fde047 !important; font-weight: 800 !important; }
+    .active-day { background-color: #4f46e5 !important; color: #ffffff !important; shadow: 0 2px 4px rgba(79,70,229,0.3) !important; }
+    .day-tab { color: #4b5563; }
+    .day-tab:hover { background-color: #f3f4f6; }
+  </style>
+
+  <!-- JAVASCRIPT APPLICATION CODE -->
+  <script>
+    let systemPin = localStorage.getItem('center_pin_code') || '1234';
+
+    function checkPinAuto(e) {
+      if (document.getElementById('pinInput').value.length === 4) verifyPin();
+    }
+
+    function verifyPin() {
+      const input = document.getElementById('pinInput').value;
+      if (input === systemPin) {
+        document.getElementById('pinLockScreen').classList.add('hidden');
+        document.getElementById('appContent').classList.remove('hidden');
+        document.getElementById('pinErrorMsg').classList.add('hidden');
+      } else {
+        document.getElementById('pinErrorMsg').classList.remove('hidden');
+        document.getElementById('pinInput').value = '';
+      }
+    }
+
+    function lockApp() {
+      document.getElementById('pinInput').value = '';
+      document.getElementById('appContent').classList.add('hidden');
+      document.getElementById('pinLockScreen').classList.remove('hidden');
+    }
+
+    function openChangePinModal() { document.getElementById('changePinModal').classList.remove('hidden'); }
+    function closeChangePinModal() { document.getElementById('changePinModal').classList.add('hidden'); }
+    
+    function saveNewPin() {
+      const cur = document.getElementById('curPinInput').value;
+      const next = document.getElementById('newPinInput').value;
+      if (cur !== systemPin) { alert('현재 PIN 암호가 틀립니다.'); return; }
+      if (next.length !== 4) { alert('새 암호는 4자리 숫어야 합니다.'); return; }
+      systemPin = next;
+      localStorage.setItem('center_pin_code', next);
+      alert(`PIN 암호가 변경되었습니다. (새 암호: ${next})`);
+      closeChangePinModal();
+    }
+
+    const DEFAULT_USERS = Array.from({length: 19}, (_, i) => ({
+      id: `u_${i+1}`,
+      name: `이용자 ${String(i+1).padStart(2, '0')}`,
+      ratio: i < 3 ? '1:1' : i < 10 ? '1:2' : '1:4',
+      hours: '주 44시간',
+      defaultStaff: `교사 ${String((i % 11) + 1).padStart(2, '0')}`
+    }));
+
+    const DEFAULT_STAFF = Array.from({length: 11}, (_, i) => ({
+      id: `s_${i+1}`,
+      name: `교사 ${String(i+1).padStart(2, '0')}`,
+      role: i === 0 ? '팀장' : '제공인력',
+      skills: i % 2 === 0 ? '운전가능, 체육' : '미술, 인지',
+      totalLeave: 15,
+      usedLeave: (i * 2) % 7
+    }));
+
+    const TIME_SLOTS = [
+      { id: 'T1', name: '10:00 ~ 12:00 (오전)' },
+      { id: 'T2', name: '13:00 ~ 15:00 (오후 1)' },
+      { id: 'T3', name: '15:00 ~ 17:00 (오후 2)' }
+    ];
+
+    let costList = [
+      { date: '12/01', time: '10:00-12:00', prog: '도예 공예 교실', item: '흙 및 물감 재료비', amount: 85000, staff: '교사 01' },
+      { date: '12/02', time: '13:00-15:00', prog: '지역사회 영화관람', item: '영화 입장료 (10명)', amount: 120000, staff: '교사 03' }
+    ];
+
+    let currentWeekOffset = 0;
+    let currentDayIdx = 0;
+    let users = JSON.parse(localStorage.getItem('center_users')) || DEFAULT_USERS;
+    let staff = JSON.parse(localStorage.getItem('center_staff')) || DEFAULT_STAFF;
+    let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initScheduleForWeek(0);
+      renderUsersList();
+      renderStaffList();
+      renderProgramSchedule();
+      renderCostTable();
+    });
+
+    function switchMainTab(tabName) {
+      document.querySelectorAll('.main-section').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.nav-tabs button, nav button').forEach(btn => btn.classList.remove('active-tab'));
+
+      document.getElementById(`section-${tabName}`).classList.remove('hidden');
+      document.getElementById(`mainTab-${tabName}`).classList.add('active-tab');
+    }
+
+    function initScheduleForWeek(offset) {
+      if (!weeklySchedules[offset]) {
+        weeklySchedules[offset] = Array.from({length: 5}, (_, day) => ({
+          slots: TIME_SLOTS.map((ts, slotIdx) => ({
+            groups: [
+              { id: 'A', name: day % 2 === 0 ? '지역사회 산책' : '체육활동', loc: '인근 공원', staff: [staff[0].name, staff[1].name, staff[2].name], users: users.slice(0, 6).map(u => u.name) },
+              { id: 'B', name: '음악 감상/난타', loc: '강당', staff: [staff[3].name, staff[4].name, staff[5].name], users: users.slice(6, 12).map(u => u.name) },
+              { id: 'C', name: '미술/원예 치료', loc: '프로그램실 A', staff: [staff[6].name, staff[7].name, staff[8].name, staff[9].name], users: users.slice(12, 19).map(u => u.name) }
+            ]
+          }))
+        }));
+        saveSchedules();
+      }
+    }
+
+    function changeWeek(dir) {
+      currentWeekOffset += dir;
+      initScheduleForWeek(currentWeekOffset);
+      document.getElementById('currentWeekTitle').innerText = currentWeekOffset === 0 ? '2026년 12월 1주차' : `2026년 12월 ${1 + currentWeekOffset}주차`;
+      renderProgramSchedule();
+    }
+
+    function selectDay(idx) {
+      currentDayIdx = idx;
+      document.querySelectorAll('.day-tab').forEach((tab, i) => {
+        if (i === idx) {
+          tab.classList.add('active-day');
+        } else {
+          tab.classList.remove('active-day');
+        }
+      });
+      renderProgramSchedule();
+    }
+
+    function renderProgramSchedule() {
+      const container = document.getElementById('programSlotsContainer');
+      container.innerHTML = '';
+      const dayData = weeklySchedules[currentWeekOffset][currentDayIdx];
+
+      TIME_SLOTS.forEach((slot, slotIdx) => {
+        const slotData = dayData.slots[slotIdx];
+        const slotEl = document.createElement('div');
+        slotEl.className = "bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3";
+
+        let html = `<div class="text-xs font-black text-slate-800 flex items-center gap-1.5 pb-2 border-b border-slate-100">
+                      <i class="fa-regular fa-clock text-indigo-600"></i> ${slot.name}
+                    </div>`;
+        html += `<div class="grid grid-cols-1 md:grid-cols-3 gap-3">`;
+
+        slotData.groups.forEach((group, gIdx) => {
+          html += `
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-between min-h-[160px]">
+              <div>
+                <div class="flex justify-between items-center mb-1.5">
+                  <span class="bg-indigo-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded">그룹 ${group.id}</span>
+                  <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-2 py-0.5 bg-white border border-slate-200 text-slate-600 text-[10px] font-bold rounded hover:bg-slate-100 transition-all">수정</button>
+                </div>
+                <h4 class="font-bold text-xs text-slate-900 mb-0.5">${group.name}</h4>
+                <p class="text-[11px] text-slate-500 mb-2"><i class="fa-solid fa-location-dot text-rose-500"></i> ${group.loc}</p>
+                
+                <div class="mb-2">
+                  <span class="text-[10px] font-bold text-slate-400 block mb-0.5">담당 교사 (${group.staff.length}명)</span>
+                  <div class="flex flex-wrap gap-1">
+                    ${group.staff.map(s => `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-1.5 py-0.5 rounded">${s}</span>`).join('')}
+                  </div>
+                </div>
+
+                <div>
+                  <span class="text-[10px] font-bold text-slate-400 block mb-0.5">참여 이용자 (${group.users.length}명)</span>
+                  <div class="flex flex-wrap gap-1">
+                    ${group.users.map(u => `<span class="bg-indigo-100 text-indigo-800 text-[10px] font-bold px-1.5 py-0.5 rounded">${u}</span>`).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+
+        html += `</div>`;
+        slotEl.innerHTML = html;
+        container.appendChild(slotEl);
+      });
+    }
+
+    let editingSlotIdx = null;
+    let editingGroupIdx = null;
+    let tempSelectedStaff = [];
+    let tempSelectedUsers = [];
+
+    function openEditGroupModal(slotIdx, gIdx) {
+      editingSlotIdx = slotIdx;
+      editingGroupIdx = gIdx;
+      const group = weeklySchedules[currentWeekOffset][currentDayIdx].slots[slotIdx].groups[gIdx];
+
+      document.getElementById('modalSlotTitle').innerText = `그룹 ${group.id} 프로그램 수정`;
+      document.getElementById('modalProgName').value = group.name;
+      document.getElementById('modalProgLoc').value = group.loc;
+
+      tempSelectedStaff = [...group.staff];
+      tempSelectedUsers = [...group.users];
+
+      renderModalChips();
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function renderModalChips() {
+      document.getElementById('modalStaffChips').innerHTML = staff.map(s => {
+        const selected = tempSelectedStaff.includes(s.name);
+        return `<button onclick="toggleModalStaff('${s.name}')" class="px-2.5 py-1 rounded-full text-xs font-semibold border ${selected ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'} transition-all">${selected ? '✓ ' : ''}${s.name}</button>`;
+      }).join('');
+
+      document.getElementById('modalUserChips').innerHTML = users.map(u => {
+        const selected = tempSelectedUsers.includes(u.name);
+        return `<button onclick="toggleModalUser('${u.name}')" class="px-2.5 py-1 rounded-full text-xs font-semibold border ${selected ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'} transition-all">${selected ? '✓ ' : ''}${u.name}</button>`;
+      }).join('');
+    }
+
+    function toggleModalStaff(name) {
+      tempSelectedStaff = tempSelectedStaff.includes(name) ? tempSelectedStaff.filter(n => n !== name) : [...tempSelectedStaff, name];
+      renderModalChips();
+    }
+
+    function toggleModalUser(name) {
+      tempSelectedUsers = tempSelectedUsers.includes(name) ? tempSelectedUsers.filter(n => n !== name) : [...tempSelectedUsers, name];
+      renderModalChips();
+    }
+
+    function saveGroupModal() {
+      const group = weeklySchedules[currentWeekOffset][currentDayIdx].slots[editingSlotIdx].groups[editingGroupIdx];
+      group.name = document.getElementById('modalProgName').value || '프로그램';
+      group.loc = document.getElementById('modalProgLoc').value || '장소미정';
+      group.staff = tempSelectedStaff;
+      group.users = tempSelectedUsers;
+
+      saveSchedules();
+      closeModal();
+      renderProgramSchedule();
+    }
+
+    function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
+
+    function renderUsersList() {
+      const grid = document.getElementById('usersListGrid');
+      const query = (document.getElementById('userSearchInput')?.value || '').toLowerCase();
+      const filtered = users.filter(u => u.name.toLowerCase().includes(query));
+      document.getElementById('userTotalCount').innerText = users.length;
+
+      grid.innerHTML = filtered.map(u => `
+        <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-sm space-y-1">
+          <div class="flex justify-between items-center">
+            <h4 class="font-bold text-xs text-slate-900">${u.name}</h4>
+            <span class="bg-indigo-100 text-indigo-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded">비율 ${u.ratio}</span>
+          </div>
+          <p class="text-[11px] text-slate-500"><i class="fa-regular fa-clock"></i> 이용시간: ${u.hours}</p>
+          <p class="text-[11px] text-slate-500"><i class="fa-solid fa-user-shield"></i> 담당교사: ${u.defaultStaff}</p>
+        </div>
+      `).join('');
+    }
+
+    function renderStaffList() {
+      const grid = document.getElementById('staffListGrid');
+      document.getElementById('staffTotalCount').innerText = staff.length;
+      grid.innerHTML = staff.map(s => `
+        <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-sm space-y-1">
+          <div class="flex justify-between items-center">
+            <h4 class="font-bold text-xs text-slate-900">${s.name}</h4>
+            <span class="bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded">${s.role}</span>
+          </div>
+          <p class="text-[11px] text-slate-500"><i class="fa-solid fa-star text-amber-500"></i> 특기: ${s.skills}</p>
+          <p class="text-[11px] text-emerald-700 bg-emerald-50 p-1.5 rounded-lg font-medium">
+            연차: 총 ${s.totalLeave}일 (잔여 ${s.totalLeave - s.usedLeave}일)
+          </p>
+        </div>
+      `).join('');
+    }
+
+    function renderCostTable() {
+      const tbody = document.getElementById('costTableBody');
+      tbody.innerHTML = costList.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3"><strong>${c.date}</strong> (${c.time})</td>
+          <td class="p-3 font-bold text-slate-800">${c.prog}</td>
+          <td class="p-3">${c.item}</td>
+          <td class="p-3 text-rose-600 font-black">₩ ${c.amount.toLocaleString()}</td>
+          <td class="p-3">${c.staff}</td>
+        </tr>
+      `).join('');
+    }
+
+    function openUserScheduleModal() {
+      const select = document.getElementById('scheduleUserSelect');
+      select.innerHTML = users.map(u => `<option value="${u.name}">${u.name} (${u.ratio})</option>`).join('');
+      renderIndividualSchedule();
+      document.getElementById('userScheduleModal').classList.remove('hidden');
+    }
+
+    function closeUserScheduleModal() { document.getElementById('userScheduleModal').classList.add('hidden'); }
+
+    function renderIndividualSchedule() {
+      const userName = document.getElementById('scheduleUserSelect').value;
+      const container = document.getElementById('userWeeklyScheduleContent');
+      const dayNames = ['월요일', '화요일', '수요일', '목요일', '금요일'];
+      let html = '';
+
+      dayNames.forEach((dName, dayIdx) => {
+        const dayData = weeklySchedules[currentWeekOffset][dayIdx];
+        html += `<div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+          <h4 class="text-xs font-black text-indigo-600 mb-1.5">${dName}</h4>`;
+        dayData.slots.forEach((slot, sIdx) => {
+          const group = slot.groups.find(g => g.users.includes(userName));
+          if(group) {
+            html += `<div class="flex justify-between items-center text-xs bg-white p-2 rounded-lg mb-1 border border-slate-100">
+              <span><strong>${TIME_SLOTS[sIdx].name.split(' ')[0]}:</strong> ${group.name} (그룹${group.id})</span>
+              <span class="text-slate-400 text-[11px]">${group.staff.join(', ')}</span>
+            </div>`;
+          }
+        });
+        html += `</div>`;
+      });
+      container.innerHTML = html;
+    }
+
+    function copyPreviousWeek() {
+      if(confirm('지난주 시간표를 그대로 복사해오시겠습니까?')) {
+        initScheduleForWeek(currentWeekOffset - 1);
+        weeklySchedules[currentWeekOffset] = JSON.parse(JSON.stringify(weeklySchedules[currentWeekOffset - 1]));
+        saveSchedules();
+        renderProgramSchedule();
+      }
+    }
+
+    function saveSchedules() {
+      localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
+    }
+  </script>
+</body>
+</html>
