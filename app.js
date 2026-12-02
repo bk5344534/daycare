@@ -837,7 +837,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
-// 📌 4-8. 선택된 요일의 타임슬롯별(오전, 오후1, 오후2) A, B, C 그룹 카드의 프로그램 일정 렌더링 (그룹별 이용인/제공인력/합계 인원 표시 추가)
+// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (모바일 글씨 크기 확대 및 반응형 최적화)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -889,13 +889,13 @@ function renderProgramSchedule() {
     slotEl.className = "bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3";
 
     let html = `
-      <div class="text-sm sm:text-base font-black text-slate-800 flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
+      <div class="text-base sm:text-lg font-black text-slate-800 flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
         <span><i class="fa-regular fa-clock text-blue-600"></i> ${slot.name}</span>
-        <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
+        <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
           전체 슬롯: 이용인 ${slotTotalUsers}명, 제공인력 ${slotTotalStaff}명 (합계 ${slotTotalSum}명)
         </span>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
     `;
 
     slotData.groups.forEach((group, gIdx) => {
@@ -915,11 +915,11 @@ function renderProgramSchedule() {
 
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
         assignedGroupsHtml += `
-          <div class="text-xs sm:text-sm bg-white p-2.5 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-1.5 shadow-2xs">
-            <i class="fa-regular fa-square text-blue-500 font-bold"></i>
+          <div class="text-sm bg-white p-2.5 rounded-xl border border-slate-200/90 mb-1.5 flex items-center gap-2 shadow-2xs">
+            <i class="fa-regular fa-square text-blue-500 font-bold text-xs"></i>
             <div class="flex-1 truncate">
-              <strong class="font-black text-slate-900">${userText}</strong> 
-              <span class="text-slate-400 font-medium">/ ${sName}</span>
+              <strong class="font-black text-slate-900 text-sm sm:text-base">${userText}</strong> 
+              <span class="text-slate-500 font-medium text-xs sm:text-sm">/ ${sName}</span>
             </div>
           </div>
         `;
@@ -938,31 +938,31 @@ function renderProgramSchedule() {
         locBadgeClass = "bg-rose-200/80 text-rose-800";
       }
 
-      const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-xs ml-1">(비용발생)</span>' : '';
+      const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-xs sm:text-sm ml-1">(비용발생)</span>' : '';
       const displayProgName = (group.name || '(프로그램명 미입력)') + paidBadgeText;
 
       html += `
-        <div class="${cardBgClass} border rounded-2xl p-4 flex flex-col justify-between min-h-[200px] transition-all">
+        <div class="${cardBgClass} border rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-h-[210px] transition-all">
           <div>
-            <div class="flex justify-between items-center mb-2 gap-1 flex-wrap">
+            <!-- 그룹 헤더 및 인원 합계 (글씨 확대 및 여백 정돈) -->
+            <div class="flex justify-between items-center mb-2.5 gap-1.5 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="bg-blue-600 text-white text-xs font-black px-2 py-0.5 rounded-lg shadow-2xs">그룹 ${group.id}</span>
-                <!-- 📌 그룹별 인원 수 표시 추가 -->
-                <span class="text-[11px] font-extrabold text-slate-600 bg-white/80 border border-slate-200 px-2 py-0.5 rounded-md">
+                <span class="bg-blue-600 text-white text-xs sm:text-sm font-black px-2.5 py-1 rounded-lg shadow-2xs">그룹 ${group.id}</span>
+                <span class="text-xs sm:text-sm font-extrabold text-slate-700 bg-white/90 border border-slate-200 px-2.5 py-0.5 rounded-md">
                   이용인 ${groupUsersCount}명, 제공인력 ${groupStaffCount}명 (합계 ${groupTotalSum}명)
                 </span>
               </div>
-              <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-2.5 py-1 bg-white border border-slate-200 text-slate-700 text-xs font-bold rounded-lg shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
+              <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-3 py-1 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-lg shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
             </div>
 
-            <h4 class="font-black text-base text-slate-900 mb-1 truncate">${displayProgName}</h4>
-            <div class="flex items-center gap-1.5 mb-3">
-              <span class="text-xs sm:text-sm text-slate-600 font-bold truncate"><i class="fa-solid fa-location-dot text-rose-500"></i> ${group.loc || '장소미정'}</span>
-              <span class="${locBadgeClass} text-xs font-extrabold px-2 py-0.5 rounded-md">${locType}</span>
+            <h4 class="font-black text-base sm:text-lg text-slate-900 mb-1.5 truncate">${displayProgName}</h4>
+            <div class="flex items-center gap-2 mb-3">
+              <span class="text-sm sm:text-base text-slate-700 font-bold truncate"><i class="fa-solid fa-location-dot text-rose-500"></i> ${group.loc || '장소미정'}</span>
+              <span class="${locBadgeClass} text-xs sm:text-sm font-extrabold px-2.5 py-0.5 rounded-md">${locType}</span>
             </div>
             
             <div>
-              ${assignedGroupsHtml || '<span class="text-xs sm:text-sm text-slate-400 font-bold block py-1">(배정 매칭그룹 없음)</span>'}
+              ${assignedGroupsHtml || '<span class="text-sm text-slate-400 font-bold block py-1">(배정 매칭그룹 없음)</span>'}
             </div>
           </div>
         </div>
