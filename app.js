@@ -205,11 +205,12 @@ function switchMainTab(tabName) {
 // [2번 모듈] 이용인 관리 (Users)
 // =========================================================================
 
-// 📌 2-1. 이용인의 담당 교사 배정 수 기반 비율 텍스트(집중, 2인그룹 등) 반환
-function getUserRatioText(userName) {
-  const assignedStaff = staff.find(s => (s.matchedUsers || []).includes(userName));
+// 📌 2-1. 특정 월(yearMonth) 기준 이용인의 담당 교사 배정 수 기반 비율 텍스트(집중, 2인그룹 등) 반환
+function getUserRatioText(userName, yearMonth = null) {
+  const ym = yearMonth || `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
+  const assignedStaff = staff.find(s => getStaffMatchedUsersForMonth(s, ym).includes(userName));
   if (!assignedStaff) return '미배정';
-  const count = (assignedStaff.matchedUsers || []).length;
+  const count = getStaffMatchedUsersForMonth(assignedStaff, ym).length;
   if (count === 1) return '집중';
   if (count === 2) return '2인그룹';
   if (count === 3) return '3인그룹';
@@ -228,6 +229,7 @@ function setUserFilter(filter) {
 function renderUsersList() {
   const grid = document.getElementById('usersListGrid');
   const query = (document.getElementById('userSearchInput')?.value || '').toLowerCase();
+  const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
   
   const activeList = users.filter(u => u.status === '이용중');
   document.getElementById('userTotalCount').innerText = users.length;
@@ -237,7 +239,7 @@ function renderUsersList() {
   if (query) {
     filtered = filtered.filter(u => 
       u.name.toLowerCase().includes(query) || 
-      getUserRatioText(u.name).includes(query) ||
+      getUserRatioText(u.name, currentYM).includes(query) ||
       (u.birth || '').includes(query)
     );
   }
@@ -248,8 +250,8 @@ function renderUsersList() {
   }
 
   grid.innerHTML = filtered.map(u => {
-    const staffAssigned = staff.find(s => (s.matchedUsers || []).includes(u.name))?.name || '미매칭';
-    const autoRatio = getUserRatioText(u.name);
+    const staffAssigned = staff.find(s => getStaffMatchedUsersForMonth(s, currentYM).includes(u.name))?.name || '미매칭';
+    const autoRatio = getUserRatioText(u.name, currentYM);
     let hoursDesc = u.hoursType;
     if (u.hoursType === '기타') hoursDesc = '기타(맞춤)';
     
@@ -371,7 +373,7 @@ function saveUserModal() {
   renderProgramSchedule();
 }
 
-// 📌 2-9. 이용인 삭제 및 종사자 매칭 연결 정보 해제
+// 📌 2-9. 이용인 삭제 및 종사자 월별 매칭 연결 정보 해제
 function deleteUserModal() {
   if (!editingUserId) return;
   const targetUser = users.find(x => x.id === editingUserId);
@@ -384,6 +386,11 @@ function deleteUserModal() {
     staff.forEach(s => {
       if (Array.isArray(s.matchedUsers)) {
         s.matchedUsers = s.matchedUsers.filter(uName => uName !== targetName);
+      }
+      if (s.monthlyMatches) {
+        Object.keys(s.monthlyMatches).forEach(ym => {
+          s.monthlyMatches[ym] = s.monthlyMatches[ym].filter(uName => uName !== targetName);
+        });
       }
     });
 
@@ -424,10 +431,26 @@ function calcLeaveStats(hireDateStr) {
   return { total, expire };
 }
 
-// 📌 3-2. 제공인력 목록 및 연차 현황 카드 그리드 UI 렌더링
+// 📌 3-2. 특정 종사자의 특정 월(yyyy-mm) 매칭 목록 조회 (하위 호환 및 최근월 Fallback 처리)
+function getStaffMatchedUsersForMonth(staffObj, yearMonthStr) {
+  if (!staffObj) return [];
+  if (staffObj.monthlyMatches && staffObj.monthlyMatches[yearMonthStr]) {
+    return staffObj.monthlyMatches[yearMonthStr];
+  }
+  // 해당 월 설정이 없는 경우 가장 최근 설정 또는 기존 matchedUsers 반환
+  if (staffObj.monthlyMatches && Object.keys(staffObj.monthlyMatches).length > 0) {
+    const keys = Object.keys(staffObj.monthlyMatches).sort();
+    const pastKeys = keys.filter(k => k <= yearMonthStr);
+    if (pastKeys.length > 0) return staffObj.monthlyMatches[pastKeys[pastKeys.length - 1]];
+  }
+  return staffObj.matchedUsers || [];
+}
+
+// 📌 3-3. 제공인력 목록 및 연차 현황 카드 그리드 UI 렌더링
 function renderStaffList() {
   const grid = document.getElementById('staffListGrid');
   document.getElementById('staffTotalCount').innerText = staff.length;
+  const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
 
   if (staff.length === 0) {
     grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold">등록된 제공인력이 없습니다.</div>`;
@@ -438,6 +461,7 @@ function renderStaffList() {
     const stats = calcLeaveStats(s.hireDate);
     const usedCount = vacationLogs.filter(v => v.staffName === s.name && v.type === '연차').length;
     const remain = stats.total - usedCount;
+    const monthMatched = getStaffMatchedUsersForMonth(s, currentYM);
 
     return `
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2 relative">
@@ -447,7 +471,7 @@ function renderStaffList() {
         </div>
         <p class="text-xs sm:text-sm text-slate-600"><i class="fa-solid fa-phone text-blue-500"></i> ${s.phone}</p>
         <p class="text-xs sm:text-sm text-slate-600"><i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'}</p>
-        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 담당 이용인: <span class="font-bold text-slate-800">${(s.matchedUsers||[]).join(', ') || '없음'}</span></p>
+        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <span class="font-bold text-slate-800">${monthMatched.join(', ') || '없음'}</span></p>
         
         <div class="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl text-xs sm:text-sm">
           <div class="flex justify-between font-bold text-emerald-900">
@@ -469,15 +493,16 @@ function renderStaffList() {
 let editingStaffId = null;
 let tempStaffMatchedUsers = [];
 
-// 📌 3-3. 종사자 등록 및 수정 모달창 열기
+// 📌 3-4. 종사자 등록 및 수정 모달창 열기
 function openStaffModal(id = null) {
   editingStaffId = id;
+  const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
   const s = staff.find(x => x.id === id) || { name: '', phone: '', hireDate: '2025-03-01', matchedUsers: [] };
   document.getElementById('staffModalTitle').innerText = id ? '종사자 정보 수정' : '종사자 신규 등록';
   document.getElementById('sName').value = s.name;
   document.getElementById('sPhone').value = s.phone;
   document.getElementById('sHireDate').value = s.hireDate;
-  tempStaffMatchedUsers = [...(s.matchedUsers || [])];
+  tempStaffMatchedUsers = [...getStaffMatchedUsersForMonth(s, currentYM)];
 
   const deleteBtn = document.getElementById('btnDeleteStaff');
   if (id) deleteBtn.classList.remove('hidden');
@@ -487,10 +512,10 @@ function openStaffModal(id = null) {
   document.getElementById('staffModal').classList.remove('hidden');
 }
 
-// 📌 3-4. 종사자 모달창 닫기
+// 📌 3-5. 종사자 모달창 닫기
 function closeStaffModal() { document.getElementById('staffModal').classList.add('hidden'); }
 
-// 📌 3-5. 종사자 모달 내부 매칭 이용인 선택 칩 버튼들 렌더링
+// 📌 3-6. 종사자 모달 내부 매칭 이용인 선택 칩 버튼들 렌더링
 function renderStaffUserChips() {
   const container = document.getElementById('staffUserMatchContainer');
   container.innerHTML = users.map(u => {
@@ -499,7 +524,7 @@ function renderStaffUserChips() {
   }).join('');
 }
 
-// 📌 3-6. 종사자 담당 이용인 매칭 토글 (최대 3명 제약 검증)
+// 📌 3-7. 종사자 담당 이용인 매칭 토글 (최대 3명 제약 검증)
 function toggleStaffUserMatch(uName) {
   if (tempStaffMatchedUsers.includes(uName)) {
     tempStaffMatchedUsers = tempStaffMatchedUsers.filter(n => n !== uName);
@@ -513,18 +538,29 @@ function toggleStaffUserMatch(uName) {
   renderStaffUserChips();
 }
 
-// 📌 3-7. 종사자 신규 등록 및 수정 정보 저장
+// 📌 3-8. 종사자 신규 등록 및 수정 정보 저장
 function saveStaffModal() {
   const name = document.getElementById('sName').value.trim();
   if (!name) return alert('이름을 입력하세요.');
   const phone = document.getElementById('sPhone').value;
   const hireDate = document.getElementById('sHireDate').value.trim();
+  const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
 
   if (editingStaffId) {
     const target = staff.find(x => x.id === editingStaffId);
+    if (!target.monthlyMatches) target.monthlyMatches = {};
+    target.monthlyMatches[currentYM] = [...tempStaffMatchedUsers];
     Object.assign(target, { name, phone, hireDate, matchedUsers: tempStaffMatchedUsers });
   } else {
-    staff.push({ id: `s_${Date.now()}`, name, phone, hireDate, matchedUsers: tempStaffMatchedUsers });
+    const newStaff = { 
+      id: `s_${Date.now()}`, 
+      name, 
+      phone, 
+      hireDate, 
+      matchedUsers: tempStaffMatchedUsers,
+      monthlyMatches: { [currentYM]: [...tempStaffMatchedUsers] }
+    };
+    staff.push(newStaff);
   }
   saveAll();
   closeStaffModal();
@@ -533,7 +569,7 @@ function saveStaffModal() {
   renderProgramSchedule();
 }
 
-// 📌 3-8. 종사자 정보 및 연차 내역 삭제
+// 📌 3-9. 종사자 정보 및 연차 내역 삭제
 function deleteStaffModal() {
   if (!editingStaffId) return;
   const targetStaff = staff.find(x => x.id === editingStaffId);
@@ -553,12 +589,12 @@ function deleteStaffModal() {
   }
 }
 
-// 📌 3-9. 종사자 수정 호출 래퍼 함수
+// 📌 3-10. 종사자 수정 호출 래퍼 함수
 function editStaff(id) { openStaffModal(id); }
 
 let curVacStaffName = '';
 
-// 📌 3-10. 휴가 등록 모달창 열기
+// 📌 3-11. 휴가 등록 모달창 열기
 function openVacationModal(sName) {
   curVacStaffName = sName;
   document.getElementById('vacTargetStaffName').innerText = `${sName} 선생님 휴가 등록`;
@@ -567,10 +603,10 @@ function openVacationModal(sName) {
   document.getElementById('vacationRegisterModal').classList.remove('hidden');
 }
 
-// 📌 3-11. 휴가 등록 모달창 닫기
+// 📌 3-12. 휴가 등록 모달창 닫기
 function closeVacationModal() { document.getElementById('vacationRegisterModal').classList.add('hidden'); }
 
-// 📌 3-12. 휴가 신규 등록 내역 저장
+// 📌 3-13. 휴가 신규 등록 내역 저장
 function saveVacationModal() {
   const date = document.getElementById('vacDate').value.trim();
   if (!date) return alert('날짜를 입력하세요.');
@@ -584,7 +620,7 @@ function saveVacationModal() {
   renderVacationCalendar();
 }
 
-// 📌 3-13. 휴가 사용 상세 내역 모달창 열기
+// 📌 3-14. 휴가 사용 상세 내역 모달창 열기
 function openVacationHistoryModal(sName) {
   curVacStaffName = sName;
   const s = staff.find(x => x.name === sName);
@@ -608,10 +644,10 @@ function openVacationHistoryModal(sName) {
   document.getElementById('vacationHistoryModal').classList.remove('hidden');
 }
 
-// 📌 3-14. 휴가 내역 모달창 닫기
+// 📌 3-15. 휴가 내역 모달창 닫기
 function closeVacationHistoryModal() { document.getElementById('vacationHistoryModal').classList.add('hidden'); }
 
-// 📌 3-15. 휴가 내역 취소 및 삭제
+// 📌 3-16. 휴가 내역 취소 및 삭제
 function cancelVacation(vId) {
   if (confirm('해당 휴가 등록을 취소하시겠습니까?')) {
     vacationLogs = vacationLogs.filter(v => v.id !== vId);
@@ -622,7 +658,7 @@ function cancelVacation(vId) {
   }
 }
 
-// 📌 3-16. 연차 달력 월 변경 (이전달 / 다음달)
+// 📌 3-17. 연차 달력 월 변경 (이전달 / 다음달)
 function changeCalMonth(dir) {
   calMonth += dir;
   if (calMonth < 1) { calMonth = 12; calYear -= 1; }
@@ -630,7 +666,7 @@ function changeCalMonth(dir) {
   renderVacationCalendar();
 }
 
-// 📌 3-17. 연차 및 휴가 달력 그리드 UI 렌더링
+// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링
 function renderVacationCalendar() {
   document.getElementById('calMonthTitle').innerText = `${calYear}년 ${calMonth}월`;
   const container = document.getElementById('staffVacationCalendar');
@@ -797,7 +833,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
-// 📌 4-8. 선택된 요일의 타임슬롯별(오전, 오후1, 오후2) A, B, C 그룹 카드의 프로그램 일정 렌더링
+// 📌 4-8. 선택된 요일의 타임슬롯별(오전, 오후1, 오후2) A, B, C 그룹 카드의 프로그램 일정 렌더링 (해당 주차 연월 매칭 기준)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -806,6 +842,7 @@ function renderProgramSchedule() {
   const dayName = DAY_NAMES[currentDayIdx];
   const weekInfo = getWeekInfo(currentWeekOffset);
   const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const currentYM = currentDateStr.substring(0, 7); // YYYY-MM 추출
   const dayData = weeklySchedules[currentWeekOffset]?.[currentDayIdx];
 
   if (!dayData) return;
@@ -833,7 +870,7 @@ function renderProgramSchedule() {
       slotTotalStaff += (group.matchedStaffNames || []).length;
       (group.matchedStaffNames || []).forEach(sName => {
         const st = staff.find(x => x.name === sName);
-        const rawUsers = st ? (st.matchedUsers || []) : [];
+        const rawUsers = st ? getStaffMatchedUsersForMonth(st, currentYM) : [];
         const activeAttendingUsers = rawUsers.filter(uName => {
           const uObj = users.find(x => x.name === uName);
           return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr) : false;
@@ -862,7 +899,7 @@ function renderProgramSchedule() {
 
       (group.matchedStaffNames || []).forEach(sName => {
         const st = staff.find(x => x.name === sName);
-        const rawUsers = st ? (st.matchedUsers || []) : [];
+        const rawUsers = st ? getStaffMatchedUsersForMonth(st, currentYM) : [];
         const activeAttendingUsers = rawUsers.filter(uName => {
           const uObj = users.find(x => x.name === uName);
           return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr) : false;
@@ -959,6 +996,7 @@ function renderModalMatchingGroups() {
   const slotKey = TIME_SLOTS[editingSlotIdx].key;
   const weekInfo = getWeekInfo(currentWeekOffset);
   const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const currentYM = currentDateStr.substring(0, 7);
   const currentSlotGroups = weeklySchedules[currentWeekOffset]?.[currentDayIdx]?.slots?.[editingSlotIdx]?.groups || [];
 
   const takenStaffByOtherGroups = new Set();
@@ -977,7 +1015,7 @@ function renderModalMatchingGroups() {
     const isChecked = tempGroupStaffNames.includes(s.name);
     const isDisabled = takenStaffByOtherGroups.has(s.name);
 
-    const attendingUsers = (s.matchedUsers || []).filter(uName => {
+    const attendingUsers = getStaffMatchedUsersForMonth(s, currentYM).filter(uName => {
       const uObj = users.find(x => x.name === uName);
       return uObj && isUserAttendingSlot(uObj, dayName, slotKey, currentDateStr);
     });
@@ -1344,8 +1382,10 @@ function deleteExtraCostFromModal() {
 
 // 📌 6-1. 특정 이용자별 개별 주간 일정 조회 모달창 열기
 function openUserScheduleModal() {
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const currentYM = weekInfo.dayFullDates[currentDayIdx].substring(0, 7);
   const select = document.getElementById('scheduleUserSelect');
-  select.innerHTML = users.map(u => `<option value="${u.name}">${u.name} (${getUserRatioText(u.name)})</option>`).join('');
+  select.innerHTML = users.map(u => `<option value="${u.name}">${u.name} (${getUserRatioText(u.name, currentYM)})</option>`).join('');
   renderIndividualSchedule();
   document.getElementById('userScheduleModal').classList.remove('hidden');
 }
@@ -1353,7 +1393,7 @@ function openUserScheduleModal() {
 // 📌 6-2. 이용자별 개별 일정 조회 모달창 닫기
 function closeUserScheduleModal() { document.getElementById('userScheduleModal').classList.add('hidden'); }
 
-// 📌 6-3. 선택된 이용자의 주간(월~금) 프로그램 참여 일정 추출 및 렌더링
+// 📌 6-3. 선택된 이용자의 주간(월~금) 프로그램 참여 일정 추출 및 렌더링 (주차 연월 매칭 적용)
 function renderIndividualSchedule() {
   const userName = document.getElementById('scheduleUserSelect').value;
   const container = document.getElementById('userWeeklyScheduleContent');
@@ -1363,6 +1403,7 @@ function renderIndividualSchedule() {
   DAY_NAMES.forEach((dName, dayIdx) => {
     const dayData = weeklySchedules[currentWeekOffset][dayIdx];
     const currentDateStr = weekInfo.dayFullDates[dayIdx];
+    const currentYM = currentDateStr.substring(0, 7);
     
     if (dayData.isOffDay) {
       html += `
@@ -1380,7 +1421,8 @@ function renderIndividualSchedule() {
         return (g.matchedStaffNames || []).some(sName => {
           const st = staff.find(x => x.name === sName);
           const uObj = users.find(x => x.name === userName);
-          return st && st.matchedUsers.includes(userName) && uObj && isUserAttendingSlot(uObj, dName, slot.key, currentDateStr);
+          const matched = st ? getStaffMatchedUsersForMonth(st, currentYM) : [];
+          return st && matched.includes(userName) && uObj && isUserAttendingSlot(uObj, dName, slot.key, currentDateStr);
         });
       });
 
@@ -1394,4 +1436,143 @@ function renderIndividualSchedule() {
     html += `</div>`;
   });
   container.innerHTML = html;
+}
+
+// =========================================================================
+// [7번 모듈] 월별 매칭 통합 관리 모달 (Monthly Matching Management)
+// =========================================================================
+
+let matchYear = _now.getFullYear();
+let matchMonth = _now.getMonth() + 1;
+let tempMonthlyMatchState = {};
+
+// 📌 7-1. 월별 매칭 관리 모달창 열기
+function openMonthlyMatchModal() {
+  matchYear = _now.getFullYear();
+  matchMonth = _now.getMonth() + 1;
+  initTempMonthlyMatchState();
+  renderMonthlyMatchUI();
+  document.getElementById('monthlyMatchModal').classList.remove('hidden');
+}
+
+// 📌 7-2. 월별 매칭 관리 모달창 닫기
+function closeMonthlyMatchModal() {
+  document.getElementById('monthlyMatchModal').classList.add('hidden');
+}
+
+// 📌 7-3. 임시 매칭 상태 객체 초기화
+function initTempMonthlyMatchState() {
+  const ymKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
+  tempMonthlyMatchState = {};
+  staff.forEach(s => {
+    tempMonthlyMatchState[s.id] = [...getStaffMatchedUsersForMonth(s, ymKey)];
+  });
+}
+
+// 📌 7-4. 매칭 모달 연월 변경 (이전달 / 다음달)
+function changeMatchMonth(dir) {
+  matchMonth += dir;
+  if (matchMonth < 1) { matchMonth = 12; matchYear -= 1; }
+  if (matchMonth > 12) { matchMonth = 1; matchYear += 1; }
+  initTempMonthlyMatchState();
+  renderMonthlyMatchUI();
+}
+
+// 📌 7-5. 이전 달의 매칭 정보를 현재 선택된 달로 복사
+function copyPreviousMonthMatches() {
+  let prevY = matchYear;
+  let prevM = matchMonth - 1;
+  if (prevM < 1) { prevM = 12; prevY -= 1; }
+  const prevYMKey = `${prevY}-${String(prevM).padStart(2, '0')}`;
+  const currentYMKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
+
+  if (confirm(`'${prevYMKey}'의 매칭 정보를 '${currentYMKey}'으로 복사해 오시겠습니까?`)) {
+    staff.forEach(s => {
+      const prevMatches = getStaffMatchedUsersForMonth(s, prevYMKey);
+      tempMonthlyMatchState[s.id] = [...prevMatches];
+    });
+    renderMonthlyMatchUI();
+  }
+}
+
+// 📌 7-6. 월별 매칭 모달 UI 렌더링 (각 종사자별 이용인 칩 매칭)
+function renderMonthlyMatchUI() {
+  const currentYMKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
+  document.getElementById('matchMonthTitle').innerText = `${matchYear}년 ${matchMonth}월 매칭`;
+  const container = document.getElementById('monthlyMatchStaffContainer');
+
+  if (staff.length === 0) {
+    container.innerHTML = `<div class="p-6 text-center text-slate-400 font-bold">등록된 종사자가 없습니다.</div>`;
+    return;
+  }
+
+  container.innerHTML = staff.map(s => {
+    const assignedUsers = tempMonthlyMatchState[s.id] || [];
+    const count = assignedUsers.length;
+
+    let badgeClass = "bg-blue-100 text-blue-800";
+    if (count === 1) badgeClass = "bg-rose-100 text-rose-800 font-black";
+    else if (count === 2) badgeClass = "bg-blue-100 text-blue-800 font-bold";
+    else if (count === 3) badgeClass = "bg-amber-100 text-amber-800 font-bold";
+    else if (count === 0) badgeClass = "bg-slate-100 text-slate-500 font-medium";
+
+    const userChipsHtml = users.map(u => {
+      const isSel = assignedUsers.includes(u.name);
+      return `
+        <button onclick="toggleMonthlyMatchUser('${s.id}', '${u.name}')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${isSel ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'}">
+          ${isSel ? '✓ ' : ''}${u.name}
+        </button>
+      `;
+    }).join('');
+
+    return `
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
+        <div class="flex justify-between items-center">
+          <h4 class="font-black text-sm text-slate-900">${s.name} 선생님</h4>
+          <span class="${badgeClass} text-xs px-2.5 py-0.5 rounded-full">${count === 0 ? '미배정' : `${count}인그룹`}</span>
+        </div>
+        <div class="flex flex-wrap gap-1 bg-slate-50 p-2 rounded-xl border border-slate-100">
+          ${userChipsHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// 📌 7-7. 종사자의 매칭 이용인 토글 (최대 3명 제한)
+function toggleMonthlyMatchUser(staffId, userName) {
+  const current = tempMonthlyMatchState[staffId] || [];
+  if (current.includes(userName)) {
+    tempMonthlyMatchState[staffId] = current.filter(u => u !== userName);
+  } else {
+    if (current.length >= 3) {
+      alert('종사자 1인당 담당 이용인은 최대 3명까지 지정 가능합니다.');
+      return;
+    }
+    tempMonthlyMatchState[staffId] = [...current, userName];
+  }
+  renderMonthlyMatchUI();
+}
+
+// 📌 7-8. 설정된 월별 매칭 정보 저장
+function saveMonthlyMatchModal() {
+  const ymKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
+  
+  staff.forEach(s => {
+    if (!s.monthlyMatches) s.monthlyMatches = {};
+    s.monthlyMatches[ymKey] = tempMonthlyMatchState[s.id] || [];
+    
+    // 현재 선택 월이 이번달인 경우 기존 matchedUsers 호환 필드도 동시 업데이트
+    const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
+    if (ymKey === currentYM) {
+      s.matchedUsers = [...s.monthlyMatches[ymKey]];
+    }
+  });
+
+  saveAll();
+  closeMonthlyMatchModal();
+  renderStaffList();
+  renderUsersList();
+  renderProgramSchedule();
+  alert(`${matchYear}년 ${matchMonth}월 매칭 정보가 성공적으로 저장되었습니다.`);
 }
