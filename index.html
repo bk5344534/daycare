@@ -544,7 +544,7 @@
   <!-- JAVASCRIPT & FIREBASE LOGIC -->
   <script>
     // =========================================================================
-    // ⭐️ [파이어베이스 설정 입력] 발급받은 API Key를 대입하세요
+    // ⭐️ [파이어베이스 설정 입력] 발급받은 API Key가 대입되어 있습니다
     // =========================================================================
     const firebaseConfig = {
       apiKey: "AIzaSyDa3GhpCBYBDtzg73WZHQSwzKbHFasldJk",
@@ -576,7 +576,7 @@
             if (data.extraCosts) extraCosts = data.extraCosts;
             if (data.weeklySchedules) weeklySchedules = data.weeklySchedules;
             if (data.systemPin) systemPin = data.systemPin;
-            if (data.adminPass) adminPass = data.adminPass; // 관리자 비밀번호도 파이어베이스 수신
+            if (data.adminPass) adminPass = data.adminPass;
             
             renderUsersList();
             renderStaffList();
@@ -738,7 +738,9 @@
       document.getElementById(`mainTab-${tabName}`).classList.add('active-tab');
     }
 
-    // === 1. 이용인 관리 ===
+    // =========================================================================
+    // 👤 [기능 1] 이용인 관리 (등록, 수정, 삭제 및 제공인력 자동 매칭 해제)
+    // =========================================================================
     function setUserFilter(filter) {
       userFilter = filter;
       document.getElementById('btnFilterActive').className = filter === 'active' ? 'px-3 py-1.5 rounded-lg bg-white shadow-sm text-indigo-700 font-bold' : 'px-3 py-1.5 rounded-lg text-slate-500 hover:text-slate-800 font-bold';
@@ -852,19 +854,42 @@
       renderUsersList();
     }
 
+    /**
+     * 🗑️ 이용인 삭제 처리
+     * - 이용인 데이터 삭제
+     * - 종사자 매칭 목록에서도 해당 이용인 이름 자동 제거 연동
+     */
     function deleteUserModal() {
       if (!editingUserId) return;
-      if (confirm('해당 이용인 정보 및 기초데이터를 삭제하시겠습니까?')) {
+      const targetUser = users.find(x => x.id === editingUserId);
+      if (!targetUser) return;
+
+      if (confirm(`'${targetUser.name}' 이용인 정보 및 기초데이터를 삭제하시겠습니까?\n(담당 제공인력의 매칭 정보에서도 자동으로 삭제됩니다.)`)) {
+        const targetName = targetUser.name;
+
+        // 1. 이용인 데이터 배열에서 삭제
         users = users.filter(x => x.id !== editingUserId);
+
+        // 2. 종사자 매칭 목록에서도 삭제할 이용인 이름 자동 제외
+        staff.forEach(s => {
+          if (s.matchedUsers && s.matchedUsers.includes(targetName)) {
+            s.matchedUsers = s.matchedUsers.filter(uName => uName !== targetName);
+          }
+        });
+
+        // 3. 로컬/파이어베이스 저장 및 전체 뷰 즉시 새로고침
         saveAll();
         closeUserModal();
         renderUsersList();
+        renderStaffList();
       }
     }
 
     function editUser(id) { openUserModal(id); }
 
-    // === 2. 종사자 관리 및 입사일 기준 연차/휴가 ===
+    // =========================================================================
+    // 👔 [기능 2] 종사자 관리 및 연차/휴가 현황
+    // =========================================================================
     function calcLeaveStats(hireDateStr) {
       if (!hireDateStr) return { total: 15, expire: '2028-01-01' };
       const hire = new Date(hireDateStr);
@@ -1056,7 +1081,9 @@
       container.innerHTML = html;
     }
 
-    // === 3. 프로그램 관리 ===
+    // =========================================================================
+    // 📅 [기능 3] 프로그램 관리 (시간표, 3교시 예외, 매칭그룹 자동 배정)
+    // =========================================================================
     function getWeekInfo(offset) {
       const targetMonday = new Date(BASE_MONDAY.getTime() + offset * 7 * 24 * 60 * 60 * 1000);
       const targetFriday = new Date(targetMonday.getTime() + 4 * 24 * 60 * 60 * 1000);
@@ -1279,7 +1306,9 @@
       }
     }
 
-    // === 4. 비용 관리 ===
+    // =========================================================================
+    // 💰 [기능 4] 비용 관리 (월별 집계, 정산 3유형, 자동 횟수 연동)
+    // =========================================================================
     function changeCostMonth(dir) {
       costMonth += dir;
       if (costMonth < 1) { costMonth = 12; costYear -= 1; }
