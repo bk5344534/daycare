@@ -767,7 +767,7 @@ function changeWeek(dir) {
   renderCostSection();
 }
 
-// 📌 4-4. 요일별 탭 및 휴무 체크박스 렌더링
+// 📌 4-4. 요일별 탭 및 휴무 체크박스 렌더링 (모바일 반응형 최적화)
 function renderProgramWeekHeader() {
   const info = getWeekInfo(currentWeekOffset);
   document.getElementById('currentWeekTitle').innerText = info.title;
@@ -779,6 +779,9 @@ function renderProgramWeekHeader() {
   initScheduleForWeek(currentWeekOffset);
   const currentWeekData = weeklySchedules[currentWeekOffset];
 
+  // 모바일에서는 grid-cols-5 적용
+  container.className = "grid grid-cols-5 gap-1 sm:gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm";
+
   container.innerHTML = DAY_NAMES.map((dName, i) => {
     const isOff = currentWeekData?.[i]?.isOffDay || false;
     const isSelected = (i === currentDayIdx);
@@ -786,12 +789,13 @@ function renderProgramWeekHeader() {
     let tabBgClass = isSelected ? 'bg-blue-600 text-white font-black shadow-md border-blue-600' : 'bg-white text-slate-800 border-slate-200 hover:border-blue-300 font-bold';
 
     return `
-      <div class="flex-1 min-w-[130px] flex items-center justify-between p-3 rounded-xl border transition-all ${tabBgClass}">
-        <button onclick="selectDay(${i})" class="flex-1 text-left text-xs sm:text-sm font-black focus:outline-none truncate">
-          ${dName} (${info.dayDates[i]})
+      <div class="flex flex-col items-center justify-between p-1.5 sm:p-2.5 rounded-xl border transition-all ${tabBgClass}">
+        <button onclick="selectDay(${i})" class="w-full text-center text-xs sm:text-sm font-black focus:outline-none truncate">
+          <div>${dName}</div>
+          <div class="text-[10px] sm:text-xs opacity-80 font-normal">${info.dayDates[i]}</div>
         </button>
-        <label class="flex items-center gap-1 text-xs font-bold ${isSelected ? 'text-white' : 'text-rose-600'} cursor-pointer ml-1 flex-shrink-0" onclick="event.stopPropagation()">
-          <input type="checkbox" onchange="toggleDayOff(${i}, this.checked)" ${isOff ? 'checked' : ''} class="w-4 h-4 accent-rose-600">
+        <label class="flex items-center justify-center gap-0.5 text-[10px] sm:text-xs font-bold ${isSelected ? 'text-white' : 'text-rose-600'} cursor-pointer mt-1 w-full border-t ${isSelected ? 'border-blue-400' : 'border-slate-100'} pt-1" onclick="event.stopPropagation()">
+          <input type="checkbox" onchange="toggleDayOff(${i}, this.checked)" ${isOff ? 'checked' : ''} class="w-3.5 h-3.5 accent-rose-600">
           <span>휴무</span>
         </label>
       </div>
