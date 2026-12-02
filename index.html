@@ -1336,31 +1336,46 @@
     function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
 
     function renderModalMatchingGroups() {
-      const container = document.getElementById('modalMatchingGroupsContainer');
-      const dayName = DAY_NAMES[currentDayIdx];
-      const slotKey = TIME_SLOTS[editingSlotIdx].key;
-      const weekInfo = getWeekInfo(currentWeekOffset);
-      const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const container = document.getElementById('modalMatchingGroupsContainer');
+  const dayName = DAY_NAMES[currentDayIdx];
+  const slotKey = TIME_SLOTS[editingSlotIdx].key;
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
 
-      container.innerHTML = staff.map(s => {
-        const isChecked = tempGroupStaffNames.includes(s.name);
-        const rawUsers = s.matchedUsers || [];
-        const attendingUsers = rawUsers.filter(uName => {
-          const uObj = users.find(x => x.name === uName);
-          return uObj ? isUserAttendingSlot(uObj, dayName, slotKey, currentDateStr) : false;
-        });
+  container.innerHTML = staff.map(s => {
+    const isChecked = tempGroupStaffNames.includes(s.name);
+    const attendingUsers = (s.matchedUsers || [])
+      .filter(uName => {
+        const uObj = users.find(x => x.name === uName);
+        return uObj && isUserAttendingSlot(
+          uObj, dayName, slotKey, currentDateStr
+        );
+      });
 
-        return `
-          <label class="flex items-start gap-2 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer text-xs">
-            <input type="checkbox" onchange="toggleModalMatchingGroup('${s.name}')" ${isChecked ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-indigo-600">
-            <div>
-              <strong class="text-indigo-900 block">${s.name} 그룹</strong>
-              <span class="text-slate-500 text-xs">${attendingUsers.length > 0 ? attendingUsers.join(', ') : '<span class="text-rose-500 font-bold">(해당 시간 이용자 없음)</span>'}</span>
-            </div>
-          </label>
-        `;
-      }).join('');
-    }
+    const usersHtml = attendingUsers.length > 0
+      ? attendingUsers.map(uName => `
+          <div class="flex items-center justify-between gap-2 border-t border-slate-100 pt-1 mt-1">
+            <strong class="font-bold text-slate-800">${uName}</strong>
+            <span class="text-slate-500">${s.name}</span>
+          </div>
+        `).join('')
+      : '<span class="text-rose-500 font-bold">(해당 시간 이용자 없음)</span>';
+
+    return `
+      <label class="flex items-start gap-2 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer text-xs">
+        <input
+          type="checkbox"
+          onchange="toggleModalMatchingGroup('${s.name}')"
+          ${isChecked ? 'checked' : ''}
+          class="mt-0.5 w-4 h-4 accent-indigo-600">
+        <div class="flex-1">
+          <strong class="text-indigo-900 block">${s.name} 그룹</strong>
+          <div class="text-xs">${usersHtml}</div>
+        </div>
+      </label>
+    `;
+  }).join('');
+}
 
     function toggleModalMatchingGroup(sName) {
       tempGroupStaffNames = tempGroupStaffNames.includes(sName) ? tempGroupStaffNames.filter(n => n !== sName) : [...tempGroupStaffNames, sName];
