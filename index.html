@@ -302,7 +302,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: USER MODAL (UPDATED: BIRTHDATE & START DATE ADDED) -->
+  <!-- MODAL 2: USER MODAL -->
   <div id="userModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -366,7 +366,7 @@
     </div>
   </div>
 
-  <!-- MODAL 3: STAFF MODAL -->
+  <!-- MODAL 3: STAFF MODAL (UPDATED: DELETE BUTTON ADDED) -->
   <div id="staffModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -391,9 +391,11 @@
           <div id="staffUserMatchContainer" class="flex flex-wrap gap-1.5 p-2 bg-slate-50 border border-slate-200 rounded-xl min-h-[60px]"></div>
         </div>
       </div>
+      <!-- BUTTONS: SAVE, CANCEL, DELETE -->
       <div class="flex gap-2 pt-2">
         <button onclick="saveStaffModal()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md">저장하기</button>
         <button onclick="closeStaffModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">취소</button>
+        <button id="btnDeleteStaff" onclick="deleteStaffModal()" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-md hidden">삭제</button>
       </div>
     </div>
   </div>
@@ -634,7 +636,7 @@
       closeChangePinModal();
     }
 
-    // 초기 샘플 데이터 구조 (생년월일 birth, 이용시작일 startDate 추가)
+    // 초기 샘플 데이터 구조
     const DEFAULT_USERS = Array.from({length: 19}, (_, i) => ({
       id: `u_${i+1}`,
       name: `이용자 ${String(i+1).padStart(2, '0')}`,
@@ -920,7 +922,7 @@
     function editUser(id) { openUserModal(id); }
 
     // =========================================================================
-    // 👔 [기능 2] 종사자 관리 및 연차/휴가 현황
+    // 👔 [기능 2] 종사자 관리 (등록, 수정, 삭제 기능 완비 및 매칭 해제 연동)
     // =========================================================================
     function calcLeaveStats(hireDateStr) {
       if (!hireDateStr) return { total: 15, expire: '2028-01-01' };
@@ -991,6 +993,13 @@
       document.getElementById('sHireDate').value = s.hireDate;
       tempStaffMatchedUsers = [...(s.matchedUsers || [])];
 
+      const deleteBtn = document.getElementById('btnDeleteStaff');
+      if (id) {
+        deleteBtn.classList.remove('hidden');
+      } else {
+        deleteBtn.classList.add('hidden');
+      }
+
       renderStaffUserChips();
       document.getElementById('staffModal').classList.remove('hidden');
     }
@@ -1033,7 +1042,39 @@
       closeStaffModal();
       renderStaffList();
       renderUsersList();
+      renderProgramSchedule();
     }
+
+    /**
+     * 🗑️ 종사자 삭제 기능
+     * - 종사자 목록에서 해당 종사자 제거
+     * - 관련 휴가 사용 내역 삭제
+     * - 이용자 카드 뷰 자동 연동 (담당교사 미매칭 및 지원비율 재계산)
+     */
+    function deleteStaffModal() {
+      if (!editingStaffId) return;
+      const targetStaff = staff.find(x => x.id === editingStaffId);
+      if (!targetStaff) return;
+
+      if (confirm(`'${targetStaff.name}' 종사자 정보 및 연차 기록을 정말 삭제하시겠습니까?\n(해당 종사자가 담당하던 이용인의 담당교사 지정이 자동으로 해제됩니다.)`)) {
+        const targetName = targetStaff.name;
+
+        // 1. 종사자 목록에서 삭제
+        staff = staff.filter(x => x.id !== editingStaffId);
+
+        // 2. 해당 종사자의 휴가 기록 삭제
+        vacationLogs = vacationLogs.filter(v => v.staffName !== targetName);
+
+        // 3. 로컬/파이어베이스 저장 및 전체 뷰 즉시 새로고침
+        saveAll();
+        closeStaffModal();
+        renderStaffList();
+        renderUsersList();
+        renderVacationCalendar();
+        renderProgramSchedule();
+      }
+    }
+
     function editStaff(id) { openStaffModal(id); }
 
     let curVacStaffName = '';
@@ -1062,6 +1103,7 @@
     function openVacationHistoryModal(sName) {
       curVacStaffName = sName;
       const s = staff.find(x => x.name === sName);
+      if (!s) return;
       const stats = calcLeaveStats(s.hireDate);
       const logs = vacationLogs.filter(v => v.staffName === sName);
       const used = logs.filter(v => v.type === '연차').length;
@@ -1122,7 +1164,7 @@
     }
 
     // =========================================================================
-    // 📅 [기능 3] 프로그램 관리 (이용시작일 이후 출석 자동 판별 반영)
+    // 📅 [기능 3] 프로그램 관리 (시간표, 3교시 예외, 매칭그룹 자동 배정)
     // =========================================================================
     function getWeekInfo(offset) {
       const targetMonday = new Date(BASE_MONDAY.getTime() + offset * 7 * 24 * 60 * 60 * 1000);
@@ -1174,9 +1216,9 @@
         weeklySchedules[offset] = Array.from({length: 5}, (_, dayIdx) => ({
           slots: TIME_SLOTS.map((ts, slotIdx) => ({
             groups: [
-              { id: 'A', name: dayIdx % 2 === 0 ? '지역사회 산책' : '체육활동', loc: '공원/강당', isPaid: dayIdx % 2 === 1, matchedStaffNames: [staff[0].name, staff[1].name] },
-              { id: 'B', name: '음악 감상/난타', loc: '음악실', isPaid: true, matchedStaffNames: [staff[2].name] },
-              { id: 'C', name: '미술/원예 치료', loc: '프로그램실 A', isPaid: false, matchedStaffNames: [staff[3].name] }
+              { id: 'A', name: dayIdx % 2 === 0 ? '지역사회 산책' : '체육활동', loc: '공원/강당', isPaid: dayIdx % 2 === 1, matchedStaffNames: [staff[0]?.name, staff[1]?.name].filter(Boolean) },
+              { id: 'B', name: '음악 감상/난타', loc: '음악실', isPaid: true, matchedStaffNames: [staff[2]?.name].filter(Boolean) },
+              { id: 'C', name: '미술/원예 치료', loc: '프로그램실 A', isPaid: false, matchedStaffNames: [staff[3]?.name].filter(Boolean) }
             ]
           }))
         }));
@@ -1213,16 +1255,9 @@
       renderProgramSchedule();
     }
 
-    /**
-     * 이용인 해당 슬롯 참석 가능 여부 판단
-     * - 이용상태 '이용중' 여부
-     * - 이용시작일(startDate) 경과 여부 (시작일 이전 날짜는 제외)
-     * - 선택 요일 및 시간대 교시 제한
-     */
     function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
       if (u.status !== '이용중') return false;
       
-      // 이용 시작일 조건 확인
       if (currentDateStr && u.startDate) {
         if (currentDateStr < u.startDate) return false;
       }
