@@ -302,7 +302,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: USER MODAL (UPDATED: DATE INPUT AS CALENDAR + AUTO HYPHEN KEY-IN) -->
+  <!-- MODAL 2: USER MODAL -->
   <div id="userModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -316,14 +316,14 @@
             <input type="text" id="uName" placeholder="예: 홍길동" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">생년월일</label>
-            <input type="date" id="uBirth" maxlength="10" oninput="this.value = formatDateString(this.value)" class="w-full p-2 border border-slate-200 rounded-xl outline-none text-xs">
+            <label class="block font-bold text-slate-700 mb-1">생년월일 (YYYY-MM-DD)</label>
+            <input type="text" id="uBirth" maxlength="10" placeholder="2000-01-15" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block font-bold text-slate-700 mb-1">이용 시작일</label>
-            <input type="date" id="uStartDate" maxlength="10" oninput="this.value = formatDateString(this.value)" class="w-full p-2 border border-slate-200 rounded-xl outline-none text-xs">
+            <label class="block font-bold text-slate-700 mb-1">이용 시작일 (YYYY-MM-DD)</label>
+            <input type="text" id="uStartDate" maxlength="10" placeholder="2027-01-04" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">이용 상태</label>
@@ -366,7 +366,7 @@
     </div>
   </div>
 
-  <!-- MODAL 3: STAFF MODAL (UPDATED: HIRE DATE AS CALENDAR + AUTO HYPHEN KEY-IN) -->
+  <!-- MODAL 3: STAFF MODAL -->
   <div id="staffModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -383,8 +383,8 @@
           <input type="text" id="sPhone" placeholder="010-0000-0000" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
         </div>
         <div>
-          <label class="block font-bold text-slate-700 mb-1">입사일</label>
-          <input type="date" id="sHireDate" maxlength="10" oninput="this.value = formatDateString(this.value)" class="w-full p-2 border border-slate-200 rounded-xl outline-none text-xs">
+          <label class="block font-bold text-slate-700 mb-1">입사일 (YYYY-MM-DD)</label>
+          <input type="text" id="sHireDate" maxlength="10" placeholder="2025-03-01" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">담당 이용인 매칭 선택 (최대 3명)</label>
@@ -400,7 +400,7 @@
     </div>
   </div>
 
-  <!-- MODAL 3-B: VACATION REGISTRATION (UPDATED: VACATION DATE AS CALENDAR + AUTO HYPHEN KEY-IN) -->
+  <!-- MODAL 3-B: VACATION REGISTRATION -->
   <div id="vacationRegisterModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -410,8 +410,8 @@
       <div class="space-y-3 text-xs">
         <p class="font-bold text-indigo-700" id="vacTargetStaffName">종사자명</p>
         <div>
-          <label class="block font-bold text-slate-700 mb-1">휴가 일자</label>
-          <input type="date" id="vacDate" maxlength="10" oninput="this.value = formatDateString(this.value)" class="w-full p-2 border border-slate-200 rounded-xl outline-none text-xs">
+          <label class="block font-bold text-slate-700 mb-1">휴가 일자 (YYYY-MM-DD)</label>
+          <input type="text" id="vacDate" maxlength="10" placeholder="2027-01-15" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">구분</label>
@@ -603,16 +603,6 @@
       console.warn("Firebase Local Fallback Active", err);
     }
 
-    // 🛠️ 8자리 숫자 입력 시 YYYY-MM-DD 형식으로 자동 변환해주는 보조 함수
-    function formatDateString(str) {
-      if (!str) return '';
-      const cleaned = str.replace(/[^0-9]/g, ''); // 숫자만 추출
-      if (cleaned.length === 8) {
-        return `${cleaned.slice(0, 4)}-${cleaned.slice(4, 6)}-${cleaned.slice(6, 8)}`;
-      }
-      return str; // 이미 - 이 포함되어 있거나 8자리가 아니면 원본 반환
-    }
-
     function checkPinAuto(e) { if (document.getElementById('pinInput').value.length === 4) verifyPin(); }
 
     function verifyPin() {
@@ -653,7 +643,7 @@
 
     let userFilter = 'active';
 
-    // 📅 오늘 날짜 동적 자동 연산
+    // 📅 오늘 날짜 동적 연산
     const _now = new Date();
     let calYear = _now.getFullYear(), calMonth = _now.getMonth() + 1;
     let costYear = _now.getFullYear(), costMonth = _now.getMonth() + 1;
@@ -855,11 +845,18 @@
       }
     }
 
+    function formatDateString(str) {
+      if (!str) return '';
+      const cleaned = str.replace(/[^0-9]/g, '');
+      if (cleaned.length === 8) {
+        return `${cleaned.slice(0, 4)}-${cleaned.slice(4, 6)}-${cleaned.slice(6, 8)}`;
+      }
+      return str;
+    }
+
     function saveUserModal() {
       const name = document.getElementById('uName').value.trim();
       if (!name) return alert('이름을 입력하세요.');
-
-      // 8자리 연속 입력 및 일반 입력 모두 하이픈 포맷 적용
       const birth = formatDateString(document.getElementById('uBirth').value.trim());
       const startDate = formatDateString(document.getElementById('uStartDate').value.trim());
       const status = document.getElementById('uStatus').value;
@@ -1025,7 +1022,7 @@
       const name = document.getElementById('sName').value.trim();
       if (!name) return alert('이름을 입력하세요.');
       const phone = document.getElementById('sPhone').value;
-      const hireDate = formatDateString(document.getElementById('sHireDate').value.trim());
+      const hireDate = document.getElementById('sHireDate').value.trim();
 
       if (editingStaffId) {
         const target = staff.find(x => x.id === editingStaffId);
@@ -1072,7 +1069,7 @@
     function closeVacationModal() { document.getElementById('vacationRegisterModal').classList.add('hidden'); }
 
     function saveVacationModal() {
-      const date = formatDateString(document.getElementById('vacDate').value.trim());
+      const date = document.getElementById('vacDate').value.trim();
       if (!date) return alert('날짜를 입력하세요.');
       const type = document.querySelector('input[name="vacType"]:checked').value;
       const note = document.getElementById('vacNote').value.trim();
@@ -1239,6 +1236,7 @@
       renderProgramSchedule();
     }
 
+    // 📌 [수정포인트 1] 12~18시 이용시간 조건 감지 로직 정상화
     function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
       if (u.status !== '이용중') return false;
       
@@ -1247,7 +1245,8 @@
       }
 
       if (u.hoursType === '09~15' && slotKey === '오후2') return false;
-      if (u.hoursType === '12~18' && slotKey === '오전') return false;
+      // '12~18' 옵션 및 기존 '12~17' 옵션 모두 오전 교시(10:00~12:00) 제외 처리
+      if ((u.hoursType === '12~18' || u.hoursType === '12~17') && slotKey === '오전') return false;
       if (u.hoursType === '기타') {
         const daySlots = (u.customSchedule || {})[dayName] || [];
         if (!daySlots.includes(slotKey)) return false;
@@ -1255,6 +1254,7 @@
       return true;
     }
 
+    // 📌 [수정포인트 2] 주간 프로그램 메인 화면 카드 표기 방식 변경
     function renderProgramSchedule() {
       renderProgramWeekHeader();
       const container = document.getElementById('programSlotsContainer');
@@ -1272,7 +1272,7 @@
         let html = `<div class="text-sm font-black text-slate-800 flex items-center justify-between pb-2 border-b border-slate-100">
                       <span><i class="fa-regular fa-clock text-indigo-600"></i> ${slot.name}</span>
                     </div>`;
-        html += `<div class="grid grid-cols-3 gap-2 sm:gap-3">`;
+        html += `<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3">`;
 
         slotData.groups.forEach((group, gIdx) => {
           let assignedGroupsHtml = '';
@@ -1284,12 +1284,23 @@
               return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr) : false;
             });
             
-            assignedGroupsHtml += `
-              <div class="text-xs bg-slate-100 p-1.5 rounded-lg border border-slate-200 mb-1">
-                <strong class="text-indigo-700 block">${sName} 그룹</strong>
-                <span class="text-slate-600 text-xs font-medium">${activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '(참여 이용자 없음)'}</span>
-              </div>
-            `;
+            if (activeAttendingUsers.length > 0) {
+              activeAttendingUsers.forEach(uName => {
+                assignedGroupsHtml += `
+                  <div class="text-xs bg-slate-100 p-1.5 rounded-lg border border-slate-200 mb-1 flex items-center justify-between">
+                    <strong class="font-bold text-slate-900">${uName}</strong>
+                    <span class="text-indigo-600 font-semibold text-[11px]">${sName}</span>
+                  </div>
+                `;
+              });
+            } else {
+              assignedGroupsHtml += `
+                <div class="text-xs bg-slate-100 p-1.5 rounded-lg border border-slate-200 mb-1 flex items-center justify-between opacity-60">
+                  <span class="text-slate-500 font-medium">(참여 이용자 없음)</span>
+                  <span class="text-indigo-600 font-semibold text-[11px]">${sName}</span>
+                </div>
+              `;
+            }
           });
 
           html += `
@@ -1303,7 +1314,7 @@
                 <p class="text-xs text-slate-500 mb-2 truncate"><i class="fa-solid fa-location-dot text-rose-500"></i> ${group.loc}</p>
                 
                 <div>
-                  <span class="text-xs font-bold text-slate-400 block mb-1">배정 매칭그룹</span>
+                  <span class="text-xs font-bold text-slate-400 block mb-1">배정 이용인 / 담당교사</span>
                   ${assignedGroupsHtml || '<span class="text-xs text-slate-400">(미배정)</span>'}
                 </div>
               </div>
@@ -1336,6 +1347,7 @@
     }
     function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
 
+    // 📌 [수정포인트 3] 모달창 내 매칭그룹 표기 형태 변경
     function renderModalMatchingGroups() {
       const container = document.getElementById('modalMatchingGroupsContainer');
       const dayName = DAY_NAMES[currentDayIdx];
@@ -1345,18 +1357,29 @@
 
       container.innerHTML = staff.map(s => {
         const isChecked = tempGroupStaffNames.includes(s.name);
-        const rawUsers = s.matchedUsers || [];
-        const attendingUsers = rawUsers.filter(uName => {
+        const attendingUsers = (s.matchedUsers || []).filter(uName => {
           const uObj = users.find(x => x.name === uName);
-          return uObj ? isUserAttendingSlot(uObj, dayName, slotKey, currentDateStr) : false;
+          return uObj && isUserAttendingSlot(uObj, dayName, slotKey, currentDateStr);
         });
 
+        const usersHtml = attendingUsers.length > 0
+          ? attendingUsers.map(uName => `
+              <div class="flex items-center justify-between text-xs bg-slate-50 p-1.5 rounded border border-slate-200 mt-1">
+                <strong class="font-black text-slate-900 text-xs">${uName}</strong>
+                <span class="text-slate-500 font-semibold">${s.name}</span>
+              </div>
+            `).join('')
+          : '<div class="text-rose-500 font-bold text-xs mt-1 p-1 bg-rose-50 rounded">(해당 시간 참여 이용자 없음)</div>';
+
         return `
-          <label class="flex items-start gap-2 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer text-xs">
-            <input type="checkbox" onchange="toggleModalMatchingGroup('${s.name}')" ${isChecked ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-indigo-600">
-            <div>
-              <strong class="text-indigo-900 block">${s.name} 그룹</strong>
-              <span class="text-slate-500 text-xs">${attendingUsers.length > 0 ? attendingUsers.join(', ') : '<span class="text-rose-500 font-bold">(해당 시간 이용자 없음)</span>'}</span>
+          <label class="flex items-start gap-2.5 p-2.5 bg-white rounded-xl border border-slate-200 cursor-pointer shadow-sm hover:border-indigo-300 transition-all">
+            <input type="checkbox" onchange="toggleModalMatchingGroup('${s.name}')" ${isChecked ? 'checked' : ''} class="mt-1 w-4 h-4 accent-indigo-600">
+            <div class="flex-1">
+              <div class="flex justify-between items-center">
+                <strong class="text-indigo-900 font-black text-xs">${s.name} 매칭그룹</strong>
+                <span class="text-[11px] text-slate-400 font-bold">담당: ${s.name}</span>
+              </div>
+              <div class="mt-1 space-y-1">${usersHtml}</div>
             </div>
           </label>
         `;
