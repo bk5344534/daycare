@@ -85,7 +85,7 @@
             <i class="fa-solid fa-users"></i> 이용인 관리
           </button>
           <button onclick="switchMainTab('staff')" id="mainTab-staff" class="flex-1 min-w-[100px] py-3 text-center text-sm font-bold text-indigo-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition-all">
-            <i class="fa-solid fa-user-tie"></i> 종사자 관리
+            <i class="fa-solid fa-user-tie"></i> 제공인력 관리
           </button>
           <button onclick="switchMainTab('program')" id="mainTab-program" class="flex-1 min-w-[100px] py-3 text-center text-sm font-bold text-indigo-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition-all">
             <i class="fa-solid fa-calendar-days"></i> 프로그램 관리
@@ -370,7 +370,7 @@
   <div id="staffModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
-        <h3 id="staffModalTitle" class="text-base font-black text-slate-900">종사자 정보</h3>
+        <h3 id="staffModalTitle" class="text-base font-black text-slate-900">제공인력 정보</h3>
         <button onclick="closeStaffModal()" class="text-slate-400 text-sm"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="space-y-3 text-xs">
@@ -845,11 +845,22 @@
       }
     }
 
+  // 8자리 숫자 입력 시 YYYY-MM-DD 형식으로 자동 변환해주는 함수
+  function formatDateString(str) {
+    if (!str) return '';
+    const cleaned = str.replace(/[^0-9]/g, ''); // 숫자만 추출
+    if (cleaned.length === 8) {
+      return `${cleaned.slice(0, 4)}-${cleaned.slice(4, 6)}-${cleaned.slice(6, 8)}`;
+    }
+    return str; // 이미 - 이 포함되어 있거나 8자리가 아니면 원본 반환
+  }
+
+
     function saveUserModal() {
       const name = document.getElementById('uName').value.trim();
       if (!name) return alert('이름을 입력하세요.');
-      const birth = document.getElementById('uBirth').value.trim();
-      const startDate = document.getElementById('uStartDate').value.trim();
+      const birth = formatDateString(document.getElementById('uBirth').value.trim());
+      const startDate = formatDateString(document.getElementById('uStartDate').value.trim());
       const status = document.getElementById('uStatus').value;
       const hoursType = document.getElementById('uHoursType').value;
       const transport = document.querySelector('input[name="uTransport"]:checked')?.value || '이용';
@@ -900,7 +911,7 @@
     function editUser(id) { openUserModal(id); }
 
     // =========================================================================
-    // 👔 [기능 2] 종사자 관리
+    // 👔 [기능 2] 제공인력 관리
     // =========================================================================
     function calcLeaveStats(hireDateStr) {
       if (!hireDateStr) return { total: 15, expire: '2028-01-01' };
