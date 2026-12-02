@@ -3,31 +3,49 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>안성시 발달장애인 주간활동센터 통합 관리 시스템</title>
-  <!-- Tailwind CSS CDN -->
+  <title>행복 주간활동센터 통합 관리 시스템</title>
+
+  <!-- ========================================================================= -->
+  <!-- 🎨 외부 라이브러리 (CSS / FontAwesome / Firebase SDK) -->
+  <!-- ========================================================================= -->
+  <!-- Tailwind CSS CDN (UI 스타일링) -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- FontAwesome Icons -->
+  <!-- FontAwesome 아이콘 라이브러리 -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Firebase SDK (v9 compat - Realtime Database 연동) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <!-- ========================================================================= -->
+  <!-- 🎨 커스텀 커스텀 커스텀 CSS 스타일 정의 -->
+  <!-- ========================================================================= -->
   <style>
+    /* 활성화된 상단 메인 탭 강조 */
     .active-tab { color: #fde047 !important; border-bottom-color: #fde047 !important; font-weight: 800 !important; }
+    /* 활성화된 요일 탭 (월~금) 강조 */
     .active-day { background-color: #4f46e5 !important; color: #ffffff !important; box-shadow: 0 2px 4px rgba(79,70,229,0.3) !important; }
+    /* 비활성 요일 탭 기본 스타일 */
     .day-tab { color: #4b5563; }
     .day-tab:hover { background-color: #f3f4f6; }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen pb-10 antialiased selection:bg-indigo-500 selection:text-white">
 
-  <!-- 1. PIN LOCK OVERLAY SCREEN -->
+  <!-- ========================================================================= -->
+  <!-- 🔐 [화면 1] PIN 잠금 보안 화면 (초기 접속 화면) -->
+  <!-- ========================================================================= -->
   <div id="pinLockScreen" class="fixed inset-0 bg-slate-900/90 backdrop-blur-md z-[9999] flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-8 text-center shadow-2xl border border-slate-100">
       <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4">
         <i class="fa-solid fa-shield-halved"></i>
       </div>
-      <h2 class="text-xl font-black text-slate-900 tracking-tight">안성시 발달장애인 주간활동센터</h2>
+      <h2 class="text-xl font-black text-slate-900 tracking-tight">행복 주간활동센터</h2>
       <p class="text-xs text-slate-500 mt-1 mb-6">센터 종사자 전용 통합 관리 시스템</p>
       
       <div class="space-y-3">
         <p class="text-xs font-bold text-indigo-700">센터 공통 4자리 PIN 번호를 입력하세요</p>
+        <!-- PIN 번호 4자리 입력창 (자동 확인 기능 포함) -->
         <input type="password" maxlength="4" id="pinInput" autofocus onkeyup="checkPinAuto(event)" placeholder="• • • •" 
                class="w-40 text-center text-3xl font-black tracking-widest py-3 border-2 border-indigo-200 rounded-2xl bg-indigo-50/50 outline-none focus:border-indigo-600 focus:bg-white transition-all mx-auto block">
         <p id="pinErrorMsg" class="text-xs text-rose-600 font-bold hidden">⚠️ 암호가 올바르지 않습니다.</p>
@@ -40,10 +58,14 @@
     </div>
   </div>
 
-  <!-- 2. MAIN APPLICATION CONTENT -->
+  <!-- ========================================================================= -->
+  <!-- 💻 [화면 2] 메인 대시보드 및 시스템 애플리케이션 (PIN 인증 후 노출) -->
+  <!-- ========================================================================= -->
   <div id="appContent" class="hidden">
 
-    <!-- HEADER BAR -->
+    <!-- ----------------------------------------------------------------------- -->
+    <!-- 🔝 상단 고정 헤더 & 네비게이션 바 -->
+    <!-- ----------------------------------------------------------------------- -->
     <header class="sticky top-0 z-50 bg-indigo-700 text-white shadow-md">
       <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
         <div class="flex items-center gap-3">
@@ -51,10 +73,18 @@
             <i class="fa-solid fa-hands-holding-child"></i>
           </div>
           <div>
-            <h1 class="text-base font-black leading-tight">행복 주간활동센터</h1>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-black leading-tight">행복 주간활동센터</h1>
+              <!-- 🟢/🟡 파이어베이스 실시간 데이터 연동 상태 표시 뱃지 -->
+              <span id="syncBadge" class="bg-amber-400/90 text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
+                <i class="fa-solid fa-circle text-[6px]"></i> <span id="syncBadgeText">로컬 모드</span>
+              </span>
+            </div>
             <p class="text-[11px] text-indigo-200">통합 운영 관리 시스템</p>
           </div>
         </div>
+
+        <!-- 우측 관리자 PIN 변경 및 화면 잠금 버튼 -->
         <div class="flex items-center gap-2">
           <button onclick="openChangePinModal()" class="px-2.5 py-1.5 rounded-lg bg-indigo-800/80 hover:bg-indigo-800 text-amber-300 text-xs font-bold border border-indigo-500/30 flex items-center gap-1.5 transition-all">
             <i class="fa-solid fa-key"></i> <span class="hidden sm:inline">PIN</span> 변경
@@ -65,7 +95,7 @@
         </div>
       </div>
 
-      <!-- MAIN NAVIGATION TABS -->
+      <!-- 4대 메인 메뉴 네비게이션 탭 -->
       <nav class="bg-indigo-800/90 border-t border-indigo-600/50">
         <div class="max-w-6xl mx-auto flex overflow-x-auto">
           <button onclick="switchMainTab('users')" id="mainTab-users" class="flex-1 min-w-[90px] py-3 text-center text-xs font-bold text-indigo-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition-all active-tab">
@@ -84,10 +114,14 @@
       </nav>
     </header>
 
-    <!-- MAIN BODY CONTAINERS -->
+    <!-- ----------------------------------------------------------------------- -->
+    <!-- 📄 메인 컨텐츠 영혁 (탭 전환에 따라 해당 세션만 보여짐) -->
+    <!-- ----------------------------------------------------------------------- -->
     <main class="max-w-6xl mx-auto p-4 space-y-4">
 
-      <!-- SECTION 1: 이용인 관리 -->
+      <!-- =================================================================== -->
+      <!-- [메인 탭 1] 이용인 관리 섹션 -->
+      <!-- =================================================================== -->
       <section id="section-users" class="main-section space-y-4">
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -99,6 +133,7 @@
                 총 등록: <strong id="userTotalCount" class="text-indigo-600 font-extrabold">19</strong>명 (이용중: <span id="userActiveCount" class="font-bold text-emerald-600">19</span>명)
               </p>
             </div>
+            <!-- 이용중만 보기 / 전체보기 필터 및 신규등록 버튼 -->
             <div class="flex items-center gap-2">
               <div class="bg-slate-100 p-1 rounded-xl flex text-xs font-bold">
                 <button onclick="setUserFilter('active')" id="btnFilterActive" class="px-3 py-1.5 rounded-lg bg-white shadow-sm text-indigo-700">이용중만 보기</button>
@@ -109,18 +144,22 @@
               </button>
             </div>
           </div>
+          <!-- 이용인 검색창 -->
           <div class="relative mb-4">
             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-xs"></i>
             <input type="text" id="userSearchInput" oninput="renderUsersList()" placeholder="이용인 이름 또는 비율 검색..." 
                    class="w-full pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-xl outline-none focus:border-indigo-500">
           </div>
+          <!-- 이용인 카드 목록 렌더링 동적 격자 (Grid) -->
           <div id="usersListGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
         </div>
       </section>
 
-      <!-- SECTION 2: 종사자 관리 -->
+      <!-- =================================================================== -->
+      <!-- [메인 탭 2] 종사자 관리 섹션 -->
+      <!-- =================================================================== -->
       <section id="section-staff" class="main-section hidden space-y-4">
-        <!-- VACATION CALENDAR BANNER -->
+        <!-- 상단: 월별 종사자 휴가 현황 달력 배너 -->
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
@@ -131,10 +170,11 @@
               <button onclick="changeCalMonth(1)" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg">다음달 <i class="fa-solid fa-chevron-right"></i></button>
             </div>
           </div>
+          <!-- 휴가 동적 달력 격자 -->
           <div id="staffVacationCalendar" class="grid grid-cols-7 gap-1 text-center text-xs border border-slate-100 rounded-xl p-2 bg-slate-50/50"></div>
         </div>
 
-        <!-- STAFF LIST -->
+        <!-- 하단: 종사자 카드리스트 (입사일 기준 연차 자동 계산 지원) -->
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
@@ -149,13 +189,16 @@
               <i class="fa-solid fa-plus"></i> 제공인력 신규 등록
             </button>
           </div>
+          <!-- 종사자 카드 목록 렌더링 동적 격자 (Grid) -->
           <div id="staffListGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
         </div>
       </section>
 
-      <!-- SECTION 3: 프로그램 관리 -->
+      <!-- =================================================================== -->
+      <!-- [메인 탭 3] 주간 프로그램 관리 섹션 -->
+      <!-- =================================================================== -->
       <section id="section-program" class="main-section hidden space-y-4">
-        <!-- WEEK & ACTIONS BAR -->
+        <!-- 주차 이동 컨트롤 바 및 지난주 복사 / 개별 일정 확인 버튼 -->
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             <button onclick="changeWeek(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold">
@@ -179,7 +222,7 @@
           </div>
         </div>
 
-        <!-- DAY TABS -->
+        <!-- 요일 선택 탭 (월 ~ 금) -->
         <div class="flex gap-1.5 overflow-x-auto bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
           <button onclick="selectDay(0)" id="dayTab-0" class="flex-1 min-w-[70px] py-2 text-center text-xs font-bold rounded-xl transition-all day-tab active-day">월요일</button>
           <button onclick="selectDay(1)" id="dayTab-1" class="flex-1 min-w-[70px] py-2 text-center text-xs font-bold rounded-xl transition-all day-tab">화요일</button>
@@ -188,13 +231,16 @@
           <button onclick="selectDay(4)" id="dayTab-4" class="flex-1 min-w-[70px] py-2 text-center text-xs font-bold rounded-xl transition-all day-tab">금요일</button>
         </div>
 
-        <!-- TIME SLOTS (3 SLOTS x 3 GROUPS MOBILE 3-COL GRID) -->
+        <!-- 시간대별 3개 그룹 시간표 (스마트폰 모바일 화면에서도 가로 3열 고정 레이아웃) -->
         <div id="programSlotsContainer" class="space-y-4"></div>
       </section>
 
-      <!-- SECTION 4: 비용 관리 -->
+      <!-- =================================================================== -->
+      <!-- [메인 탭 4] 월간 비용 관리 섹션 -->
+      <!-- =================================================================== -->
       <section id="section-cost" class="main-section hidden space-y-4">
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <!-- 월 이동 컨트롤 바 -->
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div class="flex items-center gap-3">
               <button onclick="changeCostMonth(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold"><i class="fa-solid fa-chevron-left"></i></button>
@@ -206,7 +252,7 @@
             </button>
           </div>
 
-          <!-- TOTAL EXPENSE BANNER -->
+          <!-- 월간 총 지출액 종합 현황 뱃지 -->
           <div class="bg-amber-50 border border-amber-200 p-4 rounded-xl flex items-center justify-between">
             <div>
               <span class="text-xs font-bold text-amber-800 block">해당 월 예상 지출 총액</span>
@@ -215,7 +261,7 @@
             <i class="fa-solid fa-sack-dollar text-amber-400 text-3xl"></i>
           </div>
 
-          <!-- SECTION 1: AUTO-LINKED PAID PROGRAMS -->
+          <!-- 세션 A: 프로그램 관리에 연동된 자동 지출 항목 테이블 -->
           <div>
             <h3 class="text-xs font-black text-slate-700 mb-2 flex items-center gap-1.5">
               <i class="fa-solid fa-check-to-slot text-indigo-600"></i> 📌 자동 연동 유료 프로그램 지출 내역 ([☑ 비용발생] 프로그램)
@@ -237,7 +283,7 @@
             </div>
           </div>
 
-          <!-- SECTION 2: OTHER EXPENSES -->
+          <!-- 세션 B: 기타 등록 지출 내역 테이블 (간식비/행사비 등) -->
           <div>
             <h3 class="text-xs font-black text-slate-700 mb-2 flex items-center gap-1.5">
               <i class="fa-solid fa-receipt text-emerald-600"></i> 📌 기타 추가 지출 내역 (간식비, 세미나, 행사 등)
@@ -265,7 +311,9 @@
     </main>
   </div>
 
-  <!-- MODAL 1: PIN CHANGING -->
+  <!-- ========================================================================= -->
+  <!-- 🪟 [모달 팝업 1] 관리자 PIN 변경 모달 -->
+  <!-- ========================================================================= -->
   <div id="changePinModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -290,7 +338,9 @@
     </div>
   </div>
 
-  <!-- MODAL 2: EDIT USER (이용인 등록/수정 모달 - 기타 요일별 맞춤 포함) -->
+  <!-- ========================================================================= -->
+  <!-- 🪟 [모달 팝업 2] 이용인 등록/수정 모달 -->
+  <!-- ========================================================================= -->
   <div id="userModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -330,7 +380,7 @@
           </select>
         </div>
 
-        <!-- CUSTOM DAILY SCHEDULE SELECTION (기타 선택 시 노출) -->
+        <!-- '기타' 선택 시 표시되는 요일별 참여시간 선택 박스 -->
         <div id="customScheduleBox" class="hidden p-3 bg-amber-50/60 border border-amber-200 rounded-xl space-y-2">
           <span class="font-bold text-amber-900 block border-b border-amber-200 pb-1">요일별 참여 시간대 선택</span>
           <div id="customDaysContainer" class="space-y-1.5"></div>
@@ -351,7 +401,9 @@
     </div>
   </div>
 
-  <!-- MODAL 3: EDIT STAFF & VACATION (종사자 등록/연차 휴가 등록/내역 모달) -->
+  <!-- ========================================================================= -->
+  <!-- 🪟 [모달 팝업 3] 종사자 등록/수정 모달 -->
+  <!-- ========================================================================= -->
   <div id="staffModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -383,7 +435,9 @@
     </div>
   </div>
 
-  <!-- MODAL 3-B: VACATION REGISTRATION -->
+  <!-- ========================================================================= -->
+  <!-- 🪟 [모달 팝업 3-B] 종사자 휴가 신규 등록 모달 -->
+  <!-- ========================================================================= -->
   <div id="vacationRegisterModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -415,7 +469,9 @@
     </div>
   </div>
 
-  <!-- MODAL 3-C: VACATION HISTORY LIST -->
+  <!-- ========================================================================= -->
+  <!-- 🪟 [모달 팝업 3-C] 개인별 휴가 내역 조회 및 취소(삭제) 모달 -->
+  <!-- ========================================================================= -->
   <div id="vacationHistoryModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[85vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -439,7 +495,9 @@
     </div>
   </div>
 
-  <!-- MODAL 4: EDIT PROGRAM GROUP (매칭그룹 일괄 배정 & 비용발생 체크) -->
+  <!-- ========================================================================= -->
+  <!-- 🪟 [모달 팝업 4] 시간표 그룹 프로그램 수정 모달 -->
+  <!-- ========================================================================= -->
   <div id="editModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -452,6 +510,7 @@
             <label class="block text-xs font-bold text-slate-700 mb-1">프로그램명</label>
             <input type="text" id="modalProgName" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl outline-none focus:border-indigo-500">
           </div>
+          <!-- 비용발생 체크 박스 (체크 시 비용 관리 탭 자동 연동) -->
           <div class="pt-5">
             <label class="flex items-center gap-1.5 px-3 py-2 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold rounded-xl cursor-pointer">
               <input type="checkbox" id="modalIsPaid" class="w-4 h-4 accent-amber-600"> 💰 비용발생
@@ -474,7 +533,9 @@
     </div>
   </div>
 
-  <!-- MODAL 5: PAID PROGRAM COST SETTING (비용 3가지 지출 정산 모달) -->
+  <!-- ========================================================================= -->
+  <!-- 🪟 [모달 팝업 5] 유료 프로그램 정산 방식 설정 모달 -->
+  <!-- ========================================================================= -->
   <div id="paidProgCostModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -484,6 +545,7 @@
       <div class="space-y-3 text-xs">
         <p class="font-bold text-indigo-700" id="paidCostMonthCountMsg">월 진행 횟수: 4회</p>
         
+        <!-- 3가지 지출 정산 유형 선택 radio -->
         <div>
           <label class="block font-bold text-slate-700 mb-1">📌 지출 정산 유형 선택</label>
           <div class="space-y-1 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
@@ -507,7 +569,9 @@
     </div>
   </div>
 
-  <!-- MODAL 6: USER WEEKLY SCHEDULE -->
+  <!-- ========================================================================= -->
+  <!-- 🪟 [모달 팝업 6] 이용자별 개별 주간 일정 보기 모달 -->
+  <!-- ========================================================================= -->
   <div id="userScheduleModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -528,8 +592,61 @@
     </div>
   </div>
 
-  <!-- JAVASCRIPT LOGIC -->
+  <!-- ========================================================================= -->
+  <!-- ⚙️ [자바스크립트] 시스템 핵심 연동 및 4개 기능 비즈니스 로직 -->
+  <!-- ========================================================================= -->
   <script>
+    // =========================================================================
+    // ⭐️ [1. 파이어베이스 키 설정] 파이어베이스 콘솔에서 발급받은 키를 아래에 대입하세요
+    // =========================================================================
+    const firebaseConfig = {
+  apiKey: "AIzaSyDa3GhpCBYBDtzg73WZHQSwzKbHFasldJk",
+  authDomain: "daycare-app-fdce7.firebaseapp.com",
+  databaseURL: "https://daycare-app-fdce7-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "daycare-app-fdce7",
+  storageBucket: "daycare-app-fdce7.firebasestorage.app",
+  messagingSenderId: "933257027604",
+  appId: "1:933257027604:web:27a91efec758e42cffc701"
+};
+
+    let firebaseDb = null;
+    let isFirebaseConnected = false;
+
+    // 파이어베이스 초기화 및 실시간 동기화 리스너 등록
+    try {
+      if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+        firebase.initializeApp(firebaseConfig);
+        firebaseDb = firebase.database();
+        isFirebaseConnected = true;
+
+        // 클라우드 데이터가 변경되면 1초 만에 스마트폰/PC 화면 자동 갱신
+        firebaseDb.ref('daycare_center_data').on('value', (snapshot) => {
+          const data = snapshot.val();
+          if (data) {
+            if (data.users) users = data.users;
+            if (data.staff) staff = data.staff;
+            if (data.vacationLogs) vacationLogs = data.vacationLogs;
+            if (data.paidProgramConfigs) paidProgramConfigs = data.paidProgramConfigs;
+            if (data.extraCosts) extraCosts = data.extraCosts;
+            if (data.weeklySchedules) weeklySchedules = data.weeklySchedules;
+            if (data.systemPin) systemPin = data.systemPin;
+            
+            // 수신된 새 데이터로 전체 화면 재렌더링
+            renderUsersList();
+            renderStaffList();
+            renderVacationCalendar();
+            renderProgramSchedule();
+            renderCostSection();
+          }
+        });
+      }
+    } catch (err) {
+      console.warn("Firebase Init Status: LocalStorage fallback active", err);
+    }
+
+    // =========================================================================
+    // 🔒 [2. PIN 인증 및 잠금 관련 데이터]
+    // =========================================================================
     let systemPin = localStorage.getItem('center_pin_code') || '1234';
     let adminPass = localStorage.getItem('center_admin_pass') || '0000';
 
@@ -566,11 +683,14 @@
       if (nextPin.length !== 4 || isNaN(nextPin)) { alert('새 PIN 번호는 4자리 숫자여야 합니다.'); return; }
       systemPin = nextPin;
       localStorage.setItem('center_pin_code', nextPin);
+      saveAll();
       alert(`PIN 번호가 성공적으로 변경되었습니다.`);
       closeChangePinModal();
     }
 
-    // --- INITIAL DATA STRUCTURES ---
+    // =========================================================================
+    // 📦 [3. 기초 데이터 초기화 구조] (이용인 19명, 종사자 11명)
+    // =========================================================================
     const DEFAULT_USERS = Array.from({length: 19}, (_, i) => ({
       id: `u_${i+1}`,
       name: `이용자 ${String(i+1).padStart(2, '0')}`,
@@ -615,7 +735,9 @@
     ];
     const DAY_NAMES = ['월', '화', '수', '목', '금'];
 
+    // DOM 완료 시 초기화 실행
     window.addEventListener('DOMContentLoaded', () => {
+      updateSyncBadgeUI();
       initScheduleForWeek(0);
       renderUsersList();
       renderStaffList();
@@ -624,6 +746,21 @@
       renderCostSection();
     });
 
+    function updateSyncBadgeUI() {
+      const badge = document.getElementById('syncBadge');
+      const text = document.getElementById('syncBadgeText');
+      if (isFirebaseConnected) {
+        badge.className = "bg-emerald-400 text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
+        text.innerText = "🟢 실시간 연동됨";
+      } else {
+        badge.className = "bg-amber-300 text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
+        text.innerText = "🟡 로컬 모드";
+      }
+    }
+
+    // =========================================================================
+    // 💾 [공통] 로컬스토리지 저장 + 파이어베이스 실시간 DB 전송 함수
+    // =========================================================================
     function saveAll() {
       localStorage.setItem('center_users', JSON.stringify(users));
       localStorage.setItem('center_staff', JSON.stringify(staff));
@@ -631,6 +768,14 @@
       localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
       localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
       localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
+
+      // 파이어베이스 DB 연결되어 있을 경우 동기화 데이터 전송
+      if (firebaseDb) {
+        firebaseDb.ref('daycare_center_data').set({
+          users, staff, vacationLogs, paidProgramConfigs, extraCosts, weeklySchedules, systemPin,
+          lastUpdated: Date.now()
+        });
+      }
     }
 
     function switchMainTab(tabName) {
@@ -640,7 +785,9 @@
       document.getElementById(`mainTab-${tabName}`).classList.add('active-tab');
     }
 
-    // === 1. 이용인 관리 ===
+    // =========================================================================
+    // 👤 [기능 1] 이용인 관리 로직
+    // =========================================================================
     function setUserFilter(filter) {
       userFilter = filter;
       document.getElementById('btnFilterActive').className = filter === 'active' ? 'px-3 py-1.5 rounded-lg bg-white shadow-sm text-indigo-700 font-bold' : 'px-3 py-1.5 rounded-lg text-slate-500 hover:text-slate-800 font-bold';
@@ -751,7 +898,10 @@
 
     function editUser(id) { openUserModal(id); }
 
-    // === 2. 종사자 및 연차/휴가 관리 ===
+    // =========================================================================
+    // 👔 [기능 2] 종사자 관리 및 입사일 기준 연차/휴가 로직
+    // =========================================================================
+    // 입사일 기반 총 연차 및 만료 기한 자동 계산 함수
     function calcLeaveStats(hireDateStr) {
       if (!hireDateStr) return { total: 15, expire: '2027-05-14' };
       const hire = new Date(hireDateStr);
@@ -943,7 +1093,9 @@
       container.innerHTML = html;
     }
 
-    // === 3. 프로그램 관리 ===
+    // =========================================================================
+    // 📅 [기능 3] 프로그램 관리 로직 (매칭그룹 일괄 배정 + 모바일 3열 고정)
+    // =========================================================================
     function initScheduleForWeek(offset) {
       if (!weeklySchedules[offset]) {
         weeklySchedules[offset] = Array.from({length: 5}, (_, dayIdx) => ({
@@ -975,7 +1127,7 @@
       renderProgramSchedule();
     }
 
-    // Check if user is active on this day and time slot
+    // 이용자의 이용시간/기타 일정 여부에 따른 출석 자동 제어 함수
     function isUserAttendingSlot(u, dayName, slotKey) {
       if (u.status !== '이용중') return false;
       if (u.hoursType === '09~15' && slotKey === '오후2') return false;
@@ -1117,7 +1269,9 @@
       }
     }
 
-    // === 4. 비용 관리 ===
+    // =========================================================================
+    // 💰 [기능 4] 비용 관리 로직 (월별 지출 관리 + 3가지 지출 정산 유형)
+    // =========================================================================
     function changeCostMonth(dir) {
       costMonth += dir;
       if (costMonth < 1) { costMonth = 12; costYear -= 1; }
@@ -1128,7 +1282,7 @@
     function renderCostSection() {
       document.getElementById('costMonthTitle').innerText = `${costYear}년 ${costMonth}월 지출 관리`;
 
-      // 1. Paid programs calculation
+      // 프로그램 관리 탭에서 [비용발생] 체크된 프로그램의 월간 총 진행 횟수 계산
       const paidProgCounts = {};
       Object.keys(weeklySchedules).forEach(wKey => {
         const week = weeklySchedules[wKey];
@@ -1184,7 +1338,6 @@
         }).join('');
       }
 
-      // 2. Extra Costs table
       const extraTbody = document.getElementById('extraCostTableBody');
       let extraTotalSum = 0;
       extraTbody.innerHTML = extraCosts.map(c => {
@@ -1322,6 +1475,9 @@
       }
     }
 
+    // =========================================================================
+    // 📋 [기타 부가 기능] 이용자별 개별 주간 일정 보기 및 안내문 생성
+    // =========================================================================
     function openUserScheduleModal() {
       const select = document.getElementById('scheduleUserSelect');
       select.innerHTML = users.map(u => `<option value="${u.name}">${u.name} (${u.ratio})</option>`).join('');
