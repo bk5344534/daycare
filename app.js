@@ -2,7 +2,6 @@
 // [1번 모듈] 환경 설정, 글로벌 데이터 상태 & 파이어베이스 동기화
 // =========================================================================
 
-// 1-1. Firebase 데이터베이스 접속 설정 정보
 const firebaseConfig = {
   apiKey: "AIzaSyDa3GhpCBYBDtzg73WZHQSwzKbHFasldJk",
   authDomain: "daycare-app-fdce7.firebaseapp.com",
@@ -15,13 +14,11 @@ const firebaseConfig = {
 
 let firebaseDb = null;
 let isFirebaseConnected = false;
-let isDataLoadedFromFirebase = false; // Firebase 데이터 최초 수신 여부 플래그
+let isDataLoadedFromFirebase = false;
 
-// 1-2. PIN 번호 및 관리자 암호 (초기 관리자 암호: 2356)
 let systemPin = localStorage.getItem('center_pin_code') || '1234';
 let adminPass = localStorage.getItem('center_admin_pass') || '2356';
 
-// 1-3. 로컬 스토리지 데이터 우선 로드 (오프라인 캐시)
 let users = JSON.parse(localStorage.getItem('center_users')) || [];
 let staff = JSON.parse(localStorage.getItem('center_staff')) || [];
 let vacationLogs = JSON.parse(localStorage.getItem('center_vacations')) || [];
@@ -29,7 +26,6 @@ let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs'))
 let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
 let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
 
-// 1-4. Firebase 실시간 데이터 수신 및 새 디바이스 동기화 리스너
 try {
   if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
     firebase.initializeApp(firebaseConfig);
@@ -68,10 +64,8 @@ try {
   console.warn("Firebase Local Fallback Active", err);
 }
 
-// 1-5. PIN 입력 자동 검증
 function checkPinAuto(e) { if (document.getElementById('pinInput').value.length === 4) verifyPin(); }
 
-// 1-6. PIN 번호 검증 및 화면 잠금 해제
 function verifyPin() {
   const input = document.getElementById('pinInput').value;
   if (input === systemPin) {
@@ -83,25 +77,20 @@ function verifyPin() {
   }
 }
 
-// 1-7. 앱 즉시 잠금
 function lockApp() {
   document.getElementById('pinInput').value = '';
   document.getElementById('pinLockScreen').classList.remove('hidden');
   document.getElementById('appContent').classList.add('hidden');
 }
 
-// 1-8. PIN 변경 모달 열기
 function openChangePinModal() {
   document.getElementById('adminPassInput').value = '';
   document.getElementById('newPinInput').value = '';
   document.getElementById('changePinModal').classList.remove('hidden');
 }
 
-// 1-9. PIN 변경 모달 닫기
 function closeChangePinModal() { document.getElementById('changePinModal').classList.add('hidden'); }
 
-
-// 1-10. 신규 PIN 번호 저장
 function saveNewPin() {
   const adminInput = document.getElementById('adminPassInput').value;
   const nextPin = document.getElementById('newPinInput').value;
@@ -116,12 +105,10 @@ function saveNewPin() {
 
 let userFilter = 'active';
 
-// 1-11. 오늘 날짜 연산
 const _now = new Date();
 let calYear = _now.getFullYear(), calMonth = _now.getMonth() + 1;
 let costYear = _now.getFullYear(), costMonth = _now.getMonth() + 1;
 
-// 1-12. 주차 및 요일 탭 앵커 연산 (기준월요일: 2027-01-04)
 const BASE_MONDAY = new Date(2027, 0, 4); 
 const _todayDay = _now.getDay(); 
 const _diffToMon = (_todayDay === 0 ? -6 : 1 - _todayDay);
@@ -133,15 +120,13 @@ _anchorMon.setHours(0,0,0,0);
 let currentWeekOffset = Math.round((_thisMonday - _anchorMon) / (7 * 24 * 60 * 60 * 1000));
 let currentDayIdx = (_todayDay >= 1 && _todayDay <= 5) ? (_todayDay - 1) : 0;
 
-// 1-13. 타임슬롯 정의 (📌 요구사항 2: 교시 명칭 삭제하고 교시 시간대만 표기)
 const TIME_SLOTS = [
-  { id: 'T1', name: '10:00 ~ 12:00', key: '오전' },
-  { id: 'T2', name: '13:00 ~ 15:00', key: '오후1' },
-  { id: 'T3', name: '15:00 ~ 17:00', key: '오후2' }
+  { id: 'T1', name: '10:00 ~ 12:00 (오전)', key: '오전' },
+  { id: 'T2', name: '13:00 ~ 15:00 (오후1)', key: '오후1' },
+  { id: 'T3', name: '15:00 ~ 17:00 (오후2)', key: '오후2' }
 ];
 const DAY_NAMES = ['월', '화', '수', '목', '금'];
 
-// 1-14. DOM 로드 이벤트 & 전체 화면 초기 렌더링
 window.addEventListener('DOMContentLoaded', () => {
   updateSyncBadgeUI();
   if (!isFirebaseConnected) {
@@ -150,7 +135,6 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-// 1-15. 전체 화면 일괄 갱신 함수
 function renderAllScreens() {
   renderUsersList();
   renderStaffList();
@@ -160,7 +144,6 @@ function renderAllScreens() {
   if (typeof selectDay === 'function') selectDay(currentDayIdx);
 }
 
-// 1-16. 파이어베이스 연동 상태 배지 UI 업데이트
 function updateSyncBadgeUI() {
   const badge = document.getElementById('syncBadge');
   const text = document.getElementById('syncBadgeText');
@@ -173,7 +156,6 @@ function updateSyncBadgeUI() {
   }
 }
 
-// 1-17. 데이터 로컬 저장 및 파이어베이스 클라우드 동기화
 function saveAll() {
   localStorage.setItem('center_users', JSON.stringify(users));
   localStorage.setItem('center_staff', JSON.stringify(staff));
@@ -191,12 +173,16 @@ function saveAll() {
   }
 }
 
-// 1-18. 메인 네비게이션 탭 전환 (이용인 / 제공인력 / 프로그램 / 비용)
 function switchMainTab(tabName) {
   document.querySelectorAll('.main-section').forEach(el => el.classList.add('hidden'));
-  document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('active-tab'));
+  document.querySelectorAll('nav button').forEach(btn => {
+    btn.classList.remove('active-tab');
+    btn.classList.add('text-slate-600');
+  });
   document.getElementById(`section-${tabName}`).classList.remove('hidden');
-  document.getElementById(`mainTab-${tabName}`).classList.add('active-tab');
+  const activeBtn = document.getElementById(`mainTab-${tabName}`);
+  activeBtn.classList.add('active-tab');
+  activeBtn.classList.remove('text-slate-600');
 }
 
 // =========================================================================
@@ -215,8 +201,8 @@ function getUserRatioText(userName) {
 
 function setUserFilter(filter) {
   userFilter = filter;
-  document.getElementById('btnFilterActive').className = filter === 'active' ? 'px-3 py-1.5 rounded-lg bg-white shadow-sm text-indigo-700 font-bold' : 'px-3 py-1.5 rounded-lg text-slate-500 hover:text-slate-800 font-bold';
-  document.getElementById('btnFilterAll').className = filter === 'all' ? 'px-3 py-1.5 rounded-lg bg-white shadow-sm text-indigo-700 font-bold' : 'px-3 py-1.5 rounded-lg text-slate-500 hover:text-slate-800 font-bold';
+  document.getElementById('btnFilterActive').className = filter === 'active' ? 'px-4 py-2 rounded-lg bg-white shadow-2xs text-blue-700 font-black' : 'px-4 py-2 rounded-lg text-slate-500 hover:text-slate-800 font-bold';
+  document.getElementById('btnFilterAll').className = filter === 'all' ? 'px-4 py-2 rounded-lg bg-white shadow-2xs text-blue-700 font-black' : 'px-4 py-2 rounded-lg text-slate-500 hover:text-slate-800 font-bold';
   renderUsersList();
 }
 
@@ -238,7 +224,7 @@ function renderUsersList() {
   }
 
   if (filtered.length === 0) {
-    grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold">등록된 이용인 정보가 없습니다. 우측 상단 [+ 이용인 신규 등록]을 통해 추가하세요.</div>`;
+    grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold">등록된 이용인 정보가 없습니다.</div>`;
     return;
   }
 
@@ -248,23 +234,23 @@ function renderUsersList() {
     let hoursDesc = u.hoursType;
     if (u.hoursType === '기타') hoursDesc = '기타(맞춤)';
     
-    let badgeClass = "bg-indigo-100 text-indigo-800 font-bold";
+    let badgeClass = "bg-blue-100 text-blue-800 font-bold";
     if (autoRatio === '집중') badgeClass = "bg-rose-100 text-rose-800 font-black";
-    else if (autoRatio === '2인그룹') badgeClass = "bg-indigo-100 text-indigo-800 font-bold";
+    else if (autoRatio === '2인그룹') badgeClass = "bg-blue-100 text-blue-800 font-bold";
     else if (autoRatio === '3인그룹') badgeClass = "bg-amber-100 text-amber-800 font-bold";
     else if (autoRatio === '미배정') badgeClass = "bg-slate-100 text-slate-500 font-medium";
 
     return `
-      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm space-y-1 relative">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-1.5 relative">
         <div class="flex justify-between items-center">
-          <h4 class="font-black text-sm text-slate-900">${u.name} <span class="text-[11px] text-slate-400 font-normal">${u.birth ? `(${u.birth})` : ''}</span></h4>
-          <span class="${badgeClass} text-xs px-2 py-0.5 rounded">${autoRatio}</span>
+          <h4 class="font-black text-base text-slate-900">${u.name} <span class="text-xs text-slate-400 font-normal">${u.birth ? `(${u.birth})` : ''}</span></h4>
+          <span class="${badgeClass} text-xs px-2.5 py-0.5 rounded-full">${autoRatio}</span>
         </div>
-        <p class="text-xs text-slate-600"><i class="fa-regular fa-calendar-check text-indigo-500"></i> 시작일: <strong class="text-slate-800">${u.startDate || '미지정'}</strong> (${u.status})</p>
-        <p class="text-xs text-slate-600"><i class="fa-regular fa-clock text-indigo-500"></i> 시간: ${hoursDesc}</p>
-        <p class="text-xs text-slate-600"><i class="fa-solid fa-car text-indigo-500"></i> 송영: ${u.transport || '미이용'}</p>
-        <p class="text-xs text-slate-600"><i class="fa-solid fa-user-shield text-indigo-500"></i> 담당교사: <strong class="text-indigo-600 font-bold">${staffAssigned}</strong></p>
-        <button onclick="editUser('${u.id}')" class="absolute right-3.5 bottom-3.5 px-2.5 py-1 border border-slate-200 text-slate-600 text-xs font-bold rounded bg-slate-50 hover:bg-slate-100">수정</button>
+        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-regular fa-calendar-check text-blue-500"></i> 시작일: <strong class="text-slate-800">${u.startDate || '미지정'}</strong> (${u.status})</p>
+        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-regular fa-clock text-blue-500"></i> 시간: ${hoursDesc}</p>
+        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-solid fa-car text-blue-500"></i> 송영: ${u.transport || '미이용'}</p>
+        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-solid fa-user-shield text-blue-500"></i> 담당교사: <strong class="text-blue-600 font-bold">${staffAssigned}</strong></p>
+        <button onclick="editUser('${u.id}')" class="absolute right-4 bottom-4 px-3 py-1 border border-slate-200 text-slate-600 text-xs font-bold rounded-lg bg-slate-50 hover:bg-slate-100">수정</button>
       </div>
     `;
   }).join('');
@@ -276,13 +262,7 @@ function openUserModal(id = null) {
   editingUserId = id;
   const todayStr = new Date().toISOString().split('T')[0];
   const u = users.find(x => x.id === id) || { 
-    name: '', 
-    birth: '', 
-    startDate: todayStr, 
-    status: '이용중', 
-    hoursType: '09~17', 
-    transport: '이용', 
-    customSchedule: {} 
+    name: '', birth: '', startDate: todayStr, status: '이용중', hoursType: '09~17', transport: '이용', customSchedule: {} 
   };
   
   document.getElementById('userModalTitle').innerText = id ? '이용인 정보 수정' : '이용인 신규 등록';
@@ -296,11 +276,8 @@ function openUserModal(id = null) {
   radios.forEach(r => r.checked = (r.value === (u.transport || '이용')));
 
   const deleteBtn = document.getElementById('btnDeleteUser');
-  if (id) {
-    deleteBtn.classList.remove('hidden');
-  } else {
-    deleteBtn.classList.add('hidden');
-  }
+  if (id) deleteBtn.classList.remove('hidden');
+  else deleteBtn.classList.add('hidden');
 
   toggleCustomScheduleUI(u.customSchedule);
   document.getElementById('userModal').classList.remove('hidden');
@@ -320,9 +297,9 @@ function toggleCustomScheduleUI(savedSchedule = null) {
         <div class="flex items-center justify-between text-xs bg-white p-2 rounded-lg border border-amber-200">
           <span class="font-bold text-amber-900 w-10">${d}요일</span>
           <div class="flex gap-2.5 text-xs">
-            <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="c_slot_${d} w-4 h-4 accent-indigo-600" value="오전" ${selectedSlot.includes('오전')?'checked':''}> 오전</label>
-            <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="c_slot_${d} w-4 h-4 accent-indigo-600" value="오후1" ${selectedSlot.includes('오후1')?'checked':''}> 오후1</label>
-            <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="c_slot_${d} w-4 h-4 accent-indigo-600" value="오후2" ${selectedSlot.includes('오후2')?'checked':''}> 오후2</label>
+            <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="c_slot_${d} w-4 h-4 accent-blue-600" value="오전" ${selectedSlot.includes('오전')?'checked':''}> 오전</label>
+            <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="c_slot_${d} w-4 h-4 accent-blue-600" value="오후1" ${selectedSlot.includes('오후1')?'checked':''}> 오후1</label>
+            <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="c_slot_${d} w-4 h-4 accent-blue-600" value="오후2" ${selectedSlot.includes('오후2')?'checked':''}> 오후2</label>
           </div>
         </div>
       `;
@@ -425,7 +402,7 @@ function renderStaffList() {
   document.getElementById('staffTotalCount').innerText = staff.length;
 
   if (staff.length === 0) {
-    grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold">등록된 제공인력이 없습니다. 우측 상단 [+ 제공인력 신규 등록]을 클릭하세요.</div>`;
+    grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold">등록된 제공인력이 없습니다.</div>`;
     return;
   }
 
@@ -435,26 +412,26 @@ function renderStaffList() {
     const remain = stats.total - usedCount;
 
     return `
-      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm space-y-2 relative">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2 relative">
         <div class="flex justify-between items-center">
-          <h4 class="font-black text-sm text-slate-900">${s.name}</h4>
-          <button onclick="editStaff('${s.id}')" class="px-2.5 py-1 border border-slate-200 text-slate-600 text-xs font-bold rounded hover:bg-slate-50">수정</button>
+          <h4 class="font-black text-base text-slate-900">${s.name}</h4>
+          <button onclick="editStaff('${s.id}')" class="px-3 py-1 border border-slate-200 text-slate-600 text-xs font-bold rounded-lg hover:bg-slate-50">수정</button>
         </div>
-        <p class="text-xs text-slate-600"><i class="fa-solid fa-phone text-indigo-500"></i> ${s.phone}</p>
-        <p class="text-xs text-slate-600"><i class="fa-regular fa-calendar text-indigo-500"></i> 입사: ${s.hireDate || '미설정'}</p>
-        <p class="text-xs text-slate-600"><i class="fa-solid fa-users text-indigo-500"></i> 담당 이용인: <span class="font-bold text-slate-800">${(s.matchedUsers||[]).join(', ') || '없음'}</span></p>
+        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-solid fa-phone text-blue-500"></i> ${s.phone}</p>
+        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'}</p>
+        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 담당 이용인: <span class="font-bold text-slate-800">${(s.matchedUsers||[]).join(', ') || '없음'}</span></p>
         
-        <div class="p-2.5 bg-emerald-50/70 border border-emerald-100 rounded-lg text-xs">
+        <div class="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl text-xs sm:text-sm">
           <div class="flex justify-between font-bold text-emerald-900">
             <span>총 ${stats.total}일 | 사용 ${usedCount}일</span>
             <span class="${remain < 0 ? 'text-rose-600 font-black' : 'text-emerald-700'}">잔여 ${remain}일</span>
           </div>
-          <span class="text-[11px] text-slate-500 block mt-0.5">기한: ${stats.expire} 까지</span>
+          <span class="text-xs text-slate-500 block mt-0.5">기한: ${stats.expire} 까지</span>
         </div>
 
-        <div class="flex gap-1.5 pt-1">
-          <button onclick="openVacationModal('${s.name}')" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-sm">+ 휴가 등록</button>
-          <button onclick="openVacationHistoryModal('${s.name}')" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-lg border border-slate-200">📋 사용 내역</button>
+        <div class="flex gap-2 pt-1">
+          <button onclick="openVacationModal('${s.name}')" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm">+ 휴가 등록</button>
+          <button onclick="openVacationHistoryModal('${s.name}')" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm rounded-xl border border-slate-200">📋 사용 내역</button>
         </div>
       </div>
     `;
@@ -474,11 +451,8 @@ function openStaffModal(id = null) {
   tempStaffMatchedUsers = [...(s.matchedUsers || [])];
 
   const deleteBtn = document.getElementById('btnDeleteStaff');
-  if (id) {
-    deleteBtn.classList.remove('hidden');
-  } else {
-    deleteBtn.classList.add('hidden');
-  }
+  if (id) deleteBtn.classList.remove('hidden');
+  else deleteBtn.classList.add('hidden');
 
   renderStaffUserChips();
   document.getElementById('staffModal').classList.remove('hidden');
@@ -490,7 +464,7 @@ function renderStaffUserChips() {
   const container = document.getElementById('staffUserMatchContainer');
   container.innerHTML = users.map(u => {
     const sel = tempStaffMatchedUsers.includes(u.name);
-    return `<button onclick="toggleStaffUserMatch('${u.name}')" class="px-2.5 py-1 rounded-full text-xs font-bold border ${sel ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">${sel ? '✓ ' : ''}${u.name}</button>`;
+    return `<button onclick="toggleStaffUserMatch('${u.name}')" class="px-3 py-1.5 rounded-full text-xs font-bold border ${sel ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-200'}">${sel ? '✓ ' : ''}${u.name}</button>`;
   }).join('');
 }
 
@@ -586,7 +560,7 @@ function openVacationHistoryModal(sName) {
   tbody.innerHTML = logs.map(v => `
     <tr>
       <td class="p-2 font-bold text-xs">${v.date}</td>
-      <td class="p-2"><span class="${v.type === '연차' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'} px-1.5 py-0.5 rounded font-black text-xs">${v.type}</span></td>
+      <td class="p-2"><span class="${v.type === '연차' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'} px-2 py-0.5 rounded font-black text-xs">${v.type}</span></td>
       <td class="p-2 text-xs text-slate-500">${v.note || '-'}</td>
       <td class="p-2 text-center"><button onclick="cancelVacation('${v.id}')" class="text-rose-600 hover:text-rose-800 font-bold text-xs">취소</button></td>
     </tr>
@@ -617,7 +591,7 @@ function changeCalMonth(dir) {
 function renderVacationCalendar() {
   document.getElementById('calMonthTitle').innerText = `${calYear}년 ${calMonth}월`;
   const container = document.getElementById('staffVacationCalendar');
-  let html = ['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="font-bold text-slate-400 py-1 text-xs">${d}</div>`).join('');
+  let html = ['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="font-black text-slate-400 py-1 text-xs sm:text-sm">${d}</div>`).join('');
   
   const daysInMonth = new Date(calYear, calMonth, 0).getDate();
   for (let day = 1; day <= daysInMonth; day++) {
@@ -625,10 +599,10 @@ function renderVacationCalendar() {
     const dayVacs = vacationLogs.filter(v => v.date === dateStr);
     
     html += `
-      <div class="min-h-[48px] bg-white border border-slate-100 rounded-lg p-1 flex flex-col justify-between">
-        <span class="font-black text-xs text-slate-400 text-left">${day}</span>
+      <div class="min-h-[52px] bg-white border border-slate-100 rounded-xl p-1.5 flex flex-col justify-between">
+        <span class="font-black text-xs sm:text-sm text-slate-400 text-left">${day}</span>
         <div class="space-y-0.5">
-          ${dayVacs.map(v => `<span class="${v.type === '연차' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white'} text-[10px] font-bold block rounded px-1 truncate">${v.staffName.slice(-2)}</span>`).join('')}
+          ${dayVacs.map(v => `<span class="${v.type === '연차' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white'} text-[11px] font-bold block rounded px-1 truncate">${v.staffName.slice(-2)}</span>`).join('')}
         </div>
       </div>
     `;
@@ -685,12 +659,11 @@ function getWeekInfo(offset) {
   };
 }
 
-// 4-2. 주간 일정 데이터 구조 안전 초기화 (📌 휴무 플래그 isOffDay 포함)
 function initScheduleForWeek(offset) {
   if (!weeklySchedules[offset]) {
     weeklySchedules[offset] = Array.from({length: 5}, (_, dayIdx) => ({
-      isOffDay: false, // 휴무 체크 여부 기본값
-      slots: TIME_SLOTS.map((ts, slotIdx) => ({
+      isOffDay: false,
+      slots: TIME_SLOTS.map(() => ({
         groups: [
           { id: 'A', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] },
           { id: 'B', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] },
@@ -712,7 +685,7 @@ function changeWeek(dir) {
   renderCostSection();
 }
 
-// 4-5. 요일 탭 렌더링 (📌 요구사항 1: 휴무 체크박스 및 체크 시 날짜/요일 빨간색 처리)
+// 📌 요일 탭 렌더링 (4번, 6번 요구사항 반영: 파란색 선명한 탭 + 요일/휴무 가로 일자 배열)
 function renderProgramWeekHeader() {
   const info = getWeekInfo(currentWeekOffset);
   document.getElementById('currentWeekTitle').innerText = info.title;
@@ -728,24 +701,22 @@ function renderProgramWeekHeader() {
     const isOff = currentWeekData?.[i]?.isOffDay || false;
     const isSelected = (i === currentDayIdx);
 
-    let textColorClass = isOff ? 'text-rose-600 font-black' : (isSelected ? 'text-white font-extrabold' : 'text-slate-700 font-bold');
-    let tabBgClass = isSelected ? 'active-day' : 'day-tab bg-white';
+    let tabBgClass = isSelected ? 'bg-blue-600 text-white font-black shadow-md border-blue-600' : 'bg-white text-slate-800 border-slate-200 hover:border-blue-300 font-bold';
 
     return `
-      <div class="flex-1 min-w-[100px] flex flex-col items-center justify-between p-2 rounded-xl transition-all ${tabBgClass}">
-        <button onclick="selectDay(${i})" class="w-full text-center text-xs ${textColorClass} mb-1.5 focus:outline-none">
+      <div class="flex-1 min-w-[130px] flex items-center justify-between p-3 rounded-xl border transition-all ${tabBgClass}">
+        <button onclick="selectDay(${i})" class="flex-1 text-left text-xs sm:text-sm font-black focus:outline-none truncate">
           ${dName} (${info.dayDates[i]})
         </button>
-        <label class="flex items-center gap-1 text-[11px] font-extrabold text-rose-600 bg-rose-50/90 hover:bg-rose-100 px-2 py-0.5 rounded-lg border border-rose-200 cursor-pointer shadow-2xs">
-          <input type="checkbox" onchange="toggleDayOff(${i}, this.checked)" ${isOff ? 'checked' : ''} class="w-3.5 h-3.5 accent-rose-600">
-          휴무
+        <label class="flex items-center gap-1 text-xs font-bold ${isSelected ? 'text-white' : 'text-rose-600'} cursor-pointer ml-1 flex-shrink-0" onclick="event.stopPropagation()">
+          <input type="checkbox" onchange="toggleDayOff(${i}, this.checked)" ${isOff ? 'checked' : ''} class="w-4 h-4 accent-rose-600">
+          <span>휴무</span>
         </label>
       </div>
     `;
   }).join('');
 }
 
-// 4-6. 요일별 휴무 상태 저장 및 화면 즉시 갱신
 function toggleDayOff(dayIdx, checked) {
   initScheduleForWeek(currentWeekOffset);
   weeklySchedules[currentWeekOffset][dayIdx].isOffDay = checked;
@@ -777,7 +748,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
-// 4-7. 주간 프로그램 메인 카드 렌더링 (📌 요구사항 1, 2, 3 반영)
+// 📌 프로그램 카드 렌더링 (5번 요구사항 반영: 휴무 체크 시 단일 전체 하얀박스로 안내 문구 표기)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -790,13 +761,15 @@ function renderProgramSchedule() {
 
   if (!dayData) return;
 
-  // 📌 [요구사항 1] 휴무 체크 시 타임슬롯을 모두 빈칸으로 안내 문구 표기
+  // 📌 5번 요구사항: 휴무 체크 시 시간대별 A,B,C 그룹 카드 전체를 숨기고 단일 전체 하얀박스 표기
   if (dayData.isOffDay) {
     container.innerHTML = `
-      <div class="bg-rose-50 border-2 border-dashed border-rose-300 rounded-2xl p-12 text-center text-rose-700 space-y-2">
-        <i class="fa-solid fa-calendar-minus text-4xl text-rose-400 mb-2"></i>
-        <h3 class="text-lg font-black tracking-tight">${dayName}요일(${weekInfo.dayDates[currentDayIdx]})은 휴무일입니다.</h3>
-        <p class="text-xs font-bold text-rose-500">해당 일자의 모든 수업(오전, 오후1, 오후2)이 진행되지 않습니다.</p>
+      <div class="bg-white rounded-3xl p-12 sm:p-16 border border-slate-200 text-center space-y-3 shadow-sm">
+        <div class="w-16 h-16 bg-rose-50 text-rose-500 rounded-2xl mx-auto flex items-center justify-center text-3xl">
+          <i class="fa-solid fa-calendar-minus"></i>
+        </div>
+        <h3 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">${dayName}요일 (${weekInfo.dayDates[currentDayIdx]}) 센터 휴무일</h3>
+        <p class="text-sm font-bold text-slate-500">오늘은 휴무일입니다. 모든 프로그램 수업(오전, 오후1, 오후2)이 진행되지 않습니다.</p>
       </div>
     `;
     return;
@@ -805,7 +778,6 @@ function renderProgramSchedule() {
   TIME_SLOTS.forEach((slot, slotIdx) => {
     const slotData = dayData.slots[slotIdx];
     
-    // 📌 [요구사항 2] 슬롯 내 진행되는 3개 프로그램의 전체 이용인/제공인력 합산 인원 연산
     let slotTotalUsers = 0;
     let slotTotalStaff = 0;
 
@@ -825,22 +797,19 @@ function renderProgramSchedule() {
     const slotTotalSum = slotTotalUsers + slotTotalStaff;
 
     const slotEl = document.createElement('div');
-    slotEl.className = "bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3";
+    slotEl.className = "bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3";
 
-    // 📌 [요구사항 2] 슬롯 상단 헤더: 교시 명칭 삭제 + 합산 인원수 표시
     let html = `
-      <div class="text-sm font-black text-slate-800 flex flex-wrap items-center justify-between pb-2 border-b border-slate-100 gap-2">
-        <span><i class="fa-regular fa-clock text-indigo-600"></i> ${slot.name}</span>
-        <span class="text-xs font-extrabold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200">
+      <div class="text-sm sm:text-base font-black text-slate-800 flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
+        <span><i class="fa-regular fa-clock text-blue-600"></i> ${slot.name}</span>
+        <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
           이용인 ${slotTotalUsers}명, 제공인력 ${slotTotalStaff}명 (합계 ${slotTotalSum}명)
         </span>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
     `;
 
     slotData.groups.forEach((group, gIdx) => {
-      let groupUsersCount = 0;
-      let groupStaffCount = (group.matchedStaffNames || []).length;
       let assignedGroupsHtml = '';
 
       (group.matchedStaffNames || []).forEach(sName => {
@@ -850,13 +819,11 @@ function renderProgramSchedule() {
           const uObj = users.find(x => x.name === uName);
           return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr) : false;
         });
-        
-        groupUsersCount += activeAttendingUsers.length;
 
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
         assignedGroupsHtml += `
-          <div class="text-xs bg-white/80 p-2 rounded-xl border border-slate-200/80 mb-1 flex items-center gap-1.5 shadow-2xs">
-            <i class="fa-regular fa-square text-indigo-500 font-bold"></i>
+          <div class="text-xs sm:text-sm bg-white p-2.5 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-1.5 shadow-2xs">
+            <i class="fa-regular fa-square text-blue-500 font-bold"></i>
             <div class="flex-1 truncate">
               <strong class="font-black text-slate-900">${userText}</strong> 
               <span class="text-slate-400 font-medium">/ ${sName}</span>
@@ -876,26 +843,25 @@ function renderProgramSchedule() {
         locBadgeClass = "bg-rose-200/80 text-rose-800";
       }
 
-      // 📌 [요구사항 3] 비용발생 체크 시 프로그램명 옆에 (비용발생) 라벨 표기
       const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-xs ml-1">(비용발생)</span>' : '';
       const displayProgName = (group.name || '(프로그램명 미입력)') + paidBadgeText;
 
       html += `
-        <div class="${cardBgClass} border rounded-xl p-3 flex flex-col justify-between min-h-[190px] transition-all">
+        <div class="${cardBgClass} border rounded-2xl p-4 flex flex-col justify-between min-h-[200px] transition-all">
           <div>
-            <div class="flex justify-between items-center mb-1.5 gap-1">
-              <span class="bg-indigo-600 text-white text-xs font-black px-1.5 py-0.5 rounded shadow-2xs">그룹 ${group.id}</span>
-              <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-2 py-0.5 bg-white border border-slate-200 text-slate-700 text-xs font-bold rounded shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
+            <div class="flex justify-between items-center mb-2 gap-1">
+              <span class="bg-blue-600 text-white text-xs font-black px-2 py-0.5 rounded-lg shadow-2xs">그룹 ${group.id}</span>
+              <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-2.5 py-1 bg-white border border-slate-200 text-slate-700 text-xs font-bold rounded-lg shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
             </div>
 
-            <h4 class="font-black text-sm text-slate-900 mb-1 truncate">${displayProgName}</h4>
-            <div class="flex items-center gap-1.5 mb-2.5">
-              <span class="text-xs text-slate-600 font-bold truncate"><i class="fa-solid fa-location-dot text-rose-500"></i> ${group.loc || '장소미정'}</span>
-              <span class="${locBadgeClass} text-[10px] font-extrabold px-1.5 py-0.2 rounded">${locType}</span>
+            <h4 class="font-black text-base text-slate-900 mb-1 truncate">${displayProgName}</h4>
+            <div class="flex items-center gap-1.5 mb-3">
+              <span class="text-xs sm:text-sm text-slate-600 font-bold truncate"><i class="fa-solid fa-location-dot text-rose-500"></i> ${group.loc || '장소미정'}</span>
+              <span class="${locBadgeClass} text-xs font-extrabold px-2 py-0.5 rounded-md">${locType}</span>
             </div>
             
             <div>
-              ${assignedGroupsHtml || '<span class="text-xs text-slate-400 font-bold block py-1">(배정 매칭그룹 없음)</span>'}
+              ${assignedGroupsHtml || '<span class="text-xs sm:text-sm text-slate-400 font-bold block py-1">(배정 매칭그룹 없음)</span>'}
             </div>
           </div>
         </div>
@@ -918,10 +884,7 @@ function openEditGroupModal(slotIdx, gIdx) {
   initScheduleForWeek(currentWeekOffset);
   const group = weeklySchedules[currentWeekOffset]?.[currentDayIdx]?.slots?.[slotIdx]?.groups?.[gIdx];
 
-  if (!group) {
-    alert("프로그램 정보를 찾을 수 없습니다.");
-    return;
-  }
+  if (!group) return alert("프로그램 정보를 찾을 수 없습니다.");
 
   document.getElementById('modalSlotTitle').innerText = `그룹 ${group.id} 프로그램 수정`;
   document.getElementById('modalProgName').value = group.name || '';
@@ -955,7 +918,7 @@ function renderModalMatchingGroups() {
   });
 
   if (staff.length === 0) {
-    container.innerHTML = `<div class="text-center py-4 text-xs font-bold text-slate-400">등록된 제공인력이 없습니다. [제공인력 관리] 메뉴에서 먼저 등록하세요.</div>`;
+    container.innerHTML = `<div class="text-center py-4 text-xs sm:text-sm font-bold text-slate-400">등록된 제공인력이 없습니다.</div>`;
     return;
   }
 
@@ -970,24 +933,24 @@ function renderModalMatchingGroups() {
 
     const usersText = attendingUsers.length > 0 ? attendingUsers.join(', ') : '없음';
 
-    let itemBgClass = "bg-white border-slate-200 hover:border-indigo-300";
+    let itemBgClass = "bg-white border-slate-200 hover:border-blue-300";
     let textStyle = "text-slate-900";
     if (isDisabled) {
       itemBgClass = "bg-slate-200/60 border-slate-300 opacity-60 cursor-not-allowed";
       textStyle = "text-slate-500 line-through";
     } else if (isChecked) {
-      itemBgClass = "bg-indigo-50/70 border-indigo-300 shadow-2xs";
+      itemBgClass = "bg-blue-50/70 border-blue-300 shadow-2xs";
     }
 
     return `
-      <label class="flex items-center gap-2.5 p-3 rounded-xl border ${itemBgClass} transition-all ${isDisabled ? '' : 'cursor-pointer'}">
-        <input type="checkbox" onchange="toggleModalMatchingGroup('${s.name}')" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} class="w-4 h-4 accent-indigo-600">
-        <div class="flex-1 flex items-center justify-between text-xs overflow-hidden">
+      <label class="flex items-center gap-3 p-3 rounded-xl border ${itemBgClass} transition-all ${isDisabled ? '' : 'cursor-pointer'}">
+        <input type="checkbox" onchange="toggleModalMatchingGroup('${s.name}')" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} class="w-4 h-4 accent-blue-600">
+        <div class="flex-1 flex items-center justify-between text-xs sm:text-sm overflow-hidden">
           <div class="truncate">
-            <strong class="font-black ${textStyle} text-xs sm:text-sm">${usersText}</strong>
+            <strong class="font-black ${textStyle}">${usersText}</strong>
             <span class="text-slate-500 font-bold"> / ${s.name}</span>
           </div>
-          ${isDisabled ? '<span class="text-[11px] font-extrabold text-slate-500 bg-slate-300/80 px-2 py-0.5 rounded ml-2 flex-shrink-0">다른 그룹 선택됨</span>' : ''}
+          ${isDisabled ? '<span class="text-xs font-extrabold text-slate-500 bg-slate-300/80 px-2 py-0.5 rounded ml-2 flex-shrink-0">다른 그룹 선택됨</span>' : ''}
         </div>
       </label>
     `;
@@ -1038,11 +1001,10 @@ function changeCostMonth(dir) {
   renderCostSection();
 }
 
-// 5-2. 비용 관리 전체 렌더링 (📌 요구사항 2: 기타지출 테이블 열 정리 및 수정 팝업 연결, 📌 요구사항 3: 선택된 년/월에 따른 정확한 데이터 집계)
+// 📌 월별 및 휴무 제외 정확한 비용 집계 로직
 function renderCostSection() {
   document.getElementById('costMonthTitle').innerText = `${costYear}년 ${costMonth}월 지출 관리`;
 
-  // 선택된 (costYear, costMonth)에 해당하는 주간 스케줄 데이터만 집계
   const paidProgCounts = {};
 
   Object.keys(weeklySchedules).forEach(wKey => {
@@ -1050,13 +1012,13 @@ function renderCostSection() {
     const week = weeklySchedules[wKey];
 
     week.forEach((day, dayIdx) => {
-      // 휴무일인 경우 유료 프로그램 진행 횟수 집계 제외
+      // 📌 휴무일로 지정된 날의 프로그램 수업은 비용 집계에서 제외
       if (day.isOffDay) return;
 
       const dateStr = weekInfo.dayFullDates[dayIdx];
       const dObj = new Date(dateStr);
       
-      // 현재 선택된 년/월의 일자 데이터만 집계
+      // 선택된 (costYear, costMonth) 데이터만 집계
       if (dObj.getFullYear() === costYear && (dObj.getMonth() + 1) === costMonth) {
         day.slots.forEach(slot => {
           slot.groups.forEach(g => {
@@ -1074,7 +1036,7 @@ function renderCostSection() {
 
   const progNames = Object.keys(paidProgCounts);
   if (progNames.length === 0) {
-    paidTbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400 font-bold">${costYear}년 ${costMonth}월에 [☑ 비용발생]으로 진행된 프로그램 내역이 없습니다.</td></tr>`;
+    paidTbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400 font-bold">${costYear}년 ${costMonth}월에 진행된 [비용발생] 프로그램 내역이 없습니다.</td></tr>`;
   } else {
     paidTbody.innerHTML = progNames.map(pName => {
       const count = paidProgCounts[pName];
@@ -1099,18 +1061,18 @@ function renderCostSection() {
 
       return `
         <tr class="hover:bg-slate-50">
-          <td class="p-3 font-bold text-slate-800">${pName}</td>
-          <td class="p-3 font-extrabold text-indigo-600">${count} 회</td>
-          <td class="p-3">${typeDesc}</td>
-          <td class="p-3 text-slate-500">${detailDesc}</td>
-          <td class="p-3 font-black text-rose-600">₩ ${costTotal.toLocaleString()}</td>
-          <td class="p-3 text-center"><button onclick="openPaidCostModal('${pName}', ${count})" class="px-2.5 py-1 bg-amber-500 text-white font-bold rounded text-xs shadow-2xs">설정</button></td>
+          <td class="p-3.5 font-bold text-slate-800">${pName}</td>
+          <td class="p-3.5 font-extrabold text-blue-600">${count} 회</td>
+          <td class="p-3.5">${typeDesc}</td>
+          <td class="p-3.5 text-slate-500">${detailDesc}</td>
+          <td class="p-3.5 font-black text-rose-600">₩ ${costTotal.toLocaleString()}</td>
+          <td class="p-3.5 text-center"><button onclick="openPaidCostModal('${pName}', ${count})" class="px-3 py-1 bg-amber-500 text-white font-bold rounded-lg text-xs shadow-2xs">설정</button></td>
         </tr>
       `;
     }).join('');
   }
 
-  // 📌 [비용 2] 기타 지출 테이블 (일자/담당자 제거, 관리를 [수정]으로 변경 및 모달 연결)
+  // 기타 지출 테이블 (수정/삭제 지원)
   const extraTbody = document.getElementById('extraCostTableBody');
   let extraTotalSum = 0;
 
@@ -1122,12 +1084,12 @@ function renderCostSection() {
       extraTotalSum += sum;
       return `
         <tr class="hover:bg-slate-50">
-          <td class="p-3 text-slate-800 font-bold">${c.item}</td>
-          <td class="p-3">₩ ${c.price.toLocaleString()}</td>
-          <td class="p-3">${c.qty}</td>
-          <td class="p-3 font-black text-rose-600">₩ ${sum.toLocaleString()}</td>
-          <td class="p-3 text-center">
-            <button onclick="openEditExtraCostModal('${c.id}')" class="px-2.5 py-1 bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 font-bold rounded text-xs">수정</button>
+          <td class="p-3.5 text-slate-800 font-bold">${c.item}</td>
+          <td class="p-3.5">₩ ${c.price.toLocaleString()}</td>
+          <td class="p-3.5">${c.qty}</td>
+          <td class="p-3.5 font-black text-rose-600">₩ ${sum.toLocaleString()}</td>
+          <td class="p-3.5 text-center">
+            <button onclick="openEditExtraCostModal('${c.id}')" class="px-3 py-1 bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 font-bold rounded-lg text-xs">수정</button>
           </td>
         </tr>
       `;
@@ -1155,7 +1117,7 @@ function openPaidCostModal(pName, count) {
 
 function closePaidCostModal() { document.getElementById('paidProgCostModal').classList.add('hidden'); }
 
-// 5-5. 비용 단가 설정 입력 필드 (📌 요구사항 1: 강사비, 재료비 step 5000원 단위 이동 적용)
+// 📌 5,000원 단위 이동 step="5000" 적용
 function renderCostInputs(cfgData = null) {
   const type = document.querySelector('input[name="costType"]:checked').value;
   const container = document.getElementById('costInputsContainer');
@@ -1166,7 +1128,7 @@ function renderCostInputs(cfgData = null) {
     container.innerHTML = `
       <div>
         <label class="block font-bold mb-1">회당 강사비 (원 - 5,000원 단위)</label>
-        <input type="number" id="cfgTeacherFee" step="5000" oninput="calcPredictedCost()" value="${existing.teacherFee || 50000}" class="w-full p-2 border rounded-xl outline-none font-bold">
+        <input type="number" id="cfgTeacherFee" step="5000" oninput="calcPredictedCost()" value="${existing.teacherFee || 50000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
       </div>
     `;
   } else if (type === 'type2') {
@@ -1174,16 +1136,16 @@ function renderCostInputs(cfgData = null) {
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label class="block font-bold mb-1">회당 강사비 (원)</label>
-          <input type="number" id="cfgTeacherFee" step="5000" oninput="calcPredictedCost()" value="${existing.teacherFee || 50000}" class="w-full p-2 border rounded-xl outline-none font-bold">
+          <input type="number" id="cfgTeacherFee" step="5000" oninput="calcPredictedCost()" value="${existing.teacherFee || 50000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
         </div>
         <div>
           <label class="block font-bold mb-1">1인당 재료비 (원)</label>
-          <input type="number" id="cfgMatFee" step="5000" oninput="calcPredictedCost()" value="${existing.matFee || 5000}" class="w-full p-2 border rounded-xl outline-none font-bold">
+          <input type="number" id="cfgMatFee" step="5000" oninput="calcPredictedCost()" value="${existing.matFee || 5000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
         </div>
       </div>
       <div>
         <label class="block font-bold mb-1">참석 인원 (명)</label>
-        <input type="number" id="cfgAttendees" min="1" oninput="calcPredictedCost()" value="${existing.attendees || 6}" class="w-full p-2 border rounded-xl outline-none font-bold">
+        <input type="number" id="cfgAttendees" min="1" oninput="calcPredictedCost()" value="${existing.attendees || 6}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
       </div>
     `;
   } else if (type === 'type3') {
@@ -1191,11 +1153,11 @@ function renderCostInputs(cfgData = null) {
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label class="block font-bold mb-1">1인당 체험비 (원)</label>
-          <input type="number" id="cfgPerPersonFee" step="5000" oninput="calcPredictedCost()" value="${existing.perPersonFee || 10000}" class="w-full p-2 border rounded-xl outline-none font-bold">
+          <input type="number" id="cfgPerPersonFee" step="5000" oninput="calcPredictedCost()" value="${existing.perPersonFee || 10000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
         </div>
         <div>
           <label class="block font-bold mb-1">참석 인원 (명)</label>
-          <input type="number" id="cfgAttendees" min="1" oninput="calcPredictedCost()" value="${existing.attendees || 6}" class="w-full p-2 border rounded-xl outline-none font-bold">
+          <input type="number" id="cfgAttendees" min="1" oninput="calcPredictedCost()" value="${existing.attendees || 6}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
         </div>
       </div>
     `;
@@ -1236,7 +1198,6 @@ function savePaidCostModal() {
   renderCostSection();
 }
 
-// 📌 [비용 2] 기타 지출 추가 (입력창 간소화)
 function openAddExtraCostModal() {
   const item = prompt('지출 항목명을 입력하세요 (예: 간식비)');
   if (!item) return;
@@ -1250,7 +1211,6 @@ function openAddExtraCostModal() {
 
 let editingExtraCostId = null;
 
-// 📌 [비용 2] 기타 지출 수정/삭제 팝업 모달 연동
 function openEditExtraCostModal(id) {
   editingExtraCostId = id;
   const c = extraCosts.find(x => x.id === id);
@@ -1320,18 +1280,17 @@ function renderIndividualSchedule() {
     const dayData = weeklySchedules[currentWeekOffset][dayIdx];
     const currentDateStr = weekInfo.dayFullDates[dayIdx];
     
-    // 휴무일 표기
     if (dayData.isOffDay) {
       html += `
-        <div class="bg-rose-50 p-2.5 rounded-xl border border-rose-200">
-          <h4 class="text-xs font-black text-rose-600">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - <span>[센터 휴무일]</span></h4>
+        <div class="bg-rose-50 p-3 rounded-xl border border-rose-200">
+          <h4 class="text-xs sm:text-sm font-black text-rose-600">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - [센터 휴무일]</h4>
         </div>
       `;
       return;
     }
 
-    html += `<div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-      <h4 class="text-xs font-black text-indigo-600 mb-1.5">${dName}요일 (${weekInfo.dayDates[dayIdx]})</h4>`;
+    html += `<div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <h4 class="text-xs sm:text-sm font-black text-blue-600 mb-1.5">${dName}요일 (${weekInfo.dayDates[dayIdx]})</h4>`;
     dayData.slots.forEach((slot, sIdx) => {
       const group = slot.groups.find(g => {
         return (g.matchedStaffNames || []).some(sName => {
@@ -1342,7 +1301,7 @@ function renderIndividualSchedule() {
       });
 
       if (group) {
-        html += `<div class="flex justify-between items-center text-xs bg-white p-2 rounded-lg mb-1 border border-slate-100">
+        html += `<div class="flex justify-between items-center text-xs sm:text-sm bg-white p-2.5 rounded-lg mb-1 border border-slate-100">
           <span><strong>${TIME_SLOTS[sIdx].name}:</strong> ${group.name} (그룹${group.id})</span>
           <span class="text-slate-400 text-xs">${(group.matchedStaffNames||[]).join(', ')}</span>
         </div>`;
