@@ -1246,7 +1246,7 @@
       }
 
       if (u.hoursType === '09~15' && slotKey === '오후2') return false;
-      if (u.hoursType === '12~17' && slotKey === '오전') return false;
+      if (u.hoursType === '12~18' && slotKey === '오전') return false;
       if (u.hoursType === '기타') {
         const daySlots = (u.customSchedule || {})[dayName] || [];
         if (!daySlots.includes(slotKey)) return false;
