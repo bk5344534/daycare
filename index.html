@@ -35,7 +35,7 @@
       <p class="text-sm text-slate-500 mt-1 mb-6">센터 종사자 전용 통합 관리 시스템</p>
       
       <div class="space-y-3">
-        <p class="text-sm font-bold text-indigo-700">센터 공통 4자리 PIN 번호를 입력하세요</p>
+        <p class="text-sm font-bold text-indigo-700">4자리 PIN 번호를 입력하세요</p>
         <input type="password" maxlength="4" id="pinInput" autofocus onkeyup="checkPinAuto(event)" placeholder="• • • •" 
                class="w-44 text-center text-3xl font-black tracking-widest py-3 border-2 border-indigo-200 rounded-2xl bg-indigo-50/50 outline-none focus:border-indigo-600 focus:bg-white transition-all mx-auto block">
         <p id="pinErrorMsg" class="text-sm text-rose-600 font-bold hidden">⚠️ 암호가 올바르지 않습니다.</p>
@@ -109,7 +109,7 @@
                 <i class="fa-solid fa-users text-indigo-600"></i> 이용인 등록 및 기초데이터 관리
               </h2>
               <p class="text-xs text-slate-500 mt-0.5">
-                총 등록: <strong id="userTotalCount" class="text-indigo-600 font-extrabold">19</strong>명 (이용중: <span id="userActiveCount" class="font-bold text-emerald-600">19</span>명)
+                총 등록: <strong id="userTotalCount" class="text-indigo-600 font-extrabold">0</strong>명 (이용중: <span id="userActiveCount" class="font-bold text-emerald-600">0</span>명)
               </p>
             </div>
             <div class="flex items-center gap-2">
@@ -131,13 +131,13 @@
         </div>
       </section>
 
-      <!-- SECTION 2: 종사자 관리 -->
+      <!-- SECTION 2: 제공인력 관리 -->
       <section id="section-staff" class="main-section hidden space-y-4">
         <!-- VACATION CALENDAR -->
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
-              <i class="fa-solid fa-calendar-check text-emerald-600"></i> <span id="calMonthTitle">2027년 1월</span> 월별 종사자 휴가 현황
+              <i class="fa-solid fa-calendar-check text-emerald-600"></i> <span id="calMonthTitle">2027년 1월</span> 월별 제공인력 휴가 현황
             </h3>
             <div class="flex gap-1.5">
               <button onclick="changeCalMonth(-1)" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg"><i class="fa-solid fa-chevron-left"></i> 이전달</button>
@@ -152,10 +152,10 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
               <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-user-tie text-emerald-600"></i> 종사자(제공인력) 및 연차 관리
+                <i class="fa-solid fa-user-tie text-emerald-600"></i> 제공인력 및 연차 관리
               </h2>
               <p class="text-xs text-slate-500 mt-0.5">
-                등록 제공인력: <strong id="staffTotalCount" class="text-emerald-600 font-extrabold">11</strong>명 | 입사일 기준 자동 연차 산출 (종사자당 최대 3명 매칭)
+                등록 제공인력: <strong id="staffTotalCount" class="text-emerald-600 font-extrabold">0</strong>명 | 입사일 기준 자동 연차 산출 (제공인력당 최대 3명 매칭)
               </p>
             </div>
             <button onclick="openStaffModal()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-1.5 transition-all">
@@ -292,7 +292,7 @@
         <input type="password" id="adminPassInput" placeholder="관리자 암호 입력" class="w-full text-center text-sm font-bold py-2 border border-slate-200 rounded-xl outline-none focus:border-indigo-500">
       </div>
       <div>
-        <label class="block text-xs font-bold text-slate-700 mb-1">변경할 새 종사자 PIN (4자리)</label>
+        <label class="block text-xs font-bold text-slate-700 mb-1">변경할 PIN (4자리)</label>
         <input type="password" id="newPinInput" maxlength="4" placeholder="• • • •" class="w-full text-center text-lg font-black tracking-widest py-2 border-2 border-indigo-500 rounded-xl outline-none">
       </div>
       <div class="flex gap-2 pt-2">
@@ -302,7 +302,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: USER MODAL -->
+  <!-- MODAL 2: USER MODAL (UPDATED: DATE INPUT AS EASY TEXT/PLACEHOLDER) -->
   <div id="userModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -313,17 +313,17 @@
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block font-bold text-slate-700 mb-1">이름</label>
-            <input type="text" id="uName" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
+            <input type="text" id="uName" placeholder="예: 홍길동" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">생년월일</label>
-            <input type="date" id="uBirth" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
+            <label class="block font-bold text-slate-700 mb-1">생년월일 (YYYY-MM-DD)</label>
+            <input type="text" id="uBirth" maxlength="10" placeholder="2000-01-15" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block font-bold text-slate-700 mb-1">이용 시작일</label>
-            <input type="date" id="uStartDate" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
+            <label class="block font-bold text-slate-700 mb-1">이용 시작일 (YYYY-MM-DD)</label>
+            <input type="text" id="uStartDate" maxlength="10" placeholder="2027-01-04" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">이용 상태</label>
@@ -338,9 +338,9 @@
           <label class="block font-bold text-slate-700 mb-1">이용시간 설정</label>
           <select id="uHoursType" onchange="toggleCustomScheduleUI()" class="w-full p-2 border border-slate-200 rounded-xl outline-none font-bold bg-slate-50">
             <option value="09~17">09:00 ~ 17:00 (전일)</option>
-            <option value="09~15">09:00 ~ 15:00 (3교시 제외)</option>
-            <option value="12~17">12:00 ~ 17:00 (1교시 제외)</option>
-            <option value="기타">⭐ 기타 (요일별 맞춤 설정)</option>
+            <option value="09~15">09:00 ~ 15:00 </option>
+            <option value="12~18">12:00 ~ 18:00 </option>
+            <option value="기타">⭐기타(요일별 설정)</option>
           </select>
         </div>
 
@@ -366,7 +366,7 @@
     </div>
   </div>
 
-  <!-- MODAL 3: STAFF MODAL (UPDATED: DELETE BUTTON ADDED) -->
+  <!-- MODAL 3: STAFF MODAL -->
   <div id="staffModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -376,15 +376,15 @@
       <div class="space-y-3 text-xs">
         <div>
           <label class="block font-bold text-slate-700 mb-1">이름</label>
-          <input type="text" id="sName" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
+          <input type="text" id="sName" placeholder="예: 김교사" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">연락처</label>
           <input type="text" id="sPhone" placeholder="010-0000-0000" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
         </div>
         <div>
-          <label class="block font-bold text-slate-700 mb-1">입사일 (입사일 기준 연차 산출)</label>
-          <input type="date" id="sHireDate" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
+          <label class="block font-bold text-slate-700 mb-1">입사일 (YYYY-MM-DD)</label>
+          <input type="text" id="sHireDate" maxlength="10" placeholder="2025-03-01" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">담당 이용인 매칭 선택 (최대 3명)</label>
@@ -410,8 +410,8 @@
       <div class="space-y-3 text-xs">
         <p class="font-bold text-indigo-700" id="vacTargetStaffName">종사자명</p>
         <div>
-          <label class="block font-bold text-slate-700 mb-1">휴가 일자</label>
-          <input type="date" id="vacDate" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
+          <label class="block font-bold text-slate-700 mb-1">휴가 일자 (YYYY-MM-DD)</label>
+          <input type="text" id="vacDate" maxlength="10" placeholder="2027-01-15" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">구분</label>
@@ -547,9 +547,6 @@
 
   <!-- JAVASCRIPT & FIREBASE LOGIC -->
   <script>
-    // =========================================================================
-    // ⭐️ [파이어베이스 설정 입력] 발급받은 API Key가 대입되어 있습니다
-    // =========================================================================
     const firebaseConfig = {
       apiKey: "AIzaSyDa3GhpCBYBDtzg73WZHQSwzKbHFasldJk",
       authDomain: "daycare-app-fdce7.firebaseapp.com",
@@ -563,7 +560,19 @@
     let firebaseDb = null;
     let isFirebaseConnected = false;
 
-    // 초기 파이어베이스 설정 및 실시간 리스너
+    // 🔒 PIN 및 관리자 암호 (초기 관리자 암호: 2356)
+    let systemPin = localStorage.getItem('center_pin_code') || '1234';
+    let adminPass = localStorage.getItem('center_admin_pass') || '2356';
+
+    // 💡 [핵심 보완] 로컬 스토리지 데이터 우선 로드 (기존 입력 데이터 유지를 위해 샘플 데이터 덮어쓰기 금지)
+    let users = JSON.parse(localStorage.getItem('center_users')) || [];
+    let staff = JSON.parse(localStorage.getItem('center_staff')) || [];
+    let vacationLogs = JSON.parse(localStorage.getItem('center_vacations')) || [];
+    let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs')) || {};
+    let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
+    let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
+
+    // 파이어베이스 수신 리스너 (실제 등록 데이터가 빈 데이터로 덮어쓰이지 않도록 안전 가드 설정)
     try {
       if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
         firebase.initializeApp(firebaseConfig);
@@ -573,8 +582,8 @@
         firebaseDb.ref('daycare_center_data').on('value', (snapshot) => {
           const data = snapshot.val();
           if (data) {
-            if (data.users) users = data.users;
-            if (data.staff) staff = data.staff;
+            if (data.users && data.users.length > 0) users = data.users;
+            if (data.staff && data.staff.length > 0) staff = data.staff;
             if (data.vacationLogs) vacationLogs = data.vacationLogs;
             if (data.paidProgramConfigs) paidProgramConfigs = data.paidProgramConfigs;
             if (data.extraCosts) extraCosts = data.extraCosts;
@@ -591,12 +600,8 @@
         });
       }
     } catch (err) {
-      console.warn("Firebase Init Status: LocalStorage fallback active", err);
+      console.warn("Firebase Local Fallback Active", err);
     }
-
-    // 🔒 PIN 및 관리자 암호 (초기 관리자 암호: 2356)
-    let systemPin = localStorage.getItem('center_pin_code') || '1234';
-    let adminPass = localStorage.getItem('center_admin_pass') || '2356';
 
     function checkPinAuto(e) { if (document.getElementById('pinInput').value.length === 4) verifyPin(); }
 
@@ -635,39 +640,6 @@
       alert(`PIN 번호가 성공적으로 변경되었습니다.`);
       closeChangePinModal();
     }
-
-    // 초기 샘플 데이터 구조
-    const DEFAULT_USERS = Array.from({length: 19}, (_, i) => ({
-      id: `u_${i+1}`,
-      name: `이용자 ${String(i+1).padStart(2, '0')}`,
-      birth: `2000-01-${String((i%28)+1).padStart(2, '0')}`,
-      startDate: '2027-01-04',
-      status: '이용중',
-      hoursType: i === 0 ? '09~15' : i === 1 ? '12~17' : i === 2 ? '기타' : '09~17',
-      customSchedule: {
-        '월': ['오전', '오후1'],
-        '화': ['오후1', '오후2'],
-        '수': ['오전', '오후2'],
-        '목': ['오전', '오후1', '오후2'],
-        '금': ['오후1']
-      },
-      transport: '이용'
-    }));
-
-    const DEFAULT_STAFF = Array.from({length: 11}, (_, i) => ({
-      id: `s_${i+1}`,
-      name: `교사 ${String(i+1).padStart(2, '0')}`,
-      phone: `010-1234-56${String(i+1).padStart(2, '0')}`,
-      hireDate: `2025-03-${String((i%28)+1).padStart(2, '0')}`,
-      matchedUsers: i === 0 ? ['이용자 01', '이용자 02'] : i === 1 ? ['이용자 03', '이용자 04'] : [`이용자 ${String(i+3).padStart(2, '0')}`]
-    }));
-
-    let users = JSON.parse(localStorage.getItem('center_users')) || DEFAULT_USERS;
-    let staff = JSON.parse(localStorage.getItem('center_staff')) || DEFAULT_STAFF;
-    let vacationLogs = JSON.parse(localStorage.getItem('center_vacations')) || [];
-    let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs')) || {};
-    let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
-    let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
 
     let userFilter = 'active';
 
@@ -711,10 +683,10 @@
       const text = document.getElementById('syncBadgeText');
       if (isFirebaseConnected) {
         badge.className = "bg-emerald-400 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
-        text.innerText = "🟢 실시간 연동됨";
+        text.innerText = "🟢 연동";
       } else {
         badge.className = "bg-amber-300 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
-        text.innerText = "🟡 로컬 모드";
+        text.innerText = "🟡 로컬";
       }
     }
 
@@ -744,7 +716,7 @@
     }
 
     // =========================================================================
-    // 👤 [기능 1] 이용인 관리 (생년월일, 이용시작일, 자동 지원비율 및 매칭 해제)
+    // 👤 [기능 1] 이용인 관리
     // =========================================================================
     function getUserRatioText(userName) {
       const assignedStaff = staff.find(s => (s.matchedUsers || []).includes(userName));
@@ -780,6 +752,11 @@
         );
       }
 
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold">등록된 이용인 정보가 없습니다. 우측 상단 [+ 이용인 신규 등록]을 통해 추가하세요.</div>`;
+        return;
+      }
+
       grid.innerHTML = filtered.map(u => {
         const staffAssigned = staff.find(s => (s.matchedUsers || []).includes(u.name))?.name || '미매칭';
         const autoRatio = getUserRatioText(u.name);
@@ -811,10 +788,11 @@
     let editingUserId = null;
     function openUserModal(id = null) {
       editingUserId = id;
+      const todayStr = new Date().toISOString().split('T')[0];
       const u = users.find(x => x.id === id) || { 
         name: '', 
         birth: '', 
-        startDate: new Date().toISOString().split('T')[0], 
+        startDate: todayStr, 
         status: '이용중', 
         hoursType: '09~17', 
         transport: '이용', 
@@ -824,7 +802,7 @@
       document.getElementById('userModalTitle').innerText = id ? '이용인 정보 수정' : '이용인 신규 등록';
       document.getElementById('uName').value = u.name;
       document.getElementById('uBirth').value = u.birth || '';
-      document.getElementById('uStartDate').value = u.startDate || new Date().toISOString().split('T')[0];
+      document.getElementById('uStartDate').value = u.startDate || todayStr;
       document.getElementById('uStatus').value = u.status;
       document.getElementById('uHoursType').value = u.hoursType || '09~17';
       
@@ -870,8 +848,8 @@
     function saveUserModal() {
       const name = document.getElementById('uName').value.trim();
       if (!name) return alert('이름을 입력하세요.');
-      const birth = document.getElementById('uBirth').value;
-      const startDate = document.getElementById('uStartDate').value;
+      const birth = document.getElementById('uBirth').value.trim();
+      const startDate = document.getElementById('uStartDate').value.trim();
       const status = document.getElementById('uStatus').value;
       const hoursType = document.getElementById('uHoursType').value;
       const transport = document.querySelector('input[name="uTransport"]:checked')?.value || '이용';
@@ -901,7 +879,7 @@
       const targetUser = users.find(x => x.id === editingUserId);
       if (!targetUser) return;
 
-      if (confirm(`'${targetUser.name}' 이용인 정보를 정말 삭제하시겠습니까?\n(담당 제공인력의 매칭 목록에서도 자동으로 제거됩니다.)`)) {
+      if (confirm(`'${targetUser.name}' 이용인 정보를 정말 삭제하시겠습니까?`)) {
         const targetName = targetUser.name;
         users = users.filter(x => x.id !== editingUserId);
 
@@ -922,7 +900,7 @@
     function editUser(id) { openUserModal(id); }
 
     // =========================================================================
-    // 👔 [기능 2] 종사자 관리 (등록, 수정, 삭제 기능 완비 및 매칭 해제 연동)
+    // 👔 [기능 2] 종사자 관리
     // =========================================================================
     function calcLeaveStats(hireDateStr) {
       if (!hireDateStr) return { total: 15, expire: '2028-01-01' };
@@ -948,6 +926,11 @@
     function renderStaffList() {
       const grid = document.getElementById('staffListGrid');
       document.getElementById('staffTotalCount').innerText = staff.length;
+
+      if (staff.length === 0) {
+        grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold">등록된 제공인력이 없습니다. 우측 상단 [+ 제공인력 신규 등록]을 클릭하세요.</div>`;
+        return;
+      }
 
       grid.innerHTML = staff.map(s => {
         const stats = calcLeaveStats(s.hireDate);
@@ -1030,7 +1013,7 @@
       const name = document.getElementById('sName').value.trim();
       if (!name) return alert('이름을 입력하세요.');
       const phone = document.getElementById('sPhone').value;
-      const hireDate = document.getElementById('sHireDate').value;
+      const hireDate = document.getElementById('sHireDate').value.trim();
 
       if (editingStaffId) {
         const target = staff.find(x => x.id === editingStaffId);
@@ -1045,27 +1028,16 @@
       renderProgramSchedule();
     }
 
-    /**
-     * 🗑️ 종사자 삭제 기능
-     * - 종사자 목록에서 해당 종사자 제거
-     * - 관련 휴가 사용 내역 삭제
-     * - 이용자 카드 뷰 자동 연동 (담당교사 미매칭 및 지원비율 재계산)
-     */
     function deleteStaffModal() {
       if (!editingStaffId) return;
       const targetStaff = staff.find(x => x.id === editingStaffId);
       if (!targetStaff) return;
 
-      if (confirm(`'${targetStaff.name}' 종사자 정보 및 연차 기록을 정말 삭제하시겠습니까?\n(해당 종사자가 담당하던 이용인의 담당교사 지정이 자동으로 해제됩니다.)`)) {
+      if (confirm(`'${targetStaff.name}' 종사자 정보 및 연차 기록을 정말 삭제하시겠습니까?`)) {
         const targetName = targetStaff.name;
-
-        // 1. 종사자 목록에서 삭제
         staff = staff.filter(x => x.id !== editingStaffId);
-
-        // 2. 해당 종사자의 휴가 기록 삭제
         vacationLogs = vacationLogs.filter(v => v.staffName !== targetName);
 
-        // 3. 로컬/파이어베이스 저장 및 전체 뷰 즉시 새로고침
         saveAll();
         closeStaffModal();
         renderStaffList();
@@ -1088,7 +1060,7 @@
     function closeVacationModal() { document.getElementById('vacationRegisterModal').classList.add('hidden'); }
 
     function saveVacationModal() {
-      const date = document.getElementById('vacDate').value;
+      const date = document.getElementById('vacDate').value.trim();
       if (!date) return alert('날짜를 입력하세요.');
       const type = document.querySelector('input[name="vacType"]:checked').value;
       const note = document.getElementById('vacNote').value.trim();
@@ -1125,7 +1097,7 @@
     function closeVacationHistoryModal() { document.getElementById('vacationHistoryModal').classList.add('hidden'); }
 
     function cancelVacation(vId) {
-      if (confirm('해당 휴가 등록을 취소하시겠습니까? (연차인 경우 잔여 연차가 원상 복구됩니다)')) {
+      if (confirm('해당 휴가 등록을 취소하시겠습니까?')) {
         vacationLogs = vacationLogs.filter(v => v.id !== vId);
         saveAll();
         openVacationHistoryModal(curVacStaffName);
@@ -1164,7 +1136,7 @@
     }
 
     // =========================================================================
-    // 📅 [기능 3] 프로그램 관리 (시간표, 3교시 예외, 매칭그룹 자동 배정)
+    // 📅 [기능 3] 프로그램 관리
     // =========================================================================
     function getWeekInfo(offset) {
       const targetMonday = new Date(BASE_MONDAY.getTime() + offset * 7 * 24 * 60 * 60 * 1000);
