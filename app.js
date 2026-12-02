@@ -1187,7 +1187,7 @@ function renderCostInputs(cfgData = null) {
   if (type === 'type1') {
     container.innerHTML = `
       <div>
-        <label class="block font-bold mb-1">회당 강사비 (원 - 5,000원 단위)</label>
+        <label class="block font-bold mb-1">회당 강사비 (원)</label>
         <input type="number" id="cfgTeacherFee" step="5000" oninput="calcPredictedCost()" value="${existing.teacherFee || 50000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
       </div>
     `;
