@@ -302,7 +302,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: USER MODAL (UPDATED: DATE INPUT AS EASY TEXT/PLACEHOLDER) -->
+  <!-- MODAL 2: USER MODAL (UPDATED: DATE INPUT AS CALENDAR + AUTO HYPHEN KEY-IN) -->
   <div id="userModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -316,14 +316,14 @@
             <input type="text" id="uName" placeholder="예: 홍길동" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">생년월일 (YYYY-MM-DD)</label>
-            <input type="text" id="uBirth" maxlength="10" placeholder="2000-01-15" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
+            <label class="block font-bold text-slate-700 mb-1">생년월일</label>
+            <input type="date" id="uBirth" maxlength="10" oninput="this.value = formatDateString(this.value)" class="w-full p-2 border border-slate-200 rounded-xl outline-none text-xs">
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block font-bold text-slate-700 mb-1">이용 시작일 (YYYY-MM-DD)</label>
-            <input type="text" id="uStartDate" maxlength="10" placeholder="2027-01-04" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
+            <label class="block font-bold text-slate-700 mb-1">이용 시작일</label>
+            <input type="date" id="uStartDate" maxlength="10" oninput="this.value = formatDateString(this.value)" class="w-full p-2 border border-slate-200 rounded-xl outline-none text-xs">
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">이용 상태</label>
@@ -366,7 +366,7 @@
     </div>
   </div>
 
-  <!-- MODAL 3: STAFF MODAL -->
+  <!-- MODAL 3: STAFF MODAL (UPDATED: HIRE DATE AS CALENDAR + AUTO HYPHEN KEY-IN) -->
   <div id="staffModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -383,8 +383,8 @@
           <input type="text" id="sPhone" placeholder="010-0000-0000" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
         </div>
         <div>
-          <label class="block font-bold text-slate-700 mb-1">입사일 (YYYY-MM-DD)</label>
-          <input type="text" id="sHireDate" maxlength="10" placeholder="2025-03-01" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
+          <label class="block font-bold text-slate-700 mb-1">입사일</label>
+          <input type="date" id="sHireDate" maxlength="10" oninput="this.value = formatDateString(this.value)" class="w-full p-2 border border-slate-200 rounded-xl outline-none text-xs">
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">담당 이용인 매칭 선택 (최대 3명)</label>
@@ -400,7 +400,7 @@
     </div>
   </div>
 
-  <!-- MODAL 3-B: VACATION REGISTRATION -->
+  <!-- MODAL 3-B: VACATION REGISTRATION (UPDATED: VACATION DATE AS CALENDAR + AUTO HYPHEN KEY-IN) -->
   <div id="vacationRegisterModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -410,8 +410,8 @@
       <div class="space-y-3 text-xs">
         <p class="font-bold text-indigo-700" id="vacTargetStaffName">종사자명</p>
         <div>
-          <label class="block font-bold text-slate-700 mb-1">휴가 일자 (YYYY-MM-DD)</label>
-          <input type="text" id="vacDate" maxlength="10" placeholder="2027-01-15" class="w-full p-2 border border-slate-200 rounded-xl outline-none">
+          <label class="block font-bold text-slate-700 mb-1">휴가 일자</label>
+          <input type="date" id="vacDate" maxlength="10" oninput="this.value = formatDateString(this.value)" class="w-full p-2 border border-slate-200 rounded-xl outline-none text-xs">
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">구분</label>
@@ -564,7 +564,7 @@
     let systemPin = localStorage.getItem('center_pin_code') || '1234';
     let adminPass = localStorage.getItem('center_admin_pass') || '2356';
 
-    // 💡 [핵심 보완] 로컬 스토리지 데이터 우선 로드 (기존 입력 데이터 유지를 위해 샘플 데이터 덮어쓰기 금지)
+    // 💡 로컬 스토리지 데이터 우선 로드
     let users = JSON.parse(localStorage.getItem('center_users')) || [];
     let staff = JSON.parse(localStorage.getItem('center_staff')) || [];
     let vacationLogs = JSON.parse(localStorage.getItem('center_vacations')) || [];
@@ -572,7 +572,7 @@
     let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
     let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
 
-    // 파이어베이스 수신 리스너 (실제 등록 데이터가 빈 데이터로 덮어쓰이지 않도록 안전 가드 설정)
+    // 파이어베이스 수신 리스너
     try {
       if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
         firebase.initializeApp(firebaseConfig);
@@ -601,6 +601,16 @@
       }
     } catch (err) {
       console.warn("Firebase Local Fallback Active", err);
+    }
+
+    // 🛠️ 8자리 숫자 입력 시 YYYY-MM-DD 형식으로 자동 변환해주는 보조 함수
+    function formatDateString(str) {
+      if (!str) return '';
+      const cleaned = str.replace(/[^0-9]/g, ''); // 숫자만 추출
+      if (cleaned.length === 8) {
+        return `${cleaned.slice(0, 4)}-${cleaned.slice(4, 6)}-${cleaned.slice(6, 8)}`;
+      }
+      return str; // 이미 - 이 포함되어 있거나 8자리가 아니면 원본 반환
     }
 
     function checkPinAuto(e) { if (document.getElementById('pinInput').value.length === 4) verifyPin(); }
@@ -845,20 +855,11 @@
       }
     }
 
-  // 8자리 숫자 입력 시 YYYY-MM-DD 형식으로 자동 변환해주는 함수
-  function formatDateString(str) {
-    if (!str) return '';
-    const cleaned = str.replace(/[^0-9]/g, ''); // 숫자만 추출
-    if (cleaned.length === 8) {
-      return `${cleaned.slice(0, 4)}-${cleaned.slice(4, 6)}-${cleaned.slice(6, 8)}`;
-    }
-    return str; // 이미 - 이 포함되어 있거나 8자리가 아니면 원본 반환
-  }
-
-
     function saveUserModal() {
       const name = document.getElementById('uName').value.trim();
       if (!name) return alert('이름을 입력하세요.');
+
+      // 8자리 연속 입력 및 일반 입력 모두 하이픈 포맷 적용
       const birth = formatDateString(document.getElementById('uBirth').value.trim());
       const startDate = formatDateString(document.getElementById('uStartDate').value.trim());
       const status = document.getElementById('uStatus').value;
@@ -1024,7 +1025,7 @@
       const name = document.getElementById('sName').value.trim();
       if (!name) return alert('이름을 입력하세요.');
       const phone = document.getElementById('sPhone').value;
-      const hireDate = document.getElementById('sHireDate').value.trim();
+      const hireDate = formatDateString(document.getElementById('sHireDate').value.trim());
 
       if (editingStaffId) {
         const target = staff.find(x => x.id === editingStaffId);
@@ -1071,7 +1072,7 @@
     function closeVacationModal() { document.getElementById('vacationRegisterModal').classList.add('hidden'); }
 
     function saveVacationModal() {
-      const date = document.getElementById('vacDate').value.trim();
+      const date = formatDateString(document.getElementById('vacDate').value.trim());
       if (!date) return alert('날짜를 입력하세요.');
       const type = document.querySelector('input[name="vacType"]:checked').value;
       const note = document.getElementById('vacNote').value.trim();
@@ -1246,7 +1247,7 @@
       }
 
       if (u.hoursType === '09~15' && slotKey === '오후2') return false;
-      if (u.hoursType === '12~18' && slotKey === '오전') return false;
+      if (u.hoursType === '12~17' && slotKey === '오전') return false;
       if (u.hoursType === '기타') {
         const daySlots = (u.customSchedule || {})[dayName] || [];
         if (!daySlots.includes(slotKey)) return false;
@@ -1336,46 +1337,31 @@
     function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
 
     function renderModalMatchingGroups() {
-  const container = document.getElementById('modalMatchingGroupsContainer');
-  const dayName = DAY_NAMES[currentDayIdx];
-  const slotKey = TIME_SLOTS[editingSlotIdx].key;
-  const weekInfo = getWeekInfo(currentWeekOffset);
-  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+      const container = document.getElementById('modalMatchingGroupsContainer');
+      const dayName = DAY_NAMES[currentDayIdx];
+      const slotKey = TIME_SLOTS[editingSlotIdx].key;
+      const weekInfo = getWeekInfo(currentWeekOffset);
+      const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
 
-  container.innerHTML = staff.map(s => {
-    const isChecked = tempGroupStaffNames.includes(s.name);
-    const attendingUsers = (s.matchedUsers || [])
-      .filter(uName => {
-        const uObj = users.find(x => x.name === uName);
-        return uObj && isUserAttendingSlot(
-          uObj, dayName, slotKey, currentDateStr
-        );
-      });
+      container.innerHTML = staff.map(s => {
+        const isChecked = tempGroupStaffNames.includes(s.name);
+        const rawUsers = s.matchedUsers || [];
+        const attendingUsers = rawUsers.filter(uName => {
+          const uObj = users.find(x => x.name === uName);
+          return uObj ? isUserAttendingSlot(uObj, dayName, slotKey, currentDateStr) : false;
+        });
 
-    const usersHtml = attendingUsers.length > 0
-      ? attendingUsers.map(uName => `
-          <div class="flex items-center justify-between gap-2 border-t border-slate-100 pt-1 mt-1">
-            <strong class="font-bold text-slate-800">${uName}</strong>
-            <span class="text-slate-500">${s.name}</span>
-          </div>
-        `).join('')
-      : '<span class="text-rose-500 font-bold">(해당 시간 이용자 없음)</span>';
-
-    return `
-      <label class="flex items-start gap-2 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer text-xs">
-        <input
-          type="checkbox"
-          onchange="toggleModalMatchingGroup('${s.name}')"
-          ${isChecked ? 'checked' : ''}
-          class="mt-0.5 w-4 h-4 accent-indigo-600">
-        <div class="flex-1">
-          <strong class="text-indigo-900 block">${s.name} 그룹</strong>
-          <div class="text-xs">${usersHtml}</div>
-        </div>
-      </label>
-    `;
-  }).join('');
-}
+        return `
+          <label class="flex items-start gap-2 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer text-xs">
+            <input type="checkbox" onchange="toggleModalMatchingGroup('${s.name}')" ${isChecked ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-indigo-600">
+            <div>
+              <strong class="text-indigo-900 block">${s.name} 그룹</strong>
+              <span class="text-slate-500 text-xs">${attendingUsers.length > 0 ? attendingUsers.join(', ') : '<span class="text-rose-500 font-bold">(해당 시간 이용자 없음)</span>'}</span>
+            </div>
+          </label>
+        `;
+      }).join('');
+    }
 
     function toggleModalMatchingGroup(sName) {
       tempGroupStaffNames = tempGroupStaffNames.includes(sName) ? tempGroupStaffNames.filter(n => n !== sName) : [...tempGroupStaffNames, sName];
