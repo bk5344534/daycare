@@ -837,7 +837,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
-// 📌 4-8. 선택된 요일의 타임슬롯별(오전, 오후1, 오후2) A, B, C 그룹 카드의 프로그램 일정 렌더링 (해당 주차 연월 매칭 기준)
+// 📌 4-8. 선택된 요일의 타임슬롯별(오전, 오후1, 오후2) A, B, C 그룹 카드의 프로그램 일정 렌더링 (그룹별 이용인/제공인력/합계 인원 표시 추가)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -846,7 +846,7 @@ function renderProgramSchedule() {
   const dayName = DAY_NAMES[currentDayIdx];
   const weekInfo = getWeekInfo(currentWeekOffset);
   const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
-  const currentYM = currentDateStr.substring(0, 7); // YYYY-MM 추출
+  const currentYM = currentDateStr.substring(0, 7);
   const dayData = weeklySchedules[currentWeekOffset]?.[currentDayIdx];
 
   if (!dayData) return;
@@ -892,7 +892,7 @@ function renderProgramSchedule() {
       <div class="text-sm sm:text-base font-black text-slate-800 flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
         <span><i class="fa-regular fa-clock text-blue-600"></i> ${slot.name}</span>
         <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-          이용인 ${slotTotalUsers}명, 제공인력 ${slotTotalStaff}명 (합계 ${slotTotalSum}명)
+          전체 슬롯: 이용인 ${slotTotalUsers}명, 제공인력 ${slotTotalStaff}명 (합계 ${slotTotalSum}명)
         </span>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -900,6 +900,8 @@ function renderProgramSchedule() {
 
     slotData.groups.forEach((group, gIdx) => {
       let assignedGroupsHtml = '';
+      let groupUsersCount = 0;
+      let groupStaffCount = (group.matchedStaffNames || []).length;
 
       (group.matchedStaffNames || []).forEach(sName => {
         const st = staff.find(x => x.name === sName);
@@ -908,6 +910,8 @@ function renderProgramSchedule() {
           const uObj = users.find(x => x.name === uName);
           return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr) : false;
         });
+
+        groupUsersCount += activeAttendingUsers.length;
 
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
         assignedGroupsHtml += `
@@ -920,6 +924,8 @@ function renderProgramSchedule() {
           </div>
         `;
       });
+
+      const groupTotalSum = groupUsersCount + groupStaffCount;
 
       let cardBgClass = "bg-slate-50 border-slate-200";
       let locBadgeClass = "bg-slate-200 text-slate-700";
@@ -938,8 +944,14 @@ function renderProgramSchedule() {
       html += `
         <div class="${cardBgClass} border rounded-2xl p-4 flex flex-col justify-between min-h-[200px] transition-all">
           <div>
-            <div class="flex justify-between items-center mb-2 gap-1">
-              <span class="bg-blue-600 text-white text-xs font-black px-2 py-0.5 rounded-lg shadow-2xs">그룹 ${group.id}</span>
+            <div class="flex justify-between items-center mb-2 gap-1 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="bg-blue-600 text-white text-xs font-black px-2 py-0.5 rounded-lg shadow-2xs">그룹 ${group.id}</span>
+                <!-- 📌 그룹별 인원 수 표시 추가 -->
+                <span class="text-[11px] font-extrabold text-slate-600 bg-white/80 border border-slate-200 px-2 py-0.5 rounded-md">
+                  이용인 ${groupUsersCount}명, 제공인력 ${groupStaffCount}명 (합계 ${groupTotalSum}명)
+                </span>
+              </div>
               <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-2.5 py-1 bg-white border border-slate-200 text-slate-700 text-xs font-bold rounded-lg shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
             </div>
 
