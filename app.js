@@ -1072,6 +1072,39 @@ function renderCostSection() {
     }).join('');
   }
 
+  // 📌 3번 수정: 기타 지출 항목 중 선택된 월(costYear, costMonth)에 해당하는 항목만 필터링
+  const currentMonthExtraCosts = extraCosts.filter(c => {
+    if (!c.date) return true; // 기존 날짜 미지정 데이터는 표시
+    const [y, m] = c.date.split('-').map(Number);
+    return y === costYear && m === costMonth;
+  });
+
+  const extraTbody = document.getElementById('extraCostTableBody');
+  let extraTotalSum = 0;
+
+  if (currentMonthExtraCosts.length === 0) {
+    extraTbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400 font-bold">${costYear}년 ${costMonth}월에 등록된 기타 추가 지출 내역이 없습니다.</td></tr>`;
+  } else {
+    extraTbody.innerHTML = currentMonthExtraCosts.map(c => {
+      const sum = c.price * c.qty;
+      extraTotalSum += sum;
+      return `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3.5 text-slate-800 font-bold">${c.item}</td>
+          <td class="p-3.5">₩ ${c.price.toLocaleString()}</td>
+          <td class="p-3.5">${c.qty}</td>
+          <td class="p-3.5 font-black text-rose-600">₩ ${sum.toLocaleString()}</td>
+          <td class="p-3.5 text-center">
+            <button onclick="openEditExtraCostModal('${c.id}')" class="px-3 py-1 bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 font-bold rounded-lg text-xs">수정</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  document.getElementById('costTotalSum').innerText = `${(paidTotalSum + extraTotalSum).toLocaleString()} 원`;
+}
+
   // 기타 지출 테이블 (수정/삭제 지원)
   const extraTbody = document.getElementById('extraCostTableBody');
   let extraTotalSum = 0;
@@ -1198,13 +1231,25 @@ function savePaidCostModal() {
   renderCostSection();
 }
 
+// 기타지출 등록 팝업창
 function openAddExtraCostModal() {
-  const item = prompt('지출 항목명을 입력하세요 (예: 간식비)');
+  const item = prompt('지출 항목명을 입력하세요');
   if (!item) return;
   const price = Number(prompt('단가를 입력하세요 (원 - 5,000원 단위)', '5000'));
-  const qty = Number(prompt('수량/인원수를 입력하세요', '10'));
+  if (!price) return;
+  const qty = Number(prompt('수량을 입력하세요', '10')) || 1;
 
-  extraCosts.push({ id: `c_${Date.now()}`, item, price, qty });
+  // 현재 선택된 지출 관리 월의 1일 날짜를 자동으로 생성하여 저장
+  const dateStr = `${costYear}-${String(costMonth).padStart(2, '0')}-01`;
+
+  extraCosts.push({ 
+    id: `c_${Date.now()}`, 
+    date: dateStr, 
+    item, 
+    price, 
+    qty 
+  });
+  
   saveAll();
   renderCostSection();
 }
@@ -1241,6 +1286,11 @@ function saveEditExtraCostModal() {
   c.item = item;
   c.price = price;
   c.qty = qty;
+  
+  // 날짜 정보가 없는 기존 항목 대비 기본값 설정
+  if (!c.date) {
+    c.date = `${costYear}-${String(costMonth).padStart(2, '0')}-01`;
+  }
 
   saveAll();
   closeEditExtraCostModal();
