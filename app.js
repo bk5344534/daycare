@@ -141,6 +141,7 @@ const DAY_NAMES = ['월', '화', '수', '목', '금'];
 // 📌 1-12. DOM 로드 완료 시 초기 화면 렌더링 호출
 window.addEventListener('DOMContentLoaded', () => {
   updateSyncBadgeUI();
+  switchMainTab('program'); // 로그인/접속 시 프로그램 탭 선택 및 파란 박스 적용
   if (!isFirebaseConnected) {
     initScheduleForWeek(currentWeekOffset);
     renderAllScreens();
@@ -188,17 +189,27 @@ function saveAll() {
   }
 }
 
-// 📌 1-16. 메인 네비게이션 탭 전환 처리
+// 📌 1-16. 메인 네비게이션 탭 전환 처리 (선택 탭 파란색 박스 강조)
 function switchMainTab(tabName) {
+  // 1. 모든 섹션 숨김 처리
   document.querySelectorAll('.main-section').forEach(el => el.classList.add('hidden'));
+  
+  // 2. 모든 네비게이션 버튼 스타일 초기화 (파란 박스 제거)
   document.querySelectorAll('nav button').forEach(btn => {
     btn.classList.remove('active-tab');
     btn.classList.add('text-slate-600');
   });
-  document.getElementById(`section-${tabName}`).classList.remove('hidden');
+
+  // 3. 선택한 섹션 표시
+  const targetSection = document.getElementById(`section-${tabName}`);
+  if (targetSection) targetSection.classList.remove('hidden');
+
+  // 4. 선택한 버튼 파란색 박스(active-tab) 활성화
   const activeBtn = document.getElementById(`mainTab-${tabName}`);
-  activeBtn.classList.add('active-tab');
-  activeBtn.classList.remove('text-slate-600');
+  if (activeBtn) {
+    activeBtn.classList.add('active-tab');
+    activeBtn.classList.remove('text-slate-600');
+  }
 }
 
 // =========================================================================
