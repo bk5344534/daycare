@@ -21,6 +21,8 @@
     .day-tab { @apply bg-white border border-slate-200 text-slate-800 hover:border-blue-400 transition-all; }
   </style>
 </head>
+
+  
 <body class="bg-slate-100 min-h-screen text-slate-800 text-sm antialiased selection:bg-blue-500 selection:text-white">
 
   <!-- 0. 보안 PIN 잠금 화면 -->
@@ -45,47 +47,51 @@
   <div id="appContent" class="hidden">
     
     <!-- TOP HEADER NAVBAR -->
+<!-- TOP HEADER NAVBAR (모바일 반응형 최적화 반영) -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-xs">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col md:flex-row items-center justify-between gap-3">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-col md:flex-row items-center justify-between gap-2.5">
         
-        <div class="flex items-center gap-3 w-full md:w-auto justify-between md:justify-start">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-md shadow-blue-600/20">
-              <i class="fa-solid fa-hospital-user text-xl"></i>
+        <!-- 상단 타이틀 & 모바일 PIN/잠금 버튼 -->
+        <div class="flex items-center justify-between w-full md:w-auto">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 sm:w-11 sm:h-11 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-md shadow-blue-600/20 shrink-0">
+              <i class="fa-solid fa-hospital-user text-base sm:text-xl"></i>
             </div>
             <div>
-              <h1 class="font-black text-lg sm:text-xl text-slate-900 tracking-tight flex items-center gap-2">
+              <h1 class="font-black text-base sm:text-xl text-slate-900 tracking-tight flex items-center gap-1.5">
                 주간활동센터 통합 관리
-                <span id="syncBadge" class="bg-emerald-400 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
+                <span id="syncBadge" class="bg-emerald-400 text-slate-900 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1">
                   <span id="syncBadgeText">🟢 연동</span>
                 </span>
               </h1>
-              <p class="text-xs font-bold text-slate-400">일정, 이용인, 종사자 및 비용 관리 시스템</p>
+              <p class="text-[10px] sm:text-xs font-bold text-slate-400 hidden sm:block">일정, 이용인, 종사자 및 비용 관리 시스템</p>
             </div>
           </div>
 
-          <div class="flex md:hidden items-center gap-1">
-            <button onclick="openChangePinModal()" class="px-2.5 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 rounded-lg border border-slate-200">PIN</button>
-            <button onclick="lockApp()" class="px-2.5 py-1.5 text-xs font-bold text-rose-600 bg-rose-50 rounded-lg border border-rose-200">잠금</button>
+          <!-- 모바일 전용 잠금/PIN 버튼 -->
+          <div class="flex md:hidden items-center gap-1 shrink-0">
+            <button onclick="openChangePinModal()" class="px-2 py-1 text-[11px] font-bold text-slate-600 bg-slate-100 rounded-lg border border-slate-200">PIN</button>
+            <button onclick="lockApp()" class="px-2 py-1 text-[11px] font-bold text-rose-600 bg-rose-50 rounded-lg border border-rose-200">잠금</button>
           </div>
         </div>
 
-        <!-- MAIN TABS NAVIGATION (📌 3번 요구사항: 메뉴 크기 확대 및 순서 변경) -->
-        <nav class="w-full md:w-auto flex overflow-x-auto gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
-          <button id="mainTab-users" onclick="switchMainTab('users')" class="flex-1 md:flex-initial px-5 py-2.5 text-sm sm:text-base font-black rounded-xl transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-2">
-            <i class="fa-solid fa-user-group text-base"></i> 이용인 관리
+        <!-- MAIN TABS NAVIGATION (모바일: 가로 스크롤 / 데스크탑: 일반 배치) -->
+        <nav class="w-full md:w-auto flex overflow-x-auto gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 shrink-0">
+          <button id="mainTab-users" onclick="switchMainTab('users')" class="whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-black rounded-lg transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-user-group text-xs"></i> 이용인 관리
           </button>
-          <button id="mainTab-staff" onclick="switchMainTab('staff')" class="flex-1 md:flex-initial px-5 py-2.5 text-sm sm:text-base font-black rounded-xl transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-2">
-            <i class="fa-solid fa-id-card-clip text-base"></i> 제공인력 관리
+          <button id="mainTab-staff" onclick="switchMainTab('staff')" class="whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-black rounded-lg transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-id-card-clip text-xs"></i> 제공인력 관리
           </button>
-          <button id="mainTab-program" onclick="switchMainTab('program')" class="flex-1 md:flex-initial px-5 py-2.5 text-sm sm:text-base font-black rounded-xl transition-all active-tab flex items-center justify-center gap-2">
-            <i class="fa-regular fa-calendar-check text-base"></i> 프로그램 관리
+          <button id="mainTab-program" onclick="switchMainTab('program')" class="whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-black rounded-lg transition-all active-tab flex items-center justify-center gap-1.5 shrink-0">
+            <i class="fa-regular fa-calendar-check text-xs"></i> 프로그램 관리
           </button>
-          <button id="mainTab-cost" onclick="switchMainTab('cost')" class="flex-1 md:flex-initial px-5 py-2.5 text-sm sm:text-base font-black rounded-xl transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-2">
-            <i class="fa-solid fa-coins text-base"></i> 비용 관리
+          <button id="mainTab-cost" onclick="switchMainTab('cost')" class="whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-black rounded-lg transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-coins text-xs"></i> 비용 관리
           </button>
         </nav>
 
+        <!-- PC 전용 잠금/PIN 버튼 -->
         <div class="hidden md:flex items-center gap-2">
           <button onclick="openChangePinModal()" class="px-3 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl border border-slate-200">
             <i class="fa-solid fa-key"></i> PIN 변경
