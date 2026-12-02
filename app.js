@@ -685,7 +685,6 @@ function changeWeek(dir) {
   renderCostSection();
 }
 
-// 📌 요일 탭 렌더링 (4번, 6번 요구사항 반영: 파란색 선명한 탭 + 요일/휴무 가로 일자 배열)
 function renderProgramWeekHeader() {
   const info = getWeekInfo(currentWeekOffset);
   document.getElementById('currentWeekTitle').innerText = info.title;
@@ -748,7 +747,6 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
-// 📌 프로그램 카드 렌더링 (5번 요구사항 반영: 휴무 체크 시 단일 전체 하얀박스로 안내 문구 표기)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -761,7 +759,6 @@ function renderProgramSchedule() {
 
   if (!dayData) return;
 
-  // 📌 5번 요구사항: 휴무 체크 시 시간대별 A,B,C 그룹 카드 전체를 숨기고 단일 전체 하얀박스 표기
   if (dayData.isOffDay) {
     container.innerHTML = `
       <div class="bg-white rounded-3xl p-12 sm:p-16 border border-slate-200 text-center space-y-3 shadow-sm">
@@ -1001,7 +998,7 @@ function changeCostMonth(dir) {
   renderCostSection();
 }
 
-// 📌 월별 및 휴무 제외 정확한 비용 집계 로직
+// 📌 월별 및 휴무 제외 정확한 비용 집계 로직 (중복 괄호 수정 완료)
 function renderCostSection() {
   document.getElementById('costMonthTitle').innerText = `${costYear}년 ${costMonth}월 지출 관리`;
 
@@ -1012,13 +1009,11 @@ function renderCostSection() {
     const week = weeklySchedules[wKey];
 
     week.forEach((day, dayIdx) => {
-      // 📌 휴무일로 지정된 날의 프로그램 수업은 비용 집계에서 제외
       if (day.isOffDay) return;
 
       const dateStr = weekInfo.dayFullDates[dayIdx];
       const dObj = new Date(dateStr);
       
-      // 선택된 (costYear, costMonth) 데이터만 집계
       if (dObj.getFullYear() === costYear && (dObj.getMonth() + 1) === costMonth) {
         day.slots.forEach(slot => {
           slot.groups.forEach(g => {
@@ -1072,9 +1067,8 @@ function renderCostSection() {
     }).join('');
   }
 
-  // 📌 3번 수정: 기타 지출 항목 중 선택된 월(costYear, costMonth)에 해당하는 항목만 필터링
   const currentMonthExtraCosts = extraCosts.filter(c => {
-    if (!c.date) return true; // 기존 날짜 미지정 데이터는 표시
+    if (!c.date) return true;
     const [y, m] = c.date.split('-').map(Number);
     return y === costYear && m === costMonth;
   });
@@ -1086,33 +1080,6 @@ function renderCostSection() {
     extraTbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400 font-bold">${costYear}년 ${costMonth}월에 등록된 기타 추가 지출 내역이 없습니다.</td></tr>`;
   } else {
     extraTbody.innerHTML = currentMonthExtraCosts.map(c => {
-      const sum = c.price * c.qty;
-      extraTotalSum += sum;
-      return `
-        <tr class="hover:bg-slate-50">
-          <td class="p-3.5 text-slate-800 font-bold">${c.item}</td>
-          <td class="p-3.5">₩ ${c.price.toLocaleString()}</td>
-          <td class="p-3.5">${c.qty}</td>
-          <td class="p-3.5 font-black text-rose-600">₩ ${sum.toLocaleString()}</td>
-          <td class="p-3.5 text-center">
-            <button onclick="openEditExtraCostModal('${c.id}')" class="px-3 py-1 bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 font-bold rounded-lg text-xs">수정</button>
-          </td>
-        </tr>
-      `;
-    }).join('');
-  }
-
-  document.getElementById('costTotalSum').innerText = `${(paidTotalSum + extraTotalSum).toLocaleString()} 원`;
-}
-
-  // 기타 지출 테이블 (수정/삭제 지원)
-  const extraTbody = document.getElementById('extraCostTableBody');
-  let extraTotalSum = 0;
-
-  if (extraCosts.length === 0) {
-    extraTbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400 font-bold">등록된 기타 추가 지출 내역이 없습니다.</td></tr>`;
-  } else {
-    extraTbody.innerHTML = extraCosts.map(c => {
       const sum = c.price * c.qty;
       extraTotalSum += sum;
       return `
@@ -1150,7 +1117,6 @@ function openPaidCostModal(pName, count) {
 
 function closePaidCostModal() { document.getElementById('paidProgCostModal').classList.add('hidden'); }
 
-// 📌 5,000원 단위 이동 step="5000" 적용
 function renderCostInputs(cfgData = null) {
   const type = document.querySelector('input[name="costType"]:checked').value;
   const container = document.getElementById('costInputsContainer');
@@ -1231,7 +1197,6 @@ function savePaidCostModal() {
   renderCostSection();
 }
 
-// 기타지출 등록 팝업창
 function openAddExtraCostModal() {
   const item = prompt('지출 항목명을 입력하세요');
   if (!item) return;
@@ -1239,7 +1204,6 @@ function openAddExtraCostModal() {
   if (!price) return;
   const qty = Number(prompt('수량을 입력하세요', '10')) || 1;
 
-  // 현재 선택된 지출 관리 월의 1일 날짜를 자동으로 생성하여 저장
   const dateStr = `${costYear}-${String(costMonth).padStart(2, '0')}-01`;
 
   extraCosts.push({ 
@@ -1287,7 +1251,6 @@ function saveEditExtraCostModal() {
   c.price = price;
   c.qty = qty;
   
-  // 날짜 정보가 없는 기존 항목 대비 기본값 설정
   if (!c.date) {
     c.date = `${costYear}-${String(costMonth).padStart(2, '0')}-01`;
   }
