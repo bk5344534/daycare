@@ -1207,9 +1207,9 @@
         weeklySchedules[offset] = Array.from({length: 5}, (_, dayIdx) => ({
           slots: TIME_SLOTS.map((ts, slotIdx) => ({
             groups: [
-              { id: 'A', name: dayIdx % 2 === 0 ? '지역사회 산책' : '체육활동', loc: '공원/강당', locType: '외부', isPaid: dayIdx % 2 === 1, matchedStaffNames: [staff[0]?.name, staff[1]?.name].filter(Boolean) },
-              { id: 'B', name: '음악 감상/난타', loc: '음악실', locType: '내부', isPaid: true, matchedStaffNames: [staff[2]?.name].filter(Boolean) },
-              { id: 'C', name: '미술/원예 치료', loc: '협력센터 A', locType: '협력', isPaid: false, matchedStaffNames: [staff[3]?.name].filter(Boolean) }
+              { id: 'A', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] },
+              { id: 'B', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] },
+              { id: 'C', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] }
             ]
           }))
         }));
