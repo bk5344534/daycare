@@ -850,7 +850,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
-// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (인원표시 6/3 간소화 및 글씨 크기 조절 구조)
+// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (인원표시 6/3 간소화 및 배정완료/미배정 배지 포함)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -1159,6 +1159,170 @@ function copyPreviousWeek() {
     renderProgramSchedule();
     renderCostSection();
   }
+}
+
+// 📌 4-15. 이용인별 월간 시간표 모달 전역 상태 변수 (선택 연도/월)
+let ttYear = costYear || new Date().getFullYear();
+let ttMonth = costMonth || (new Date().getMonth() + 1);
+
+// 📌 4-16. 이용인별 월간 달력형 시간표 모달창 열기 (현재 선택 주차/월 기준 연동)
+function openUserTimetableModal() {
+  const userSelect = document.getElementById('ttUserSelect');
+  if (!userSelect) return;
+
+  if (users.length === 0) {
+    alert('등록된 이용인이 없습니다.');
+    return;
+  }
+
+  userSelect.innerHTML = users.map(u => `<option value="${u.name}">${u.name} 이용인</option>`).join('');
+  
+  // 현재 선택된 주차의 첫 번째 날짜(월요일)를 기준으로 연/월 설정
+  const currentWeekInfo = getWeekInfo(currentWeekOffset);
+  const targetMonDate = new Date(currentWeekInfo.dayFullDates[0]);
+  ttYear = targetMonDate.getFullYear();
+  ttMonth = targetMonDate.getMonth() + 1;
+
+  document.getElementById('userTimetableModal').classList.remove('hidden');
+  renderUserTimetableCalendar();
+}
+
+// 📌 4-17. 월간 시간표 달력 연월 변경 (이전달 / 다음달)
+function changeTimetableMonth(delta) {
+  ttMonth += delta;
+  if (ttMonth < 1) {
+    ttMonth = 12;
+    ttYear--;
+  } else if (ttMonth > 12) {
+    ttMonth = 1;
+    ttYear++;
+  }
+  renderUserTimetableCalendar();
+}
+
+// 📌 4-18. 이용인별 월간 달력형 시간표 렌더링 (월~금 5일 기준, 토/일 제외 및 3개 타임슬롯 명칭 출력)
+function renderUserTimetableCalendar() {
+  const uName = document.getElementById('ttUserSelect')?.value;
+  document.getElementById('ttMonthTitle').innerText = `${ttYear}년 ${ttMonth}월`;
+
+  const gridContainer = document.getElementById('userTimetableCalendarGrid');
+  if (!gridContainer || !uName) return;
+
+  gridContainer.innerHTML = '';
+
+  const firstDay = new Date(ttYear, ttMonth - 1, 1);
+  const lastDay = new Date(ttYear, ttMonth, 0);
+  const totalDays = lastDay.getDate();
+
+  // 1일의 요일 구하기 (0: 일, 1: 월, 2: 화, 3: 수, 4: 목, 5: 금, 6: 토)
+  let firstDayOfWeek = firstDay.getDay();
+
+  // 월~금 기준 이전 달 빈 칸 개수 계산 (월요일=0, 화요일=1, ..., 금요일=4)
+  let emptyCells = 0;
+  if (firstDayOfWeek >= 1 && firstDayOfWeek <= 5) {
+    emptyCells = firstDayOfWeek - 1;
+  } else if (firstDayOfWeek === 0) {
+    emptyCells = 1;
+  }
+
+  // 1. 월 시작 전 빈 칸 생성
+  for (let i = 0; i < emptyCells; i++) {
+    const emptyDiv = document.createElement('div');
+    emptyDiv.className = "bg-slate-50/50 border border-slate-100 rounded-xl p-2 min-h-[90px] sm:min-h-[110px]";
+    gridContainer.appendChild(emptyDiv);
+  }
+
+  // 2. 1일부터 말일까지 순회 (토/일 제외)
+  for (let day = 1; day <= totalDays; day++) {
+    const curDate = new Date(ttYear, ttMonth - 1, day);
+    const dayOfWeek = curDate.getDay();
+
+    // 토요일(6), 일요일(0) 제외
+    if (dayOfWeek === 0 || dayOfWeek === 6) continue;
+
+    const dateStr = `${ttYear}-${String(ttMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const dayName = DAY_NAMES[dayOfWeek - 1]; // 월~금에 매칭
+
+    // 해당 날짜의 주차 번호(currentWeekOffset) 찾기
+    let targetWeekKey = null;
+    let targetDayIdx = -1;
+
+    Object.keys(weeklySchedules).forEach(wKey => {
+      const wInfo = getWeekInfo(Number(wKey));
+      const idx = wInfo.dayFullDates.indexOf(dateStr);
+      if (idx !== -1) {
+        targetWeekKey = wKey;
+        targetDayIdx = idx;
+      }
+    });
+
+    const dayData = targetWeekKey !== null ? weeklySchedules[targetWeekKey]?.[targetDayIdx] : null;
+    const isOff = dayData?.isOffDay || false;
+
+    // 슬롯별 프로그램명 추출 (오전, 오후1, 오후2)
+    const slotProgNames = ['-', '-', '-'];
+
+    if (dayData && !isOff) {
+      TIME_SLOTS.forEach((slot, sIdx) => {
+        const slotGroup = dayData.slots[sIdx]?.groups || [];
+        for (const g of slotGroup) {
+          const staffList = g.matchedStaffNames || [];
+          let userMatched = false;
+
+          for (const sName of staffList) {
+            const st = staff.find(x => x.name === sName);
+            const rawUsers = st ? getStaffMatchedUsersForMonth(st, `${ttYear}-${String(ttMonth).padStart(2, '0')}`) : [];
+            const activeAttendingUsers = rawUsers.filter(u => {
+              const uObj = users.find(x => x.name === u);
+              return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, dateStr) : false;
+            });
+
+            if (activeAttendingUsers.includes(uName)) {
+              userMatched = true;
+              break;
+            }
+          }
+
+          if (userMatched) {
+            slotProgNames[sIdx] = g.name || '미정';
+            break;
+          }
+        }
+      });
+    }
+
+    // 날짜 카드 HTML 생성
+    const dayCard = document.createElement('div');
+    dayCard.className = `border rounded-xl p-2 min-h-[95px] sm:min-h-[115px] flex flex-col justify-between ${isOff ? 'bg-rose-50/60 border-rose-200' : 'bg-white border-slate-200 shadow-2xs'}`;
+
+    if (isOff) {
+      dayCard.innerHTML = `
+        <div class="flex justify-between items-center mb-1">
+          <span class="font-black text-xs sm:text-sm text-rose-600">${day}일</span>
+          <span class="text-[10px] font-extrabold text-rose-500 bg-rose-100 px-1.5 py-0.5 rounded">휴무</span>
+        </div>
+        <div class="flex-1 flex items-center justify-center text-xs font-bold text-rose-400">수업 없음</div>
+      `;
+    } else {
+      dayCard.innerHTML = `
+        <div class="font-black text-xs sm:text-sm text-slate-800 mb-1 border-b border-slate-100 pb-0.5">
+          ${day}일
+        </div>
+        <div class="space-y-1 text-[11px] sm:text-xs flex-1">
+          <div class="truncate text-slate-700"><span class="font-bold text-blue-600 text-[10px]">오전</span> ${slotProgNames[0]}</div>
+          <div class="truncate text-slate-700"><span class="font-bold text-emerald-600 text-[10px]">오후1</span> ${slotProgNames[1]}</div>
+          <div class="truncate text-slate-700"><span class="font-bold text-amber-600 text-[10px]">오후2</span> ${slotProgNames[2]}</div>
+        </div>
+      `;
+    }
+
+    gridContainer.appendChild(dayCard);
+  }
+}
+
+// 📌 4-19. 이용인별 월간 시간표 모달창 닫기
+function closeUserTimetableModal() {
+  document.getElementById('userTimetableModal').classList.add('hidden');
 }
 
 // =========================================================================
