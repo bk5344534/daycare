@@ -234,33 +234,30 @@
         <!-- 📌 4-2. 유료 프로그램 집계 및 기타 지출 내역 메인 컨테이너 -->
         <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-6">
           
-          <!-- 📌 4-3. 유료 프로그램 집계 구역 (모바일 카드 / 데스크탑 테이블 자동 반응형 전환 지원) -->
+          <!-- 📌 4-3. 유료 프로그램 집계 구역 -->
           <div>
             <h3 class="text-base font-black text-slate-800 mb-3 flex items-center gap-1.5">
               <i class="fa-solid fa-file-invoice-dollar text-amber-500 text-lg"></i> 📌 유료 프로그램 집계 (비용발생 체크 항목)
             </h3>
             
-            <div class="border-0 md:border md:border-slate-200 rounded-xl overflow-hidden">
-              <!-- 데스크탑전용 테이블 헤더 (모바일에서는 hidden) -->
-              <table class="w-full text-left text-xs sm:text-sm border-collapse hidden md:table">
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left text-sm sm:text-base border-collapse min-w-[650px]">
                 <thead>
                   <tr class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
-                    <th class="p-3">프로그램명</th>
-                    <th class="p-3">월 진행 횟수</th>
-                    <th class="p-3">비용 방식</th>
-                    <th class="p-3">단가 설정 상세</th>
-                    <th class="p-3">월 총 금액</th>
-                    <th class="p-3 text-center">설정</th>
+                    <th class="p-3.5">프로그램명</th>
+                    <th class="p-3.5">월 진행 횟수</th>
+                    <th class="p-3.5">비용 방식</th>
+                    <th class="p-3.5">단가 설정 상세</th>
+                    <th class="p-3.5">월 총 금액</th>
+                    <th class="p-3.5 text-center">설정</th>
                   </tr>
                 </thead>
+                <tbody id="paidProgCostTableBody" class="divide-y divide-slate-100"></tbody>
               </table>
-              
-              <!-- 📌 4-4. app.js에서 모바일 카드(block md:hidden) 및 데스크탑 행(hidden md:table-row)을 동시 동적으로 생성하는 컨테이너 -->
-              <div id="paidProgCostTableBody"></div>
             </div>
           </div>
 
-          <!-- 📌 4-5. 기타 추가 지출 내역 구역 (간식비, 세미나, 행사 등 추가 팝업 및 수정 지원) -->
+          <!-- 📌 4-4. 기타 추가 지출 내역 구역 -->
           <div>
             <div class="flex justify-between items-center mb-3">
               <h3 class="text-base font-black text-slate-800 flex items-center gap-1.5">
@@ -271,22 +268,19 @@
               </button>
             </div>
 
-            <div class="border-0 md:border md:border-slate-200 rounded-xl overflow-hidden">
-              <!-- 데스크탑전용 테이블 헤더 (모바일에서는 hidden) -->
-              <table class="w-full text-left text-xs sm:text-sm border-collapse hidden md:table">
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left text-sm sm:text-base border-collapse min-w-[550px]">
                 <thead>
                   <tr class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
-                    <th class="p-3">항목/내역</th>
-                    <th class="p-3">단가</th>
-                    <th class="p-3">수량/인원</th>
-                    <th class="p-3">총 금액</th>
-                    <th class="p-3 text-center">수정</th>
+                    <th class="p-3.5">항목/내역</th>
+                    <th class="p-3.5">단가</th>
+                    <th class="p-3.5">수량/인원</th>
+                    <th class="p-3.5">총 금액</th>
+                    <th class="p-3.5 text-center">수정</th>
                   </tr>
                 </thead>
+                <tbody id="extraCostTableBody" class="divide-y divide-slate-100"></tbody>
               </table>
-
-              <!-- 📌 4-6. app.js에서 기타 지출 내역 데이터를 모바일 카드 및 데스크탑 행으로 렌더링하는 컨테이너 -->
-              <div id="extraCostTableBody"></div>
             </div>
           </div>
 
