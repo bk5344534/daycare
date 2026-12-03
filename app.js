@@ -998,7 +998,7 @@ function renderProgramSchedule() {
         <div class="flex items-center gap-2">
           ${statusBadgeHtml}
           <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
-            전체: ${slotTotalUsers}/${slotTotalStaff} (${slotTotalSum})
+            전체: ${slotTotalUsers}/${slotTotalStaff} (${slotTotalSum}명)
           </span>
         </div>
       </div>
@@ -1060,7 +1060,7 @@ function renderProgramSchedule() {
                 <span class="bg-blue-600 text-white text-sm font-black px-2.5 py-1 rounded-lg shadow-2xs">그룹 ${group.id}</span>
                 <!-- 📌 인원수 표시 태그 글씨 크기 조절 (text-sm sm:text-base) -->
                 <span class="text-sm sm:text-base font-extrabold text-slate-800 bg-white/90 border border-slate-200 px-2.5 py-0.5 rounded-md">
-                  ${groupUsersCount}/${groupStaffCount} (합계 ${groupTotalSum}명)
+                  ${groupUsersCount}/${groupStaffCount} (${groupTotalSum})
                 </span>
               </div>
               <!-- 📌 수정 버튼 글씨 크기 (text-xs sm:text-sm) -->
