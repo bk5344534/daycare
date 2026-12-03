@@ -1357,12 +1357,41 @@ function closeUserTimetableModal() {
 // [5번 모듈] 비용 관리 & 기타 지출 (Cost & Expenses)
 // =========================================================================
 
-// 📌 5-1. 비용 관리 연월 변경 (이전달 / 다음달)
-function changeCostMonth(dir) {
-  costMonth += dir;
-  if (costMonth < 1) { costMonth = 12; costYear -= 1; }
-  if (costMonth > 12) { costMonth = 1; costYear += 1; }
-  renderCostSection();
+// 📌 5-1-A. 특정 연월(yyyy-mm) 기준 유료 프로그램의 단가 설정 가져오기 (해당 월 설정 없으면 가장 최근 과거 월 설정 상속)
+function getPaidProgramConfigForMonth(pName, year, month) {
+  const currentKey = `${pName}_${year}-${String(month).padStart(2, '0')}`;
+  
+  // 1. 현재 선택 연월의 설정이 바로 존재하면 반환
+  if (paidProgramConfigs[currentKey]) {
+    return paidProgramConfigs[currentKey];
+  }
+
+  // 2. 단일 키(기존 데이터 방식 호환)가 있으면 반환
+  if (paidProgramConfigs[pName]) {
+    return paidProgramConfigs[pName];
+  }
+
+  // 3. 이전 달(과거) 데이터 중 가장 최근 설정 검색
+  const currentTargetStr = `${year}-${String(month).padStart(2, '0')}`;
+  const pastKeys = Object.keys(paidProgramConfigs)
+    .filter(k => k.startsWith(`${pName}_`))
+    .map(k => k.replace(`${pName}_`, ''))
+    .filter(ym => ym <= currentTargetStr)
+    .sort();
+
+  if (pastKeys.length > 0) {
+    const latestPastKey = `${pName}_${pastKeys[pastKeys.length - 1]}`;
+    return paidProgramConfigs[latestPastKey];
+  }
+
+  // 4. 아예 설정 이력이 없으면 기본 초기값 반환
+  return { payMethod: '계좌이체', type: 'type1', teacherFee: 50000, matFee: 5000, perPersonFee: 10000, attendees: 6 };
+}
+
+// 📌 5-1-B. 특정 연월(yyyy-mm) 기준 유료 프로그램의 단가 설정 저장하기
+function setPaidProgramConfigForMonth(pName, year, month, configObj) {
+  const key = `${pName}_${year}-${String(month).padStart(2, '0')}`;
+  paidProgramConfigs[key] = configObj;
 }
 
 // 📌 5-2. 선택 월별 유료 프로그램 자동 집계 (계좌이체/카드 분리 및 비용방식 1->2->3 순 정렬)
@@ -1416,7 +1445,7 @@ function renderCostSection() {
 
   progNames.forEach(pName => {
     const count = paidProgCounts[pName];
-    const cfg = paidProgramConfigs[pName] || { payMethod: '계좌이체', type: 'type1', teacherFee: 90000, matFee: 5000, perPersonFee: 20000, attendees: 6 };
+    const cfg = getPaidProgramConfigForMonth(pName, costYear, costMonth);
     const payMethod = cfg.payMethod || '계좌이체';
 
     let costTotal = 0;
@@ -1512,14 +1541,15 @@ function renderCostSection() {
 
 let curConfigProgName = '', curConfigProgCount = 0;
 
-// 📌 5-3. 프로그램 비용 설정 모달창 열기 (지급방식 라디오버튼 불러오기 추가)
+// 📌 5-3. 프로그램 비용 설정 모달창 열기 (선택 연월 기준 단가 불러오기)
 function openPaidCostModal(pName, count) {
   curConfigProgName = pName;
   curConfigProgCount = count;
-  document.getElementById('paidCostProgTitle').innerText = `${pName} 비용 설정`;
+  document.getElementById('paidCostProgTitle').innerText = `${pName} 비용 설정 (${costYear}년 ${costMonth}월)`;
   document.getElementById('paidCostMonthCountMsg').innerText = `월 진행 횟수: ${count}회`;
 
-  const cfg = paidProgramConfigs[pName] || { payMethod: '계좌이체', type: 'type1', teacherFee: 50000, matFee: 5000, perPersonFee: 10000, attendees: 6 };
+  // 📌 현재 비용 탭에서 선택된 연/월(costYear, costMonth)의 단가 설정 가져오기
+  const cfg = getPaidProgramConfigForMonth(pName, costYear, costMonth);
   
   // 지급방식 라디오 선택
   const payRadios = document.getElementsByName('payMethod');
@@ -1604,12 +1634,12 @@ function calcPredictedCost() {
   document.getElementById('predictedMonthlyCost').innerText = `${total.toLocaleString()} 원`;
 }
 
-// 📌 5-7. 프로그램 지출 단가 및 지급방식 설정 저장
+// 📌 5-7. 프로그램 지출 단가 및 지급방식 설정 저장 (선택 연월 키로 독립 저장)
 function savePaidCostModal() {
   const payMethod = document.querySelector('input[name="payMethod"]:checked')?.value || '계좌이체';
   const type = document.querySelector('input[name="costType"]:checked').value;
 
-  paidProgramConfigs[curConfigProgName] = {
+  const newConfig = {
     payMethod,
     type,
     teacherFee: Number(document.getElementById('cfgTeacherFee')?.value || 0),
@@ -1617,6 +1647,9 @@ function savePaidCostModal() {
     perPersonFee: Number(document.getElementById('cfgPerPersonFee')?.value || 0),
     attendees: Number(document.getElementById('cfgAttendees')?.value || 0)
   };
+  
+  // 📌 현재 연/월(costYear, costMonth) 전용 키로 단가 데이터 저장
+  setPaidProgramConfigForMonth(curConfigProgName, costYear, costMonth, newConfig);
   
   saveAll();
   closePaidCostModal();
