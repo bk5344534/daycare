@@ -677,23 +677,54 @@ function changeCalMonth(dir) {
   renderVacationCalendar();
 }
 
-// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링 (모바일/PC 모두 풀네임 표기)
+// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링 (토/일 제외 월~금 5일 및 풀네임 전체 표기)
 function renderVacationCalendar() {
   document.getElementById('calMonthTitle').innerText = `${calYear}년 ${calMonth}월`;
   const container = document.getElementById('staffVacationCalendar');
-  let html = ['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="font-black text-slate-400 py-1 text-xs sm:text-sm">${d}</div>`).join('');
+  if (!container) return;
+
+  // 📌 1. 헤더를 월~금 5일 그리드로 변경
+  container.className = "grid grid-cols-5 gap-1.5 text-center text-xs";
   
-  const daysInMonth = new Date(calYear, calMonth, 0).getDate();
-  for (let day = 1; day <= daysInMonth; day++) {
+  let html = ['월', '화', '수', '목', '금'].map(d => `<div class="font-black text-slate-400 py-1 text-xs sm:text-sm">${d}</div>`).join('');
+  
+  const firstDay = new Date(calYear, calMonth - 1, 1);
+  const lastDay = new Date(calYear, calMonth, 0);
+  const totalDays = lastDay.getDate();
+
+  // 1일의 요일 구하기 (0: 일, 1: 월, 2: 화, 3: 수, 4: 목, 5: 금, 6: 토)
+  let firstDayOfWeek = firstDay.getDay();
+
+  // 월~금 기준 이전 달 빈 칸 개수 계산 (월요일=0, 화요일=1, ..., 금요일=4)
+  let emptyCells = 0;
+  if (firstDayOfWeek >= 1 && firstDayOfWeek <= 5) {
+    emptyCells = firstDayOfWeek - 1;
+  } else if (firstDayOfWeek === 0) {
+    emptyCells = 1;
+  }
+
+  // 📌 2. 월 시작 전 빈 칸 채우기
+  for (let i = 0; i < emptyCells; i++) {
+    html += `<div class="min-h-[56px] bg-slate-50/50 border border-slate-100 rounded-xl p-1.5"></div>`;
+  }
+
+  // 📌 3. 1일부터 말일까지 순회 (토/일요일 제외)
+  for (let day = 1; day <= totalDays; day++) {
+    const curDate = new Date(calYear, calMonth - 1, day);
+    const dayOfWeek = curDate.getDay();
+
+    // 토요일(6), 일요일(0) 제외
+    if (dayOfWeek === 0 || dayOfWeek === 6) continue;
+
     const dateStr = `${calYear}-${String(calMonth).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
     const dayVacs = vacationLogs.filter(v => v.date === dateStr);
     
     html += `
-      <div class="min-h-[52px] bg-white border border-slate-100 rounded-xl p-1 sm:p-1.5 flex flex-col justify-between overflow-hidden">
-        <span class="font-black text-xs sm:text-sm text-slate-400 text-left">${day}</span>
-        <div class="space-y-0.5 w-full">
+      <div class="min-h-[56px] bg-white border border-slate-200/80 rounded-xl p-1 sm:p-1.5 flex flex-col justify-between shadow-2xs">
+        <span class="font-black text-xs sm:text-sm text-slate-500 text-left">${day}</span>
+        <div class="space-y-1 w-full mt-1">
           ${dayVacs.map(v => `
-            <span onclick="openVacationHistoryModal('${v.staffName}')" class="${v.type === '연차' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white'} text-[10px] sm:text-[11px] font-bold block rounded px-1 py-0.5 truncate cursor-pointer text-center" title="${v.staffName}">
+            <span onclick="openVacationHistoryModal('${v.staffName}')" class="${v.type === '연차' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white'} text-xs font-black block rounded-lg px-1.5 py-0.5 whitespace-nowrap cursor-pointer text-center shadow-2xs" title="${v.staffName} (${v.type})">
               ${v.staffName}
             </span>
           `).join('')}
@@ -701,6 +732,7 @@ function renderVacationCalendar() {
       </div>
     `;
   }
+
   container.innerHTML = html;
 }
 
