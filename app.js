@@ -1130,7 +1130,7 @@ function changeCostMonth(dir) {
   renderCostSection();
 }
 
-// 📌 5-2. 선택 월별 유료 프로그램 자동 집계 및 해당 월 기타 지출 내역 합산 렌더링
+// 📌 5-2. 선택 월별 유료 프로그램 자동 집계 (계좌이체/카드 구분 분리) 및 기타 지출 합산 렌더링
 function renderCostSection() {
   document.getElementById('costMonthTitle').innerText = `${costYear}년 ${costMonth}월 지출 관리`;
 
@@ -1158,55 +1158,75 @@ function renderCostSection() {
     });
   });
 
-  const paidTbody = document.getElementById('paidProgCostTableBody');
+  const progNames = Object.keys(paidProgCounts);
+
+  let bankHtml = '';
+  let cardHtml = '';
+  let bankCount = 0;
+  let cardCount = 0;
   let paidTotalSum = 0;
 
-  const progNames = Object.keys(paidProgCounts);
-  if (progNames.length === 0) {
-    paidTbody.innerHTML = `
-      <tr>
-        <td colspan="6" class="p-5 text-center text-slate-400 font-bold text-base">
-          ${costYear}년 ${costMonth}월에 진행된 [비용발생] 프로그램 내역이 없습니다.
+  progNames.forEach(pName => {
+    const count = paidProgCounts[pName];
+    // 기본값에 payMethod: '계좌이체' 포함
+    const cfg = paidProgramConfigs[pName] || { payMethod: '계좌이체', type: 'type1', teacherFee: 50000, matFee: 5000, perPersonFee: 10000, attendees: 6 };
+    const payMethod = cfg.payMethod || '계좌이체';
+
+    let costTotal = 0;
+    let typeDesc = '1. 강사비 정액형';
+    let detailDesc = `회당 강사비 ${cfg.teacherFee.toLocaleString()}원`;
+
+    if (cfg.type === 'type1') {
+      costTotal = cfg.teacherFee * count;
+    } else if (cfg.type === 'type2') {
+      typeDesc = '2. 강사비+재료비형';
+      detailDesc = `강사비 ${cfg.teacherFee.toLocaleString()}원 / 재료비 ${cfg.matFee.toLocaleString()}원 (${cfg.attendees}명)`;
+      costTotal = (cfg.teacherFee + (cfg.matFee * cfg.attendees)) * count;
+    } else if (cfg.type === 'type3') {
+      typeDesc = '3. 인당 체험비형';
+      detailDesc = `1인당 체험비 ${cfg.perPersonFee.toLocaleString()}원 (${cfg.attendees}명)`;
+      costTotal = (cfg.perPersonFee * cfg.attendees) * count;
+    }
+
+    paidTotalSum += costTotal;
+
+    const rowHtml = `
+      <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
+        <td class="p-3.5 sm:p-4 font-black text-slate-900 text-sm sm:text-base whitespace-nowrap">${pName}</td>
+        <td class="p-3.5 sm:p-4 font-black text-blue-600 text-sm sm:text-base whitespace-nowrap">${count} 회</td>
+        <td class="p-3.5 sm:p-4 font-bold text-slate-700 text-xs sm:text-sm whitespace-nowrap">${typeDesc}</td>
+        <td class="p-3.5 sm:p-4 text-slate-600 text-xs sm:text-sm whitespace-nowrap">${detailDesc}</td>
+        <td class="p-3.5 sm:p-4 font-black text-rose-600 text-sm sm:text-base whitespace-nowrap">₩ ${costTotal.toLocaleString()}</td>
+        <td class="p-3.5 sm:p-4 text-center whitespace-nowrap">
+          <button onclick="openPaidCostModal('${pName}', ${count})" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs sm:text-sm shadow-2xs">
+            설정
+          </button>
         </td>
       </tr>
     `;
+
+    if (payMethod === '카드') {
+      cardHtml += rowHtml;
+      cardCount++;
+    } else {
+      bankHtml += rowHtml;
+      bankCount++;
+    }
+  });
+
+  const bankTbody = document.getElementById('paidBankTableBody');
+  const cardTbody = document.getElementById('paidCardTableBody');
+
+  if (bankCount === 0) {
+    bankTbody.innerHTML = `<tr><td colspan="6" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [계좌이체] 유료 프로그램이 없습니다.</td></tr>`;
   } else {
-    paidTbody.innerHTML = progNames.map(pName => {
-      const count = paidProgCounts[pName];
-      const cfg = paidProgramConfigs[pName] || { type: 'type1', teacherFee: 50000, matFee: 5000, perPersonFee: 10000, attendees: 6 };
-      let costTotal = 0;
-      let typeDesc = '1. 강사비 정액형';
-      let detailDesc = `회당 강사비 ${cfg.teacherFee.toLocaleString()}원`;
+    bankTbody.innerHTML = bankHtml;
+  }
 
-      if (cfg.type === 'type1') {
-        costTotal = cfg.teacherFee * count;
-      } else if (cfg.type === 'type2') {
-        typeDesc = '2. 강사비+재료비형';
-        detailDesc = `강사비 ${cfg.teacherFee.toLocaleString()}원 / 재료비 ${cfg.matFee.toLocaleString()}원 (${cfg.attendees}명)`;
-        costTotal = (cfg.teacherFee + (cfg.matFee * cfg.attendees)) * count;
-      } else if (cfg.type === 'type3') {
-        typeDesc = '3. 인당 체험비형';
-        detailDesc = `1인당 체험비 ${cfg.perPersonFee.toLocaleString()}원 (${cfg.attendees}명)`;
-        costTotal = (cfg.perPersonFee * cfg.attendees) * count;
-      }
-
-      paidTotalSum += costTotal;
-
-      return `
-        <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
-          <td class="p-3.5 sm:p-4 font-black text-slate-900 text-sm sm:text-base whitespace-nowrap">${pName}</td>
-          <td class="p-3.5 sm:p-4 font-black text-blue-600 text-sm sm:text-base whitespace-nowrap">${count} 회</td>
-          <td class="p-3.5 sm:p-4 font-bold text-slate-700 text-xs sm:text-sm whitespace-nowrap">${typeDesc}</td>
-          <td class="p-3.5 sm:p-4 text-slate-600 text-xs sm:text-sm whitespace-nowrap">${detailDesc}</td>
-          <td class="p-3.5 sm:p-4 font-black text-rose-600 text-sm sm:text-base whitespace-nowrap">₩ ${costTotal.toLocaleString()}</td>
-          <td class="p-3.5 sm:p-4 text-center whitespace-nowrap">
-            <button onclick="openPaidCostModal('${pName}', ${count})" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs sm:text-sm shadow-2xs">
-              설정
-            </button>
-          </td>
-        </tr>
-      `;
-    }).join('');
+  if (cardCount === 0) {
+    cardTbody.innerHTML = `<tr><td colspan="6" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [카드 지출] 유료 프로그램이 없습니다.</td></tr>`;
+  } else {
+    cardTbody.innerHTML = cardHtml;
   }
 
   const currentMonthExtraCosts = extraCosts.filter(c => {
@@ -1219,13 +1239,7 @@ function renderCostSection() {
   let extraTotalSum = 0;
 
   if (currentMonthExtraCosts.length === 0) {
-    extraTbody.innerHTML = `
-      <tr>
-        <td colspan="5" class="p-5 text-center text-slate-400 font-bold text-base">
-          ${costYear}년 ${costMonth}월에 등록된 기타 추가 지출 내역이 없습니다.
-        </td>
-      </tr>
-    `;
+    extraTbody.innerHTML = `<tr><td colspan="5" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 기타 추가 지출 내역이 없습니다.</td></tr>`;
   } else {
     extraTbody.innerHTML = currentMonthExtraCosts.map(c => {
       const sum = c.price * c.qty;
@@ -1252,16 +1266,22 @@ function renderCostSection() {
 
 let curConfigProgName = '', curConfigProgCount = 0;
 
-// 📌 5-3. 프로그램 산정 방식(정액형, 재료비형, 체험비형) 설정 모달창 열기
+// 📌 5-3. 프로그램 비용 설정 모달창 열기 (지급방식 라디오버튼 불러오기 추가)
 function openPaidCostModal(pName, count) {
   curConfigProgName = pName;
   curConfigProgCount = count;
   document.getElementById('paidCostProgTitle').innerText = `${pName} 비용 설정`;
   document.getElementById('paidCostMonthCountMsg').innerText = `월 진행 횟수: ${count}회`;
 
-  const cfg = paidProgramConfigs[pName] || { type: 'type1', teacherFee: 50000, matFee: 5000, perPersonFee: 10000, attendees: 6 };
-  const radios = document.getElementsByName('costType');
-  radios.forEach(r => r.checked = (r.value === cfg.type));
+  const cfg = paidProgramConfigs[pName] || { payMethod: '계좌이체', type: 'type1', teacherFee: 50000, matFee: 5000, perPersonFee: 10000, attendees: 6 };
+  
+  // 지급방식 라디오 선택
+  const payRadios = document.getElementsByName('payMethod');
+  payRadios.forEach(r => r.checked = (r.value === (cfg.payMethod || '계좌이체')));
+
+  // 비용 계산 방식 라디오 선택
+  const typeRadios = document.getElementsByName('costType');
+  typeRadios.forEach(r => r.checked = (r.value === (cfg.type || 'type1')));
 
   renderCostInputs(cfg);
   document.getElementById('paidProgCostModal').classList.remove('hidden');
@@ -1338,16 +1358,20 @@ function calcPredictedCost() {
   document.getElementById('predictedMonthlyCost').innerText = `${total.toLocaleString()} 원`;
 }
 
-// 📌 5-7. 프로그램 지출 단가 및 옵션 설정 저장
+// 📌 5-7. 프로그램 지출 단가 및 지급방식 설정 저장
 function savePaidCostModal() {
+  const payMethod = document.querySelector('input[name="payMethod"]:checked')?.value || '계좌이체';
   const type = document.querySelector('input[name="costType"]:checked').value;
+
   paidProgramConfigs[curConfigProgName] = {
+    payMethod,
     type,
     teacherFee: Number(document.getElementById('cfgTeacherFee')?.value || 0),
     matFee: Number(document.getElementById('cfgMatFee')?.value || 0),
     perPersonFee: Number(document.getElementById('cfgPerPersonFee')?.value || 0),
     attendees: Number(document.getElementById('cfgAttendees')?.value || 0)
   };
+  
   saveAll();
   closePaidCostModal();
   renderCostSection();
