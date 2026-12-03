@@ -1049,7 +1049,11 @@ function renderProgramSchedule() {
       }
 
       const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-sm ml-1">(비용발생)</span>' : '';
-      const displayProgName = (group.name || '(프로그램명 미입력)') + paidBadgeText;
+      const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-sm ml-1">(비용발생)</span>' : '';
+      // 📌 (프로그램 미입력 시 연한 회색 text-slate-400 적용)
+      const displayProgName = group.name 
+        ? `<span class="text-slate-900">${group.name}</span>${paidBadgeText}` 
+        : `<span class="text-slate-400 font-bold">(프로그램명 미입력)</span>${paidBadgeText}`;
 
       html += `
         <div class="${cardBgClass} border rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-h-[210px] transition-all">
