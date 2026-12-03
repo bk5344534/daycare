@@ -1022,6 +1022,8 @@ function renderProgramSchedule() {
         groupUsersCount += activeAttendingUsers.length;
 
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
+        
+        // 📌 [수정] 카드 안쪽 패딩(p-1.5 sm:p-2) 및 카드 간 간격(mb-1) 축소
         assignedGroupsHtml += `
           <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-2 shadow-2xs">
             <i class="fa-regular fa-square text-blue-500 font-bold text-xs"></i>
@@ -1049,8 +1051,8 @@ function renderProgramSchedule() {
       }
 
       const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-sm ml-1">(비용발생)</span>' : '';
-      const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-sm ml-1">(비용발생)</span>' : '';
-      // 📌 (프로그램 미입력 시 연한 회색 text-slate-400 적용)
+      
+      // 📌 [수정] 프로그램 미입력 시 연한 회색(text-slate-400 font-bold) 처리
       const displayProgName = group.name 
         ? `<span class="text-slate-900">${group.name}</span>${paidBadgeText}` 
         : `<span class="text-slate-400 font-bold">(프로그램명 미입력)</span>${paidBadgeText}`;
@@ -1058,21 +1060,21 @@ function renderProgramSchedule() {
       html += `
         <div class="${cardBgClass} border rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-h-[210px] transition-all">
           <div>
-            <!-- 그룹 헤더 및 인원 표시 간소화: 6/3 (합계 9명) -->
+            <!-- 그룹 헤더 및 인원 표시 간소화: 6/3 (9명) -->
             <div class="flex justify-between items-center mb-2.5 gap-1.5 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="bg-blue-600 text-white text-sm font-black px-2.5 py-1 rounded-lg shadow-2xs">그룹 ${group.id}</span>
-                <!-- 📌 인원수 표시 태그 글씨 크기 조절 (text-sm sm:text-base) -->
+                <!-- 📌 [수정] 개별 카드 인원 표시에서 '합계 ' 문구 제거 -->
                 <span class="text-sm sm:text-base font-extrabold text-slate-800 bg-white/90 border border-slate-200 px-2.5 py-0.5 rounded-md">
-                  ${groupUsersCount}/${groupStaffCount} (${groupTotalSum})
+                  ${groupUsersCount}/${groupStaffCount} (${groupTotalSum}명)
                 </span>
               </div>
               <!-- 📌 수정 버튼 글씨 크기 (text-xs sm:text-sm) -->
               <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-3 py-1 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-lg shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
             </div>
 
-            <!-- 📌 프로그램명 글씨 크기 조절 (text-lg sm:text-xl) -->
-            <h4 class="font-black text-lg sm:text-xl text-slate-900 mb-1.5 truncate">${displayProgName}</h4>
+            <!-- 📌 프로그램명 글씨 크기 조절 (text-lg sm:text-xl) 및 미입력 색상 변경 적용 -->
+            <h4 class="font-black text-lg sm:text-xl mb-1.5 truncate">${displayProgName}</h4>
             
             <!-- 📌 장소 글씨 크기 조절 (text-base sm:text-lg) -->
             <div class="flex items-center gap-2 mb-3">
