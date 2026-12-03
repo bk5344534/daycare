@@ -880,12 +880,37 @@ function renderProgramSchedule() {
   TIME_SLOTS.forEach((slot, slotIdx) => {
     const slotData = dayData.slots[slotIdx];
     
+    // 📌 [신규 추가] 1. 해당 시간대(슬롯) 출석 대상 이용인 및 제공인력 전체 집계 (배정완료/미배정 판정용)
+    const attendingStaffSet = new Set();
+    const attendingUserSet = new Set();
+
+    staff.forEach(st => {
+      const matchedUsers = getStaffMatchedUsersForMonth(st, currentYM);
+      const activeAttendingUsers = matchedUsers.filter(uName => {
+        const uObj = users.find(x => x.name === uName);
+        return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr) : false;
+      });
+
+      if (activeAttendingUsers.length > 0) {
+        attendingStaffSet.add(st.name);
+        activeAttendingUsers.forEach(uName => attendingUserSet.add(uName));
+      }
+    });
+
+    const slotTotalStaffCount = attendingStaffSet.size;
+    const slotTotalUserCount = attendingUserSet.size;
+    const slotTotalTargetSum = slotTotalStaffCount + slotTotalUserCount;
+
+    // 📌 [신규 추가] 2. 그룹 A, B, C에 실제로 배정된 제공인력 및 이용인 집계
+    const assignedStaffSet = new Set();
+    const assignedUserSet = new Set();
     let slotTotalUsers = 0;
     let slotTotalStaff = 0;
 
     slotData.groups.forEach(group => {
       slotTotalStaff += (group.matchedStaffNames || []).length;
       (group.matchedStaffNames || []).forEach(sName => {
+        assignedStaffSet.add(sName);
         const st = staff.find(x => x.name === sName);
         const rawUsers = st ? getStaffMatchedUsersForMonth(st, currentYM) : [];
         const activeAttendingUsers = rawUsers.filter(uName => {
@@ -893,10 +918,23 @@ function renderProgramSchedule() {
           return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr) : false;
         });
         slotTotalUsers += activeAttendingUsers.length;
+        activeAttendingUsers.forEach(uName => assignedUserSet.add(uName));
       });
     });
 
     const slotTotalSum = slotTotalUsers + slotTotalStaff;
+
+    // 📌 [신규 추가] 3. 타임슬롯 전체 배정완료 / 미배정 상태 판정 및 배지 HTML 생성
+    let isFullyAssigned = false;
+    if (slotTotalTargetSum > 0) {
+      const allStaffAssigned = Array.from(attendingStaffSet).every(sName => assignedStaffSet.has(sName));
+      const allUsersAssigned = Array.from(attendingUserSet).every(uName => assignedUserSet.has(uName));
+      isFullyAssigned = allStaffAssigned && allUsersAssigned;
+    }
+
+    let statusBadgeHtml = isFullyAssigned
+      ? `<span class="bg-emerald-500 text-white text-xs sm:text-sm font-black px-2.5 py-1 rounded-full shadow-2xs flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> 배정완료</span>`
+      : `<span class="bg-rose-500 text-white text-xs sm:text-sm font-black px-2.5 py-1 rounded-full shadow-2xs flex items-center gap-1"><i class="fa-solid fa-circle-exclamation"></i> 미배정</span>`;
 
     const slotEl = document.createElement('div');
     slotEl.className = "bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3";
@@ -904,9 +942,14 @@ function renderProgramSchedule() {
     let html = `
       <div class="text-base sm:text-lg font-black text-slate-800 flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
         <span><i class="fa-regular fa-clock text-blue-600"></i> ${slot.name}</span>
-        <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
-          전체: ${slotTotalUsers}/${slotTotalStaff} (합계 ${slotTotalSum}명)
-        </span>
+        
+        <!-- 📌 [신규 추가] 배정완료/미배정 배지 및 전체 인원 표시 영역 -->
+        <div class="flex items-center gap-2">
+          ${statusBadgeHtml}
+          <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
+            전체: ${slotTotalUsers}/${slotTotalStaff} (합계 ${slotTotalSum}명)
+          </span>
+        </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
     `;
