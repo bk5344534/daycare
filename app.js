@@ -1130,7 +1130,7 @@ function changeCostMonth(dir) {
   renderCostSection();
 }
 
-// 📌 5-2. 선택 월별 유료 프로그램 자동 집계 (계좌이체/카드 구분 분리) 및 기타 지출 합산 렌더링
+// 📌 5-2. 선택 월별 유료 프로그램 자동 집계 (계좌이체/카드 분리 및 비용방식 1->2->3 순 정렬)
 function renderCostSection() {
   document.getElementById('costMonthTitle').innerText = `${costYear}년 ${costMonth}월 지출 관리`;
 
@@ -1160,6 +1160,19 @@ function renderCostSection() {
 
   const progNames = Object.keys(paidProgCounts);
 
+  // 📌 프로그램 목록을 1) 비용 방식(type1 -> type2 -> type3) 순, 2) 프로그램명 가나다 순으로 정렬
+  progNames.sort((a, b) => {
+    const cfgA = paidProgramConfigs[a] || { type: 'type1' };
+    const cfgB = paidProgramConfigs[b] || { type: 'type1' };
+    
+    // 비용 방식 비교 (type1, type2, type3)
+    if (cfgA.type !== cfgB.type) {
+      return (cfgA.type || 'type1').localeCompare(cfgB.type || 'type1');
+    }
+    // 동일한 방식일 경우 프로그램명 가나다순 정렬
+    return a.localeCompare(b, 'ko');
+  });
+
   let bankHtml = '';
   let cardHtml = '';
   let bankCount = 0;
@@ -1168,7 +1181,6 @@ function renderCostSection() {
 
   progNames.forEach(pName => {
     const count = paidProgCounts[pName];
-    // 기본값에 payMethod: '계좌이체' 포함
     const cfg = paidProgramConfigs[pName] || { payMethod: '계좌이체', type: 'type1', teacherFee: 50000, matFee: 5000, perPersonFee: 10000, attendees: 6 };
     const payMethod = cfg.payMethod || '계좌이체';
 
@@ -1262,7 +1274,6 @@ function renderCostSection() {
 
   document.getElementById('costTotalSum').innerText = `${(paidTotalSum + extraTotalSum).toLocaleString()} 원`;
 }
-
 
 let curConfigProgName = '', curConfigProgCount = 0;
 
