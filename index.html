@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>주간활동센터 통합 관리 시스템</title>
+  <title>주간활동센터 통합관리시스템</title>
 
   <!-- Tailwind CSS & FontAwesome CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -59,7 +59,7 @@
             </div>
             <div>
               <h1 class="font-black text-base sm:text-xl text-slate-900 tracking-tight flex items-center gap-1.5">
-                주간활동센터 통합 관리
+                주간활동센터 통합관리
                 <span id="syncBadge" class="bg-emerald-400 text-slate-900 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1">
                   <span id="syncBadgeText">🟢 연동</span>
                 </span>
@@ -213,12 +213,9 @@
         </div>
       </section>
 
-      <!-- ========================================================================= -->
-      <!-- [SECTION 4: 비용 관리 모듈] -->
-      <!-- ========================================================================= -->
+<!-- SECTION 4: 비용 관리 -->
       <section id="section-cost" class="main-section hidden space-y-4">
         
-        <!-- 📌 4-1. 비용 관리 상단 연월 이동 컨트롤러 및 월 총 지출 합계 표시 바 -->
         <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex justify-between items-center">
           <div class="flex items-center gap-3">
             <button onclick="changeCostMonth(-1)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 rounded-xl flex items-center justify-center font-bold"><i class="fa-solid fa-chevron-left text-sm"></i></button>
@@ -231,15 +228,13 @@
           </div>
         </div>
 
-        <!-- 📌 4-2. 유료 프로그램 집계 및 기타 지출 내역 메인 컨테이너 -->
         <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-6">
           
-          <!-- 📌 4-3. 유료 프로그램 집계 구역 -->
+          <!-- 📌 1. 계좌이체 유료 프로그램 집계 -->
           <div>
             <h3 class="text-base font-black text-slate-800 mb-3 flex items-center gap-1.5">
-              <i class="fa-solid fa-file-invoice-dollar text-amber-500 text-lg"></i> 📌 유료 프로그램 집계 (비용발생 체크 항목)
+              <i class="fa-solid fa-building-columns text-blue-600 text-lg"></i> 📌 계좌이체 유료 프로그램 집계
             </h3>
-            
             <div class="overflow-x-auto border border-slate-200 rounded-xl">
               <table class="w-full text-left text-sm sm:text-base border-collapse min-w-[650px]">
                 <thead>
@@ -252,12 +247,34 @@
                     <th class="p-3.5 text-center">설정</th>
                   </tr>
                 </thead>
-                <tbody id="paidProgCostTableBody" class="divide-y divide-slate-100"></tbody>
+                <tbody id="paidBankTableBody" class="divide-y divide-slate-100"></tbody>
               </table>
             </div>
           </div>
 
-          <!-- 📌 4-4. 기타 추가 지출 내역 구역 -->
+          <!-- 📌 2. 카드 지출 유료 프로그램 집계 -->
+          <div>
+            <h3 class="text-base font-black text-slate-800 mb-3 flex items-center gap-1.5">
+              <i class="fa-solid fa-credit-card text-purple-600 text-lg"></i> 📌 카드 지출 유료 프로그램 집계
+            </h3>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left text-sm sm:text-base border-collapse min-w-[650px]">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
+                    <th class="p-3.5">프로그램명</th>
+                    <th class="p-3.5">월 진행 횟수</th>
+                    <th class="p-3.5">비용 방식</th>
+                    <th class="p-3.5">단가 설정 상세</th>
+                    <th class="p-3.5">월 총 금액</th>
+                    <th class="p-3.5 text-center">설정</th>
+                  </tr>
+                </thead>
+                <tbody id="paidCardTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 📌 3. 기타 추가 지출 내역 -->
           <div>
             <div class="flex justify-between items-center mb-3">
               <h3 class="text-base font-black text-slate-800 flex items-center gap-1.5">
@@ -267,7 +284,6 @@
                 + 기타 지출 추가
               </button>
             </div>
-
             <div class="overflow-x-auto border border-slate-200 rounded-xl">
               <table class="w-full text-left text-sm sm:text-base border-collapse min-w-[550px]">
                 <thead>
@@ -491,7 +507,7 @@
     </div>
   </div>
 
-  <!-- MODAL 6: PAID PROGRAM COST CONFIG (5,000원 단위 이동) -->
+<!-- MODAL 6: PAID PROGRAM COST CONFIG -->
   <div id="paidProgCostModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -502,6 +518,19 @@
       <p id="paidCostMonthCountMsg" class="text-xs font-bold text-blue-600 bg-blue-50 p-2.5 rounded-xl border border-blue-200"></p>
 
       <div class="space-y-3 text-xs sm:text-sm">
+        <!-- 📌 신규 추가: 지급방식 선택 (계좌이체 / 카드) -->
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">지급 방식</label>
+          <div class="flex gap-4 p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer text-slate-800">
+              <input type="radio" name="payMethod" value="계좌이체" checked class="w-4 h-4 accent-blue-600"> 계좌이체
+            </label>
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer text-slate-800">
+              <input type="radio" name="payMethod" value="카드" class="w-4 h-4 accent-blue-600"> 카드 결제
+            </label>
+          </div>
+        </div>
+
         <div>
           <label class="block font-bold text-slate-700 mb-1">비용 계산 방식</label>
           <div class="space-y-1 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
