@@ -1437,7 +1437,7 @@ function getPaidProgramConfigForMonth(pName, year, month) {
   }
 
   // 4. 아예 설정 이력이 없으면 기본 초기값 반환
-  return { payMethod: '계좌이체', type: 'type1', teacherFee: 50000, matFee: 5000, perPersonFee: 10000, attendees: 6 };
+  return { payMethod: '계좌이체', type: 'type1', teacherFee: 90000, matFee: 5000, perPersonFee: 20000, attendees: 5 };
 }
 
 // 📌 5-1-B. 특정 연월(yyyy-mm) 기준 유료 프로그램의 단가 설정 저장하기
