@@ -987,7 +987,8 @@ function renderProgramSchedule() {
           </span>
         </div>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+      <!-- 📌 모바일 가로모드/PC(sm 이상)에서 3개 카드 가로 나란히 출력되도록 sm:grid-cols-3 수정 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
     `;
 
     slotData.groups.forEach((group, gIdx) => {
