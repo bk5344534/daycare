@@ -1130,7 +1130,7 @@ function changeCostMonth(dir) {
   renderCostSection();
 }
 
-// 📌 5-2. 선택 월별 유료 프로그램 자동 집계 및 해당 월 기타 지출 내역 합산 렌더링 (모바일 반응형 최적화)
+// 📌 5-2. 선택 월별 유료 프로그램 자동 집계 및 해당 월 기타 지출 내역 합산 렌더링
 function renderCostSection() {
   document.getElementById('costMonthTitle').innerText = `${costYear}년 ${costMonth}월 지출 관리`;
 
@@ -1158,18 +1158,20 @@ function renderCostSection() {
     });
   });
 
-  const paidContainer = document.getElementById('paidProgCostTableBody');
+  const paidTbody = document.getElementById('paidProgCostTableBody');
   let paidTotalSum = 0;
 
   const progNames = Object.keys(paidProgCounts);
   if (progNames.length === 0) {
-    paidContainer.innerHTML = `
-      <div class="p-6 text-center text-slate-400 font-bold text-base">
-        ${costYear}년 ${costMonth}월에 진행된 [비용발생] 프로그램 내역이 없습니다.
-      </div>
+    paidTbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="p-5 text-center text-slate-400 font-bold text-base">
+          ${costYear}년 ${costMonth}월에 진행된 [비용발생] 프로그램 내역이 없습니다.
+        </td>
+      </tr>
     `;
   } else {
-    paidContainer.innerHTML = progNames.map(pName => {
+    paidTbody.innerHTML = progNames.map(pName => {
       const count = paidProgCounts[pName];
       const cfg = paidProgramConfigs[pName] || { type: 'type1', teacherFee: 50000, matFee: 5000, perPersonFee: 10000, attendees: 6 };
       let costTotal = 0;
@@ -1191,36 +1193,16 @@ function renderCostSection() {
       paidTotalSum += costTotal;
 
       return `
-        <!-- 모바일 화면용 카드 레이아웃 (md:hidden) -->
-        <div class="block md:hidden bg-white p-4 rounded-2xl border border-slate-200 shadow-xs mb-3 space-y-2">
-          <div class="flex justify-between items-center border-b border-slate-100 pb-2">
-            <h4 class="font-black text-lg text-slate-900">${pName}</h4>
-            <span class="bg-blue-50 text-blue-700 font-extrabold text-sm px-2.5 py-1 rounded-lg border border-blue-200">${count}회 진행</span>
-          </div>
-          <div class="text-sm space-y-1 text-slate-600">
-            <p><span class="font-bold text-slate-800">방식:</span> ${typeDesc}</p>
-            <p><span class="font-bold text-slate-800">단가:</span> ${detailDesc}</p>
-          </div>
-          <div class="flex justify-between items-center pt-2 border-t border-slate-100">
-            <div>
-              <span class="text-xs text-slate-400 font-bold block">월 총 금액</span>
-              <strong class="text-lg font-black text-rose-600">₩ ${costTotal.toLocaleString()}</strong>
-            </div>
-            <button onclick="openPaidCostModal('${pName}', ${count})" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-sm shadow-xs">
-              비용 설정
+        <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
+          <td class="p-3.5 sm:p-4 font-black text-slate-900 text-sm sm:text-base whitespace-nowrap">${pName}</td>
+          <td class="p-3.5 sm:p-4 font-black text-blue-600 text-sm sm:text-base whitespace-nowrap">${count} 회</td>
+          <td class="p-3.5 sm:p-4 font-bold text-slate-700 text-xs sm:text-sm whitespace-nowrap">${typeDesc}</td>
+          <td class="p-3.5 sm:p-4 text-slate-600 text-xs sm:text-sm whitespace-nowrap">${detailDesc}</td>
+          <td class="p-3.5 sm:p-4 font-black text-rose-600 text-sm sm:text-base whitespace-nowrap">₩ ${costTotal.toLocaleString()}</td>
+          <td class="p-3.5 sm:p-4 text-center whitespace-nowrap">
+            <button onclick="openPaidCostModal('${pName}', ${count})" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs sm:text-sm shadow-2xs">
+              설정
             </button>
-          </div>
-        </div>
-
-        <!-- 데스크탑 화면용 테이블 행 (hidden md:table-row) -->
-        <tr class="hidden md:table-row hover:bg-slate-50 border-b border-slate-100">
-          <td class="p-4 font-black text-base text-slate-800">${pName}</td>
-          <td class="p-4 font-extrabold text-base text-blue-600">${count} 회</td>
-          <td class="p-4 text-sm font-bold">${typeDesc}</td>
-          <td class="p-4 text-sm text-slate-600">${detailDesc}</td>
-          <td class="p-4 font-black text-base text-rose-600">₩ ${costTotal.toLocaleString()}</td>
-          <td class="p-4 text-center">
-            <button onclick="openPaidCostModal('${pName}', ${count})" class="px-3.5 py-1.5 bg-amber-500 text-white font-bold rounded-lg text-xs shadow-2xs">설정</button>
           </td>
         </tr>
       `;
@@ -1233,40 +1215,31 @@ function renderCostSection() {
     return y === costYear && m === costMonth;
   });
 
-  const extraContainer = document.getElementById('extraCostTableBody');
+  const extraTbody = document.getElementById('extraCostTableBody');
   let extraTotalSum = 0;
 
   if (currentMonthExtraCosts.length === 0) {
-    extraContainer.innerHTML = `
-      <div class="p-6 text-center text-slate-400 font-bold text-base">
-        ${costYear}년 ${costMonth}월에 등록된 기타 추가 지출 내역이 없습니다.
-      </div>
+    extraTbody.innerHTML = `
+      <tr>
+        <td colspan="5" class="p-5 text-center text-slate-400 font-bold text-base">
+          ${costYear}년 ${costMonth}월에 등록된 기타 추가 지출 내역이 없습니다.
+        </td>
+      </tr>
     `;
   } else {
-    extraContainer.innerHTML = currentMonthExtraCosts.map(c => {
+    extraTbody.innerHTML = currentMonthExtraCosts.map(c => {
       const sum = c.price * c.qty;
       extraTotalSum += sum;
       return `
-        <!-- 모바일 카드 레이아웃 -->
-        <div class="block md:hidden bg-white p-4 rounded-2xl border border-slate-200 shadow-xs mb-3 space-y-2">
-          <div class="flex justify-between items-center border-b border-slate-100 pb-2">
-            <h4 class="font-black text-base text-slate-900">${c.item}</h4>
-            <button onclick="openEditExtraCostModal('${c.id}')" class="px-3 py-1 bg-blue-50 border border-blue-200 text-blue-700 font-bold rounded-lg text-xs">수정</button>
-          </div>
-          <div class="flex justify-between items-center text-sm">
-            <span class="text-slate-600">단가 ₩${c.price.toLocaleString()} × ${c.qty}개</span>
-            <strong class="font-black text-rose-600 text-base">₩ ${sum.toLocaleString()}</strong>
-          </div>
-        </div>
-
-        <!-- 데스크탑 테이블 행 -->
-        <tr class="hidden md:table-row hover:bg-slate-50 border-b border-slate-100">
-          <td class="p-4 text-slate-800 font-bold text-base">${c.item}</td>
-          <td class="p-4 text-sm font-bold">₩ ${c.price.toLocaleString()}</td>
-          <td class="p-4 text-sm font-bold">${c.qty}</td>
-          <td class="p-4 font-black text-base text-rose-600">₩ ${sum.toLocaleString()}</td>
-          <td class="p-4 text-center">
-            <button onclick="openEditExtraCostModal('${c.id}')" class="px-3 py-1 bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 font-bold rounded-lg text-xs">수정</button>
+        <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
+          <td class="p-3.5 sm:p-4 text-slate-900 font-black text-sm sm:text-base whitespace-nowrap">${c.item}</td>
+          <td class="p-3.5 sm:p-4 font-bold text-xs sm:text-sm whitespace-nowrap">₩ ${c.price.toLocaleString()}</td>
+          <td class="p-3.5 sm:p-4 font-bold text-xs sm:text-sm whitespace-nowrap">${c.qty}</td>
+          <td class="p-3.5 sm:p-4 font-black text-rose-600 text-sm sm:text-base whitespace-nowrap">₩ ${sum.toLocaleString()}</td>
+          <td class="p-3.5 sm:p-4 text-center whitespace-nowrap">
+            <button onclick="openEditExtraCostModal('${c.id}')" class="px-3 py-1.5 bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 font-bold rounded-xl text-xs sm:text-sm">
+              수정
+            </button>
           </td>
         </tr>
       `;
@@ -1275,6 +1248,8 @@ function renderCostSection() {
 
   document.getElementById('costTotalSum').innerText = `${(paidTotalSum + extraTotalSum).toLocaleString()} 원`;
 }
+
+
 let curConfigProgName = '', curConfigProgCount = 0;
 
 // 📌 5-3. 프로그램 산정 방식(정액형, 재료비형, 체험비형) 설정 모달창 열기
