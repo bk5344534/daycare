@@ -1175,11 +1175,11 @@ function openUserTimetableModal() {
     return;
   }
   
-  // 현재 선택된 주차의 첫 번째 날짜(월요일)를 기준으로 연/월 설정
-  const currentWeekInfo = getWeekInfo(currentWeekOffset);
-  const targetMonDate = new Date(currentWeekInfo.dayFullDates[0]);
-  ttYear = targetMonDate.getFullYear();
-  ttMonth = targetMonDate.getMonth() + 1;
+  // 현재 날짜를 기준으로 연/월 설정
+  const now = new Date();
+  ttYear = now.getFullYear();
+  ttMonth = now.getMonth() + 1;
+  
   const currentYM = `${ttYear}-${String(ttMonth).padStart(2, '0')}`;
 
   // 이용인 목록 생성: 이용인명(담당 제공인력명) 형태로 옵션 표시
