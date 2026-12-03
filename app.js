@@ -1394,6 +1394,19 @@ function setPaidProgramConfigForMonth(pName, year, month, configObj) {
   paidProgramConfigs[key] = configObj;
 }
 
+// 📌 5-1-C. 비용 관리 월 이동 컨트롤러 (이전달 / 다음달)
+function changeCostMonth(delta) {
+  costMonth += delta;
+  if (costMonth < 1) {
+    costMonth = 12;
+    costYear--;
+  } else if (costMonth > 12) {
+    costMonth = 1;
+    costYear++;
+  }
+  renderCostSection();
+}
+
 // 📌 5-2. 선택 월별 유료 프로그램 자동 집계 (계좌이체/카드 분리 및 비용방식 1->2->3 순 정렬)
 function renderCostSection() {
   document.getElementById('costMonthTitle').innerText = `${costYear}년 ${costMonth}월 지출 관리`;
@@ -1424,10 +1437,10 @@ function renderCostSection() {
 
   const progNames = Object.keys(paidProgCounts);
 
-  // 📌 프로그램 목록을 1) 비용 방식(type1 -> type2 -> type3) 순, 2) 프로그램명 가나다 순으로 정렬
+  // 📌 버그 수정: 월별 단가 헬퍼 함수(getPaidProgramConfigForMonth)를 사용하여 정렬 수행
   progNames.sort((a, b) => {
-    const cfgA = paidProgramConfigs[a] || { type: 'type1' };
-    const cfgB = paidProgramConfigs[b] || { type: 'type1' };
+    const cfgA = getPaidProgramConfigForMonth(a, costYear, costMonth);
+    const cfgB = getPaidProgramConfigForMonth(b, costYear, costMonth);
     
     // 비용 방식 비교 (type1, type2, type3)
     if (cfgA.type !== cfgB.type) {
@@ -1450,18 +1463,18 @@ function renderCostSection() {
 
     let costTotal = 0;
     let typeDesc = '1. 강사비 정액형';
-    let detailDesc = `회당 강사비 ${cfg.teacherFee.toLocaleString()}원`;
+    let detailDesc = `회당 강사비 ${(cfg.teacherFee || 0).toLocaleString()}원`;
 
     if (cfg.type === 'type1') {
-      costTotal = cfg.teacherFee * count;
+      costTotal = (cfg.teacherFee || 0) * count;
     } else if (cfg.type === 'type2') {
       typeDesc = '2. 강사비+재료비형';
-      detailDesc = `강사비 ${cfg.teacherFee.toLocaleString()}원 / 재료비 ${cfg.matFee.toLocaleString()}원 (${cfg.attendees}명)`;
-      costTotal = (cfg.teacherFee + (cfg.matFee * cfg.attendees)) * count;
+      detailDesc = `강사비 ${(cfg.teacherFee || 0).toLocaleString()}원 / 재료비 ${(cfg.matFee || 0).toLocaleString()}원 (${cfg.attendees || 0}명)`;
+      costTotal = ((cfg.teacherFee || 0) + ((cfg.matFee || 0) * (cfg.attendees || 0))) * count;
     } else if (cfg.type === 'type3') {
       typeDesc = '3. 인당 체험비형';
-      detailDesc = `1인당 체험비 ${cfg.perPersonFee.toLocaleString()}원 (${cfg.attendees}명)`;
-      costTotal = (cfg.perPersonFee * cfg.attendees) * count;
+      detailDesc = `1인당 체험비 ${(cfg.perPersonFee || 0).toLocaleString()}원 (${cfg.attendees || 0}명)`;
+      costTotal = ((cfg.perPersonFee || 0) * (cfg.attendees || 0)) * count;
     }
 
     paidTotalSum += costTotal;
@@ -1493,16 +1506,20 @@ function renderCostSection() {
   const bankTbody = document.getElementById('paidBankTableBody');
   const cardTbody = document.getElementById('paidCardTableBody');
 
-  if (bankCount === 0) {
-    bankTbody.innerHTML = `<tr><td colspan="6" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [계좌이체] 유료 프로그램이 없습니다.</td></tr>`;
-  } else {
-    bankTbody.innerHTML = bankHtml;
+  if (bankTbody) {
+    if (bankCount === 0) {
+      bankTbody.innerHTML = `<tr><td colspan="6" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [계좌이체] 유료 프로그램이 없습니다.</td></tr>`;
+    } else {
+      bankTbody.innerHTML = bankHtml;
+    }
   }
 
-  if (cardCount === 0) {
-    cardTbody.innerHTML = `<tr><td colspan="6" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [카드 지출] 유료 프로그램이 없습니다.</td></tr>`;
-  } else {
-    cardTbody.innerHTML = cardHtml;
+  if (cardTbody) {
+    if (cardCount === 0) {
+      cardTbody.innerHTML = `<tr><td colspan="6" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [카드 지출] 유료 프로그램이 없습니다.</td></tr>`;
+    } else {
+      cardTbody.innerHTML = cardHtml;
+    }
   }
 
   const currentMonthExtraCosts = extraCosts.filter(c => {
@@ -1514,29 +1531,34 @@ function renderCostSection() {
   const extraTbody = document.getElementById('extraCostTableBody');
   let extraTotalSum = 0;
 
-  if (currentMonthExtraCosts.length === 0) {
-    extraTbody.innerHTML = `<tr><td colspan="5" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 기타 추가 지출 내역이 없습니다.</td></tr>`;
-  } else {
-    extraTbody.innerHTML = currentMonthExtraCosts.map(c => {
-      const sum = c.price * c.qty;
-      extraTotalSum += sum;
-      return `
-        <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
-          <td class="p-3.5 sm:p-4 text-slate-900 font-black text-sm sm:text-base whitespace-nowrap">${c.item}</td>
-          <td class="p-3.5 sm:p-4 font-bold text-xs sm:text-sm whitespace-nowrap">₩ ${c.price.toLocaleString()}</td>
-          <td class="p-3.5 sm:p-4 font-bold text-xs sm:text-sm whitespace-nowrap">${c.qty}</td>
-          <td class="p-3.5 sm:p-4 font-black text-rose-600 text-sm sm:text-base whitespace-nowrap">₩ ${sum.toLocaleString()}</td>
-          <td class="p-3.5 sm:p-4 text-center whitespace-nowrap">
-            <button onclick="openEditExtraCostModal('${c.id}')" class="px-3 py-1.5 bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 font-bold rounded-xl text-xs sm:text-sm">
-              수정
-            </button>
-          </td>
-        </tr>
-      `;
-    }).join('');
+  if (extraTbody) {
+    if (currentMonthExtraCosts.length === 0) {
+      extraTbody.innerHTML = `<tr><td colspan="5" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 기타 추가 지출 내역이 없습니다.</td></tr>`;
+    } else {
+      extraTbody.innerHTML = currentMonthExtraCosts.map(c => {
+        const sum = (c.price || 0) * (c.qty || 0);
+        extraTotalSum += sum;
+        return `
+          <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
+            <td class="p-3.5 sm:p-4 text-slate-900 font-black text-sm sm:text-base whitespace-nowrap">${c.item}</td>
+            <td class="p-3.5 sm:p-4 font-bold text-xs sm:text-sm whitespace-nowrap">₩ ${(c.price || 0).toLocaleString()}</td>
+            <td class="p-3.5 sm:p-4 font-bold text-xs sm:text-sm whitespace-nowrap">${c.qty}</td>
+            <td class="p-3.5 sm:p-4 font-black text-rose-600 text-sm sm:text-base whitespace-nowrap">₩ ${sum.toLocaleString()}</td>
+            <td class="p-3.5 sm:p-4 text-center whitespace-nowrap">
+              <button onclick="openEditExtraCostModal('${c.id}')" class="px-3 py-1.5 bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 font-bold rounded-xl text-xs sm:text-sm">
+                수정
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
   }
 
-  document.getElementById('costTotalSum').innerText = `${(paidTotalSum + extraTotalSum).toLocaleString()} 원`;
+  const totalSumEl = document.getElementById('costTotalSum');
+  if (totalSumEl) {
+    totalSumEl.innerText = `${(paidTotalSum + extraTotalSum).toLocaleString()} 원`;
+  }
 }
 
 let curConfigProgName = '', curConfigProgCount = 0;
@@ -1568,16 +1590,17 @@ function closePaidCostModal() { document.getElementById('paidProgCostModal').cla
 
 // 📌 5-5. 산정 방식 타입 선택에 따른 세부 금액/인원 입력 폼 렌더링
 function renderCostInputs(cfgData = null) {
-  const type = document.querySelector('input[name="costType"]:checked').value;
+  const type = document.querySelector('input[name="costType"]:checked')?.value || 'type1';
   const container = document.getElementById('costInputsContainer');
 
-  const existing = cfgData || paidProgramConfigs[curConfigProgName] || { teacherFee: 50000, matFee: 5000, perPersonFee: 10000, attendees: 6 };
+  // 📌 버그 수정: 월별 단가 데이터(cfgData 또는 헬퍼 함수 조회값)를 안전하게 사용
+  const existing = cfgData || getPaidProgramConfigForMonth(curConfigProgName, costYear, costMonth);
 
   if (type === 'type1') {
     container.innerHTML = `
       <div>
         <label class="block font-bold mb-1">회당 강사비 (원)</label>
-        <input type="number" id="cfgTeacherFee" step="5000" oninput="calcPredictedCost()" value="${existing.teacherFee || 50000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
+        <input type="number" id="cfgTeacherFee" step="5000" oninput="calcPredictedCost()" value="${existing.teacherFee ?? 50000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
       </div>
     `;
   } else if (type === 'type2') {
@@ -1585,16 +1608,16 @@ function renderCostInputs(cfgData = null) {
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label class="block font-bold mb-1">회당 강사비 (원)</label>
-          <input type="number" id="cfgTeacherFee" step="5000" oninput="calcPredictedCost()" value="${existing.teacherFee || 50000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
+          <input type="number" id="cfgTeacherFee" step="5000" oninput="calcPredictedCost()" value="${existing.teacherFee ?? 50000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
         </div>
         <div>
           <label class="block font-bold mb-1">1인당 재료비 (원)</label>
-          <input type="number" id="cfgMatFee" step="5000" oninput="calcPredictedCost()" value="${existing.matFee || 5000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
+          <input type="number" id="cfgMatFee" step="5000" oninput="calcPredictedCost()" value="${existing.matFee ?? 5000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
         </div>
       </div>
       <div>
         <label class="block font-bold mb-1">참석 인원 (명)</label>
-        <input type="number" id="cfgAttendees" min="1" oninput="calcPredictedCost()" value="${existing.attendees || 6}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
+        <input type="number" id="cfgAttendees" min="1" oninput="calcPredictedCost()" value="${existing.attendees ?? 6}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
       </div>
     `;
   } else if (type === 'type3') {
@@ -1602,11 +1625,11 @@ function renderCostInputs(cfgData = null) {
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label class="block font-bold mb-1">1인당 체험비 (원)</label>
-          <input type="number" id="cfgPerPersonFee" step="5000" oninput="calcPredictedCost()" value="${existing.perPersonFee || 10000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
+          <input type="number" id="cfgPerPersonFee" step="5000" oninput="calcPredictedCost()" value="${existing.perPersonFee ?? 10000}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
         </div>
         <div>
           <label class="block font-bold mb-1">참석 인원 (명)</label>
-          <input type="number" id="cfgAttendees" min="1" oninput="calcPredictedCost()" value="${existing.attendees || 6}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
+          <input type="number" id="cfgAttendees" min="1" oninput="calcPredictedCost()" value="${existing.attendees ?? 6}" class="w-full p-2.5 border rounded-xl outline-none font-bold">
         </div>
       </div>
     `;
@@ -1616,7 +1639,7 @@ function renderCostInputs(cfgData = null) {
 
 // 📌 5-6. 모달 내부 예측 월 합계 금액 실시간 계산
 function calcPredictedCost() {
-  const type = document.querySelector('input[name="costType"]:checked').value;
+  const type = document.querySelector('input[name="costType"]:checked')?.value || 'type1';
   let total = 0;
   if (type === 'type1') {
     const fee = Number(document.getElementById('cfgTeacherFee')?.value || 0);
@@ -1637,7 +1660,7 @@ function calcPredictedCost() {
 // 📌 5-7. 프로그램 지출 단가 및 지급방식 설정 저장 (선택 연월 키로 독립 저장)
 function savePaidCostModal() {
   const payMethod = document.querySelector('input[name="payMethod"]:checked')?.value || '계좌이체';
-  const type = document.querySelector('input[name="costType"]:checked').value;
+  const type = document.querySelector('input[name="costType"]:checked')?.value || 'type1';
 
   const newConfig = {
     payMethod,
@@ -1656,11 +1679,11 @@ function savePaidCostModal() {
   renderCostSection();
 }
 
-// 📌 5-8. 기타 지출 신규 등록 팝업 실행 (현재 비용관리 선택월 1일 날짜 자동 매깅)
+// 📌 5-8. 기타 지출 신규 등록 팝업 실행 (현재 비용관리 선택월 1일 날짜 자동 매핑)
 function openAddExtraCostModal() {
   const item = prompt('지출 항목명을 입력하세요');
   if (!item) return;
-  const price = Number(prompt('단가를 입력하세요 ', '20000'));
+  const price = Number(prompt('단가를 입력하세요', '20000'));
   if (!price) return;
   const qty = Number(prompt('수량을 입력하세요', '1')) || 1;
 
