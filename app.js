@@ -998,7 +998,7 @@ function renderProgramSchedule() {
         <div class="flex items-center gap-2">
           ${statusBadgeHtml}
           <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
-            전체: ${slotTotalUsers}/${slotTotalStaff} (합계 ${slotTotalSum}명)
+            전체: ${slotTotalUsers}/${slotTotalStaff} (${slotTotalSum})
           </span>
         </div>
       </div>
