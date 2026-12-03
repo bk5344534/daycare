@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+  <!-- ========================================================================= -->
+  <!-- [📌 1. 메타 설정 및 외산 라이브러리 (Tailwind CSS, FontAwesome, Firebase)] -->
+  <!-- ========================================================================= -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>주간활동센터 통합관리시스템</title>
@@ -22,10 +25,11 @@
   </style>
 </head>
 
-  
 <body class="bg-slate-100 min-h-screen text-slate-800 text-sm antialiased selection:bg-blue-500 selection:text-white">
 
-  <!-- 0. 보안 PIN 잠금 화면 -->
+  <!-- ========================================================================= -->
+  <!-- [📌 2. 보안 PIN 잠금 화면 모듈] -->
+  <!-- ========================================================================= -->
   <div id="pinLockScreen" class="fixed inset-0 bg-slate-900/90 backdrop-blur-md z-[1000] flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-8 shadow-2xl border border-slate-100 text-center space-y-6">
       <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl mx-auto flex items-center justify-center text-2xl shadow-inner">
@@ -43,15 +47,16 @@
     </div>
   </div>
 
-  <!-- 메인 애플리케이션 화면 -->
+  <!-- ========================================================================= -->
+  <!-- [📌 3. 메인 애플리케이션 컨테이너] -->
+  <!-- ========================================================================= -->
   <div id="appContent" class="hidden">
     
-    <!-- TOP HEADER NAVBAR -->
-
+    <!-- 📌 3-1. TOP HEADER NAVBAR (타이틀, 연동배지, 메인 네비게이션 탭, 잠금 버튼) -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-xs">
       <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-col md:flex-row items-center justify-between gap-2.5">
         
-        <!-- 상단 타이틀 & 모바일 PIN/잠금 버튼 -->
+        <!-- 타이틀 및 모바일 PIN/잠금 버튼 -->
         <div class="flex items-center justify-between w-full md:w-auto">
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 sm:w-11 sm:h-11 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-md shadow-blue-600/20 shrink-0">
@@ -75,8 +80,7 @@
           </div>
         </div>
 
-        <!-- MAIN TABS NAVIGATION (모바일: 가로 스크롤 / 데스크탑: 일반 배치) -->
-       <!-- MAIN TABS NAVIGATION (글자 확대, 단어 간소화, 선택 탭 파란 박스 강조) -->
+        <!-- MAIN TABS NAVIGATION (이용인 / 제공인력 / 프로그램 / 비용) -->
         <nav class="w-full md:w-auto flex overflow-x-auto gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200 shrink-0">
           <button id="mainTab-users" onclick="switchMainTab('users')" class="whitespace-nowrap px-5 py-2.5 text-base sm:text-lg font-black rounded-xl transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-2 shrink-0">
             <i class="fa-solid fa-user-group"></i> 이용인
@@ -104,10 +108,12 @@
       </div>
     </header>
 
-    <!-- MAIN CONTAINER -->
+    <!-- MAIN CONTENT VIEW AREA -->
     <main class="max-w-7xl mx-auto p-4 sm:p-6">
 
-      <!-- SECTION 1: 이용인 관리 -->
+      <!-- ========================================================================= -->
+      <!-- [📌 SECTION 1: 이용인 관리 모듈] -->
+      <!-- ========================================================================= -->
       <section id="section-users" class="main-section hidden space-y-4">
         <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
           
@@ -136,15 +142,17 @@
         </div>
       </section>
 
-      <!-- SECTION 2: 제공인력 & 휴가 관리 -->
+      <!-- ========================================================================= -->
+      <!-- [📌 SECTION 2: 제공인력 & 휴가 관리 모듈] -->
+      <!-- ========================================================================= -->
       <section id="section-staff" class="main-section hidden space-y-4">
+        <!-- 제공인력 목록 카드 -->
         <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
           <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-4">
             <div>
               <h2 class="text-lg sm:text-xl font-black text-slate-900">제공인력(종사자) 관리</h2>
               <p class="text-xs font-bold text-slate-400 mt-1">등록된 종사자 수: <span id="staffTotalCount" class="text-blue-600 font-black">0</span>명</p>
             </div>
-            <!-- 📌 월별 매칭 관리 모달 버튼 추가 -->
             <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
               <button onclick="openMonthlyMatchModal()" class="w-full sm:w-auto px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm rounded-xl shadow-md flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-calendar-days"></i> 월별 매칭 관리
@@ -158,6 +166,7 @@
           <div id="staffListGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </div>
 
+        <!-- 휴가 달력 카드 -->
         <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
           <div class="flex justify-between items-center border-b border-slate-100 pb-4">
             <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
@@ -174,10 +183,12 @@
         </div>
       </section>
 
-      <!-- SECTION 3: 주간 프로그램 관리 -->
+      <!-- ========================================================================= -->
+      <!-- [📌 SECTION 3: 주간 프로그램 관리 모듈] -->
+      <!-- ========================================================================= -->
       <section id="section-program" class="main-section space-y-4">
         
-        <!-- WEEK CONTROLLER HEADER -->
+        <!-- 주차 변경 컨트롤러 & 지난주 복사 / 월간 시간표 버튼 -->
         <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-center gap-3">
           <div class="flex items-center gap-3">
             <button onclick="changeWeek(-1)" class="w-10 h-10 bg-slate-100 hover:bg-slate-200 rounded-xl flex items-center justify-center text-slate-700 font-bold transition-all">
@@ -196,26 +207,30 @@
             <button onclick="copyPreviousWeek()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl border border-slate-200">
               <i class="fa-solid fa-copy mr-1"></i> 지난주 복사
             </button>
-            <button onclick="openUserScheduleModal()" class="px-4 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs sm:text-sm font-bold rounded-xl border border-blue-200">
+            <!-- 📌 이용자별 시간표 버튼 (클릭 시 월간 시간표 모달 MODAL 11 연동) -->
+            <button onclick="openUserTimetableModal()" class="px-4 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs sm:text-sm font-bold rounded-xl border border-blue-200">
               <i class="fa-solid fa-print mr-1"></i> 이용자별 시간표
             </button>
           </div>
         </div>
 
-        <!-- DAY TABS (📌 4번, 6번 요구사항: 파란색 선명한 탭 + 요일/휴무 가로 일자 배열) -->
+        <!-- 요일 탭 (월/화/수/목/금 5일 반응형 균등 배치) -->
         <div id="dayTabsContainer" class="flex gap-2 overflow-x-auto bg-white p-2.5 rounded-2xl border border-slate-200 shadow-sm">
-          <!-- app.js에서 생성됩니다 -->
+          <!-- app.js renderProgramWeekHeader()에서 생성 -->
         </div>
 
-        <!-- TIME SLOTS & PROGRAM CARDS -->
+        <!-- 타임슬롯 및 그룹 프로그램 카드 렌더링 컨테이너 -->
         <div id="programSlotsContainer" class="space-y-4">
-          <!-- app.js에서 생성됩니다 -->
+          <!-- app.js renderProgramSchedule()에서 생성 -->
         </div>
       </section>
 
-<!-- SECTION 4: 비용 관리 -->
+      <!-- ========================================================================= -->
+      <!-- [📌 SECTION 4: 비용 관리 모듈] -->
+      <!-- ========================================================================= -->
       <section id="section-cost" class="main-section hidden space-y-4">
         
+        <!-- 월 이동 헤더 및 총 지출 합계 -->
         <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex justify-between items-center">
           <div class="flex items-center gap-3">
             <button onclick="changeCostMonth(-1)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 rounded-xl flex items-center justify-center font-bold"><i class="fa-solid fa-chevron-left text-sm"></i></button>
@@ -230,7 +245,7 @@
 
         <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-6">
           
-          <!-- 📌 1. 계좌이체 유료 프로그램 집계 -->
+          <!-- 1. 계좌이체 유료 프로그램 집계 -->
           <div>
             <h3 class="text-base font-black text-slate-800 mb-3 flex items-center gap-1.5">
               <i class="fa-solid fa-building-columns text-blue-600 text-lg"></i> 📌 계좌이체 프로그램 집계
@@ -252,7 +267,7 @@
             </div>
           </div>
 
-          <!-- 📌 2. 카드 지출 유료 프로그램 집계 -->
+          <!-- 2. 카드 지출 유료 프로그램 집계 -->
           <div>
             <h3 class="text-base font-black text-slate-800 mb-3 flex items-center gap-1.5">
               <i class="fa-solid fa-credit-card text-purple-600 text-lg"></i> 📌 카드 지출 프로그램 집계
@@ -274,7 +289,7 @@
             </div>
           </div>
 
-          <!-- 📌 3. 기타 추가 지출 내역 -->
+          <!-- 3. 기타 추가 지출 내역 -->
           <div>
             <div class="flex justify-between items-center mb-3">
               <h3 class="text-base font-black text-slate-800 flex items-center gap-1.5">
@@ -306,7 +321,11 @@
     </main>
   </div>
 
-  <!-- MODAL 1: USER EDIT/REGISTER -->
+  <!-- ========================================================================= -->
+  <!-- [📌 4. 시스템 팝업 팝업 모달 목록 (MODAL 1 ~ 11)] -->
+  <!-- ========================================================================= -->
+
+  <!-- 📌 MODAL 1: USER EDIT/REGISTER (이용인 신규 등록 / 수정 팝업) -->
   <div id="userModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 my-8">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -370,7 +389,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: STAFF EDIT/REGISTER -->
+  <!-- 📌 MODAL 2: STAFF EDIT/REGISTER (제공인력 등록 / 수정 팝업) -->
   <div id="staffModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -407,7 +426,7 @@
     </div>
   </div>
 
-  <!-- MODAL 3: VACATION REGISTER -->
+  <!-- 📌 MODAL 3: VACATION REGISTER (종사자 연차 / 휴가 등록 팝업) -->
   <div id="vacationRegisterModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -435,7 +454,7 @@
     </div>
   </div>
 
-  <!-- MODAL 4: VACATION HISTORY -->
+  <!-- 📌 MODAL 4: VACATION HISTORY (종사자 휴가 사용 이력 확인/취소 팝업) -->
   <div id="vacationHistoryModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -459,7 +478,7 @@
     </div>
   </div>
 
-  <!-- MODAL 5: PROGRAM EDIT -->
+  <!-- 📌 MODAL 5: PROGRAM EDIT (타임슬롯별 그룹 프로그램 수정 팝업) -->
   <div id="editModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-slate-100 space-y-4 my-8">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -507,7 +526,7 @@
     </div>
   </div>
 
-<!-- MODAL 6: PAID PROGRAM COST CONFIG -->
+  <!-- 📌 MODAL 6: PAID PROGRAM COST CONFIG (유료 프로그램 지출단가 및 지급방식 설정 팝업) -->
   <div id="paidProgCostModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -518,7 +537,6 @@
       <p id="paidCostMonthCountMsg" class="text-xs font-bold text-blue-600 bg-blue-50 p-2.5 rounded-xl border border-blue-200"></p>
 
       <div class="space-y-3 text-xs sm:text-sm">
-        <!-- 📌 신규 추가: 지급방식 선택 (계좌이체 / 카드) -->
         <div>
           <label class="block font-bold text-slate-700 mb-1">지급 방식</label>
           <div class="flex gap-4 p-2.5 bg-slate-50 rounded-xl border border-slate-200">
@@ -552,7 +570,7 @@
     </div>
   </div>
 
-  <!-- MODAL 7: EDIT/DELETE EXTRA COST MODAL (기타 지출 수정/삭제 모달) -->
+  <!-- 📌 MODAL 7: EDIT/DELETE EXTRA COST MODAL (기타 지출 추가/수정/삭제 팝업) -->
   <div id="editExtraCostModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -580,7 +598,7 @@
     </div>
   </div>
 
-  <!-- MODAL 8: USER WEEKLY SCHEDULE -->
+  <!-- 📌 MODAL 8: USER WEEKLY SCHEDULE (특정 주차 이용자 개별 시간표 확인 팝업) -->
   <div id="userScheduleModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -595,7 +613,7 @@
     </div>
   </div>
 
-  <!-- MODAL 9: PIN CHANGE MODAL -->
+  <!-- 📌 MODAL 9: PIN CHANGE MODAL (관리자 PIN 암호 변경 팝업) -->
   <div id="changePinModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -616,11 +634,9 @@
     </div>
   </div>
 
-  <!-- 📌 MODAL 10: MONTHLY MATCHING MANAGEMENT MODAL (월별 매칭 통합 관리 모달) -->
+  <!-- 📌 MODAL 10: MONTHLY MATCHING MANAGEMENT MODAL (월별 이용인-제공인력 매칭 통합 관리 팝업) -->
   <div id="monthlyMatchModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-xl border border-slate-100 space-y-4 my-8">
-      
-      <!-- HEADER & MONTH NAVIGATION -->
       <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-100 pb-3 gap-3">
         <div>
           <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
@@ -631,7 +647,6 @@
         <button onclick="closeMonthlyMatchModal()" class="text-slate-400 text-sm self-end sm:self-auto"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
-      <!-- MONTH CONTROLLER & COPY BUTTON -->
       <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="flex items-center gap-2">
           <button onclick="changeMatchMonth(-1)" class="w-8 h-8 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg flex items-center justify-center font-bold text-slate-700"><i class="fa-solid fa-chevron-left text-xs"></i></button>
@@ -644,10 +659,8 @@
         </button>
       </div>
 
-      <!-- STAFF MATCHING CARDS CONTAINER -->
       <div id="monthlyMatchStaffContainer" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
 
-      <!-- ACTION BUTTONS -->
       <div class="flex gap-2 pt-2 border-t border-slate-100">
         <button onclick="saveMonthlyMatchModal()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow-md">매칭 설정 저장</button>
         <button onclick="closeMonthlyMatchModal()" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl">취소</button>
@@ -655,6 +668,55 @@
     </div>
   </div>
 
+  <!-- 📌 MODAL 11: USER MONTHLY TIMETABLE CALENDAR MODAL (신규 추가: 이용인별 월간 시간표 달력 팝업 - 월~금 5일) -->
+  <div id="userTimetableModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] flex flex-col">
+      
+      <!-- 헤더 및 이용인 드롭다운 선택 -->
+      <div class="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center font-bold">
+            <i class="fa-solid fa-calendar-days text-base"></i>
+          </div>
+          <h3 class="text-base sm:text-lg font-black text-slate-900">이용인별 월간 시간표</h3>
+        </div>
+        
+        <div class="flex items-center gap-2">
+          <select id="ttUserSelect" onchange="renderUserTimetableCalendar()" class="p-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs sm:text-sm text-slate-800 focus:outline-none">
+          </select>
+          <button onclick="closeUserTimetableModal()" class="w-8 h-8 text-slate-400 hover:text-slate-600 rounded-lg flex items-center justify-center"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+      </div>
+
+      <!-- 월 이동 컨트롤러 (이전달 / 다음달) -->
+      <div class="flex items-center justify-between bg-slate-50 p-2.5 rounded-2xl border border-slate-200 shrink-0">
+        <button onclick="changeTimetableMonth(-1)" class="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl font-bold text-xs text-slate-700 shadow-2xs">
+          <i class="fa-solid fa-chevron-left"></i> 이전달
+        </button>
+        <h4 id="ttMonthTitle" class="font-black text-base sm:text-lg text-slate-900">2026년 12월</h4>
+        <button onclick="changeTimetableMonth(1)" class="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl font-bold text-xs text-slate-700 shadow-2xs">
+          다음달 <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+
+      <!-- 요일 헤더 (토/일 제외 월~금 5일) -->
+      <div class="grid grid-cols-5 gap-1.5 text-center font-black text-xs sm:text-sm bg-blue-50/70 p-2 rounded-xl text-blue-900 border border-blue-100 shrink-0">
+        <div>월</div>
+        <div>화</div>
+        <div>수</div>
+        <div>목</div>
+        <div>금</div>
+      </div>
+
+      <!-- 월간 달력 그리드 본문 (스크롤) -->
+      <div class="overflow-y-auto flex-1 min-h-[350px] pr-1">
+        <div id="userTimetableCalendarGrid" class="grid grid-cols-5 gap-1.5 sm:gap-2"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 메인 애플리케이션 스크립트 파일 연결 -->
   <script src="app.js"></script>
 </body>
 </html>
