@@ -1023,7 +1023,7 @@ function renderProgramSchedule() {
 
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
         assignedGroupsHtml += `
-          <div class="text-base bg-white p-2.5 rounded-xl border border-slate-200/90 mb-1.5 flex items-center gap-2 shadow-2xs">
+          <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-2 shadow-2xs">
             <i class="fa-regular fa-square text-blue-500 font-bold text-xs"></i>
             <div class="flex-1 truncate">
               <!-- 📌 이용인 이름 글씨 크기 조절 (text-base sm:text-lg) -->
