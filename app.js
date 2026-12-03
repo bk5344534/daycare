@@ -677,7 +677,7 @@ function changeCalMonth(dir) {
   renderVacationCalendar();
 }
 
-// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링
+// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링 (풀네임 표기 수정)
 function renderVacationCalendar() {
   document.getElementById('calMonthTitle').innerText = `${calYear}년 ${calMonth}월`;
   const container = document.getElementById('staffVacationCalendar');
@@ -692,7 +692,7 @@ function renderVacationCalendar() {
       <div class="min-h-[52px] bg-white border border-slate-100 rounded-xl p-1.5 flex flex-col justify-between">
         <span class="font-black text-xs sm:text-sm text-slate-400 text-left">${day}</span>
         <div class="space-y-0.5">
-          ${dayVacs.map(v => `<span class="${v.type === '연차' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white'} text-[11px] font-bold block rounded px-1 truncate">${v.staffName.slice(-2)}</span>`).join('')}
+          ${dayVacs.map(v => `<span class="${v.type === '연차' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white'} text-[11px] font-bold block rounded px-1 truncate">${v.staffName}</span>`).join('')}
         </div>
       </div>
     `;
