@@ -1165,7 +1165,7 @@ function copyPreviousWeek() {
 let ttYear = costYear || new Date().getFullYear();
 let ttMonth = costMonth || (new Date().getMonth() + 1);
 
-// 📌 4-16. 이용인별 월간 달력형 시간표 모달창 열기 (현재 선택 주차/월 기준 연동)
+// 📌 4-16. 이용인별 월간 달력형 시간표 모달창 열기 (드롭다운 이용인명(제공인력명) 표기 적용)
 function openUserTimetableModal() {
   const userSelect = document.getElementById('ttUserSelect');
   if (!userSelect) return;
@@ -1174,20 +1174,31 @@ function openUserTimetableModal() {
     alert('등록된 이용인이 없습니다.');
     return;
   }
-
-  userSelect.innerHTML = users.map(u => `<option value="${u.name}">${u.name} 이용인</option>`).join('');
   
   // 현재 선택된 주차의 첫 번째 날짜(월요일)를 기준으로 연/월 설정
   const currentWeekInfo = getWeekInfo(currentWeekOffset);
   const targetMonDate = new Date(currentWeekInfo.dayFullDates[0]);
   ttYear = targetMonDate.getFullYear();
   ttMonth = targetMonDate.getMonth() + 1;
+  const currentYM = `${ttYear}-${String(ttMonth).padStart(2, '0')}`;
+
+  // 이용인 목록 생성: 이용인명(담당 제공인력명) 형태로 옵션 표시
+  userSelect.innerHTML = users.map(u => {
+    // 해당 월(currentYM)에 이 이용인을 매칭하고 있는 제공인력 찾기
+    const matchedStaff = staff.find(s => {
+      const uList = getStaffMatchedUsersForMonth(s, currentYM);
+      return uList.includes(u.name);
+    });
+    
+    const staffLabel = matchedStaff ? matchedStaff.name : '매칭없음';
+    return `<option value="${u.name}">${u.name} (${staffLabel})</option>`;
+  }).join('');
 
   document.getElementById('userTimetableModal').classList.remove('hidden');
   renderUserTimetableCalendar();
 }
 
-// 📌 4-17. 월간 시간표 달력 연월 변경 (이전달 / 다음달)
+// 📌 4-17. 월간 시간표 달력 연월 변경 (이전달 / 다음달 버튼 클릭 시 드롭다운 텍스트도 해당 월 매칭으로 갱신)
 function changeTimetableMonth(delta) {
   ttMonth += delta;
   if (ttMonth < 1) {
@@ -1197,6 +1208,23 @@ function changeTimetableMonth(delta) {
     ttMonth = 1;
     ttYear++;
   }
+
+  // 월이 바뀔 때마다 드롭다운의 (제공인력명) 매칭 정보도 새 연/월 기준으로 업데이트
+  const userSelect = document.getElementById('ttUserSelect');
+  if (userSelect && users.length > 0) {
+    const currentSelectedUser = userSelect.value;
+    const currentYM = `${ttYear}-${String(ttMonth).padStart(2, '0')}`;
+    
+    userSelect.innerHTML = users.map(u => {
+      const matchedStaff = staff.find(s => {
+        const uList = getStaffMatchedUsersForMonth(s, currentYM);
+        return uList.includes(u.name);
+      });
+      const staffLabel = matchedStaff ? matchedStaff.name : '매칭없음';
+      return `<option value="${u.name}" ${u.name === currentSelectedUser ? 'selected' : ''}>${u.name} (${staffLabel})</option>`;
+    }).join('');
+  }
+
   renderUserTimetableCalendar();
 }
 
