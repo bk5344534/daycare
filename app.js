@@ -677,7 +677,7 @@ function changeCalMonth(dir) {
   renderVacationCalendar();
 }
 
-// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링 (풀네임 표기 수정)
+// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링 (모바일/PC 모두 풀네임 표기)
 function renderVacationCalendar() {
   document.getElementById('calMonthTitle').innerText = `${calYear}년 ${calMonth}월`;
   const container = document.getElementById('staffVacationCalendar');
@@ -689,10 +689,14 @@ function renderVacationCalendar() {
     const dayVacs = vacationLogs.filter(v => v.date === dateStr);
     
     html += `
-      <div class="min-h-[52px] bg-white border border-slate-100 rounded-xl p-1.5 flex flex-col justify-between">
+      <div class="min-h-[52px] bg-white border border-slate-100 rounded-xl p-1 sm:p-1.5 flex flex-col justify-between overflow-hidden">
         <span class="font-black text-xs sm:text-sm text-slate-400 text-left">${day}</span>
-        <div class="space-y-0.5">
-          ${dayVacs.map(v => `<span class="${v.type === '연차' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white'} text-[11px] font-bold block rounded px-1 truncate">${v.staffName}</span>`).join('')}
+        <div class="space-y-0.5 w-full">
+          ${dayVacs.map(v => `
+            <span onclick="openVacationHistoryModal('${v.staffName}')" class="${v.type === '연차' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white'} text-[10px] sm:text-[11px] font-bold block rounded px-1 py-0.5 truncate cursor-pointer text-center" title="${v.staffName}">
+              ${v.staffName}
+            </span>
+          `).join('')}
         </div>
       </div>
     `;
