@@ -1224,7 +1224,7 @@ function renderCostSection() {
 
   progNames.forEach(pName => {
     const count = paidProgCounts[pName];
-    const cfg = paidProgramConfigs[pName] || { payMethod: '계좌이체', type: 'type1', teacherFee: 50000, matFee: 5000, perPersonFee: 10000, attendees: 6 };
+    const cfg = paidProgramConfigs[pName] || { payMethod: '계좌이체', type: 'type1', teacherFee: 90000, matFee: 5000, perPersonFee: 20000, attendees: 6 };
     const payMethod = cfg.payMethod || '계좌이체';
 
     let costTotal = 0;
@@ -1435,7 +1435,7 @@ function savePaidCostModal() {
 function openAddExtraCostModal() {
   const item = prompt('지출 항목명을 입력하세요');
   if (!item) return;
-  const price = Number(prompt('단가를 입력하세요 ', '10000'));
+  const price = Number(prompt('단가를 입력하세요 ', '20000'));
   if (!price) return;
   const qty = Number(prompt('수량을 입력하세요', '1')) || 1;
 
