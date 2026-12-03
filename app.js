@@ -905,7 +905,7 @@ function renderProgramSchedule() {
       <div class="text-base sm:text-lg font-black text-slate-800 flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
         <span><i class="fa-regular fa-clock text-blue-600"></i> ${slot.name}</span>
         <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
-          슬롯 전체: ${slotTotalUsers}/${slotTotalStaff} (합계 ${slotTotalSum}명)
+          전체: ${slotTotalUsers}/${slotTotalStaff} (합계 ${slotTotalSum}명)
         </span>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
