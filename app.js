@@ -236,7 +236,7 @@ function setUserFilter(filter) {
   renderUsersList();
 }
 
-// 📌 2-3. 이용인 목록 카드 그리드 UI 렌더링
+// 📌 2-3. 이용인 목록 카드 그리드 UI 렌더링 (프로그램 탭 수준 글씨 크기 확대 적용)
 function renderUsersList() {
   const grid = document.getElementById('usersListGrid');
   const query = (document.getElementById('userSearchInput')?.value || '').toLowerCase();
@@ -256,7 +256,7 @@ function renderUsersList() {
   }
 
   if (filtered.length === 0) {
-    grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold">등록된 이용인 정보가 없습니다.</div>`;
+    grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold text-base sm:text-lg">등록된 이용인 정보가 없습니다.</div>`;
     return;
   }
 
@@ -273,16 +273,23 @@ function renderUsersList() {
     else if (autoRatio === '미배정') badgeClass = "bg-slate-100 text-slate-500 font-medium";
 
     return `
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-1.5 relative">
-        <div class="flex justify-between items-center">
-          <h4 class="font-black text-base text-slate-900">${u.name} <span class="text-xs text-slate-400 font-normal">${u.birth ? `(${u.birth})` : ''}</span></h4>
-          <span class="${badgeClass} text-xs px-2.5 py-0.5 rounded-full">${autoRatio}</span>
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-2 relative">
+        <div class="flex justify-between items-center mb-1">
+          <!-- 📌 1. 이용인 이름 및 생년월일 글씨 크기 조절 (text-lg sm:text-xl) -->
+          <h4 class="font-black text-lg sm:text-xl text-slate-900">${u.name} <span class="text-sm sm:text-base text-slate-400 font-bold">${u.birth ? `(${u.birth})` : ''}</span></h4>
+          <!-- 📌 2. 배지(집중/2인그룹 등) 글씨 크기 조절 (text-xs sm:text-sm) -->
+          <span class="${badgeClass} text-xs sm:text-sm px-3 py-1 rounded-full shrink-0">${autoRatio}</span>
         </div>
-        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-regular fa-calendar-check text-blue-500"></i> 시작일: <strong class="text-slate-800">${u.startDate || '미지정'}</strong> (${u.status})</p>
-        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-regular fa-clock text-blue-500"></i> 시간: ${hoursDesc}</p>
-        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-solid fa-car text-blue-500"></i> 송영: ${u.transport || '미이용'}</p>
-        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-solid fa-user-shield text-blue-500"></i> 담당교사: <strong class="text-blue-600 font-bold">${staffAssigned}</strong></p>
-        <button onclick="editUser('${u.id}')" class="absolute right-4 bottom-4 px-3 py-1 border border-slate-200 text-slate-600 text-xs font-bold rounded-lg bg-slate-50 hover:bg-slate-100">수정</button>
+        <!-- 📌 3. 이용 시작일 및 상태 글씨 크기 조절 (text-sm sm:text-base) -->
+        <p class="text-sm sm:text-base text-slate-600"><i class="fa-regular fa-calendar-check text-blue-500"></i> 시작일: <strong class="text-slate-800">${u.startDate || '미지정'}</strong> (${u.status})</p>
+        <!-- 📌 4. 이용 시간 유형 글씨 크기 조절 (text-sm sm:text-base) -->
+        <p class="text-sm sm:text-base text-slate-600"><i class="fa-regular fa-clock text-blue-500"></i> 시간: ${hoursDesc}</p>
+        <!-- 📌 5. 송영 서비스 이용 여부 글씨 크기 조절 (text-sm sm:text-base) -->
+        <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-car text-blue-500"></i> 송영: ${u.transport || '미이용'}</p>
+        <!-- 📌 6. 담당 교사명 글씨 크기 조절 (text-sm sm:text-base) -->
+        <p class="text-sm sm:text-base text-slate-600 pb-1"><i class="fa-solid fa-user-shield text-blue-500"></i> 담당교사: <strong class="text-blue-600 font-black">${staffAssigned}</strong></p>
+        <!-- 📌 7. 수정 버튼 글씨 크기 조절 (text-xs sm:text-sm) -->
+        <button onclick="editUser('${u.id}')" class="absolute right-5 bottom-5 px-3.5 py-1.5 border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl bg-slate-50 hover:bg-slate-100 shadow-2xs">수정</button>
       </div>
     `;
   }).join('');
@@ -417,7 +424,7 @@ function deleteUserModal() {
 function editUser(id) { openUserModal(id); }
 
 // =========================================================================
-// [3번 모듈] 제공인력 & 연차/휴가 관리 (Staff & Vacation)
+// [3번 모듈] 제공인력 & 휴가 관리 (Staff & Vacation)
 // =========================================================================
 
 // 📌 3-1. 입사일 기준 발생 연차 및 사용 만료일 계산
@@ -457,14 +464,14 @@ function getStaffMatchedUsersForMonth(staffObj, yearMonthStr) {
   return staffObj.matchedUsers || [];
 }
 
-// 📌 3-3. 제공인력 목록 및 연차 현황 카드 그리드 UI 렌더링
+// 📌 3-3. 제공인력 목록 및 연차 현황 카드 그리드 UI 렌더링 (글씨 크기 한 단계 확대 적용)
 function renderStaffList() {
   const grid = document.getElementById('staffListGrid');
   document.getElementById('staffTotalCount').innerText = staff.length;
   const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
 
   if (staff.length === 0) {
-    grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold">등록된 제공인력이 없습니다.</div>`;
+    grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold text-base sm:text-lg">등록된 제공인력이 없습니다.</div>`;
     return;
   }
 
@@ -475,26 +482,33 @@ function renderStaffList() {
     const monthMatched = getStaffMatchedUsersForMonth(s, currentYM);
 
     return `
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2 relative">
-        <div class="flex justify-between items-center">
-          <h4 class="font-black text-base text-slate-900">${s.name}</h4>
-          <button onclick="editStaff('${s.id}')" class="px-3 py-1 border border-slate-200 text-slate-600 text-xs font-bold rounded-lg hover:bg-slate-50">수정</button>
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-2.5 relative">
+        <div class="flex justify-between items-center mb-1">
+          <!-- 📌 1. 종사자 이름 글씨 크기 조절 (text-lg sm:text-xl) -->
+          <h4 class="font-black text-lg sm:text-xl text-slate-900">${s.name}</h4>
+          <!-- 📌 2. 수정 버튼 글씨 크기 조절 (text-xs sm:text-sm) -->
+          <button onclick="editStaff('${s.id}')" class="px-3.5 py-1.5 border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl hover:bg-slate-50 shadow-2xs">수정</button>
         </div>
-        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-solid fa-phone text-blue-500"></i> ${s.phone}</p>
-        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'}</p>
-        <p class="text-xs sm:text-sm text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <span class="font-bold text-slate-800">${monthMatched.join(', ') || '없음'}</span></p>
+        <!-- 📌 3. 연락처 글씨 크기 조절 (text-sm sm:text-base) -->
+        <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-phone text-blue-500"></i> ${s.phone}</p>
+        <!-- 📌 4. 입사일 글씨 크기 조절 (text-sm sm:text-base) -->
+        <p class="text-sm sm:text-base text-slate-600"><i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'}</p>
+        <!-- 📌 5. 담당 이용인 목록 글씨 크기 조절 (text-sm sm:text-base) -->
+        <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <strong class="font-black text-slate-900">${monthMatched.join(', ') || '없음'}</strong></p>
         
-        <div class="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl text-xs sm:text-sm">
-          <div class="flex justify-between font-bold text-emerald-900">
+        <!-- 📌 6. 연차 현황 박스 내 글씨 크기 조절 (text-sm sm:text-base & text-xs sm:text-sm) -->
+        <div class="p-3.5 bg-emerald-50/70 border border-emerald-100 rounded-xl text-sm sm:text-base">
+          <div class="flex justify-between font-extrabold text-emerald-900">
             <span>총 ${stats.total}일 | 사용 ${usedCount}일</span>
             <span class="${remain < 0 ? 'text-rose-600 font-black' : 'text-emerald-700'}">잔여 ${remain}일</span>
           </div>
-          <span class="text-xs text-slate-500 block mt-0.5">기한: ${stats.expire} 까지</span>
+          <span class="text-xs sm:text-sm text-slate-500 block mt-1 font-bold">기한: ${stats.expire} 까지</span>
         </div>
 
+        <!-- 📌 7. 하단 휴가 등록 / 내역 버튼 글씨 크기 조절 (text-xs sm:text-sm) -->
         <div class="flex gap-2 pt-1">
-          <button onclick="openVacationModal('${s.name}')" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm">+ 휴가 등록</button>
-          <button onclick="openVacationHistoryModal('${s.name}')" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm rounded-xl border border-slate-200">📋 사용 내역</button>
+          <button onclick="openVacationModal('${s.name}')" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-xs">+ 휴가 등록</button>
+          <button onclick="openVacationHistoryModal('${s.name}')" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs sm:text-sm rounded-xl border border-slate-200">📋 사용 내역</button>
         </div>
       </div>
     `;
@@ -648,7 +662,8 @@ function openVacationHistoryModal(sName) {
       <td class="p-2 font-bold text-xs">${v.date}</td>
       <td class="p-2"><span class="${v.type === '연차' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'} px-2 py-0.5 rounded font-black text-xs">${v.type}</span></td>
       <td class="p-2 text-xs text-slate-500">${v.note || '-'}</td>
-      <td class="p-2 text-center"><button onclick="cancelVacation('${v.id}')" class="text-rose-600 hover:text-rose-800 font-bold text-xs">취소</button></td>
+      <td class="p-2 text-center"><button onclick="cancelVacation('${v.id}')" class="text-rose-600 hover:text-rose-800 font-bold text-xs">취소</button>
+      </td>
     </tr>
   `).join('');
 
