@@ -78,11 +78,17 @@ function getStaffMatchedUsersForMonth(staffObj, yearMonthStr) {
   return staffObj.matchedUsers || [];
 }
 
-// 📌 3-3. 제공인력 목록 및 연차 현황 카드 그리드 UI 렌더링 (글씨 크기 한 단계 확대 적용)
+// 📌 3-3. 제공인력 목록 및 연차 현황 카드 그리드 UI 렌더링 (글씨 크기 한 단계 확대 적용 & 보정 연차 연동)
 function renderStaffList() {
   const grid = document.getElementById('staffListGrid');
+  if (!grid) return;
   document.getElementById('staffTotalCount').innerText = staff.length;
   const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
+
+  // 📌 렌더링 전 보정치 최신화
+  if (typeof applyStaffLeaveAdjustments === 'function') {
+    applyStaffLeaveAdjustments();
+  }
 
   if (staff.length === 0) {
     grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 font-bold text-base sm:text-lg">등록된 제공인력이 없습니다.</div>`;
@@ -90,9 +96,17 @@ function renderStaffList() {
   }
 
   grid.innerHTML = staff.map(s => {
-    const stats = calcLeaveStats(s.hireDate);
-    const usedCount = vacationLogs.filter(v => v.staffName === s.name && v.type === '연차').length;
-    const remain = stats.total - usedCount;
+    // 📌 보정치(s.initialAdjustDays) 포함 누적 총 발생 연차 계산
+    const totalEarned = calcTotalEarnedLeave(s.hireDate, s.initialAdjustDays);
+
+    // 📌 반차(0.5일) 및 연차(1일) 전체 누적 사용량 정확 집계
+    const usedCount = (vacationLogs || [])
+      .filter(v => v.staffName === s.name)
+      .reduce((sum, v) => sum + (v.type === '반차' ? 0.5 : 1), 0);
+
+    // 📌 잔여 연차 (당겨쓰기 마이너스 / 밀려쓰기 이월 자동 반영)
+    const remain = totalEarned - usedCount;
+    const adjustDays = Number(s.initialAdjustDays || 0);
     const monthMatched = getStaffMatchedUsersForMonth(s, currentYM);
 
     return `
@@ -104,19 +118,22 @@ function renderStaffList() {
           <button onclick="editStaff('${s.id}')" class="px-3.5 py-1.5 border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl hover:bg-slate-50 shadow-2xs">수정</button>
         </div>
         <!-- 📌 3. 연락처 글씨 크기 조절 (text-sm sm:text-base) -->
-        <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-phone text-blue-500"></i> ${s.phone}</p>
+        <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-phone text-blue-500"></i> ${s.phone || '미등록'}</p>
         <!-- 📌 4. 입사일 글씨 크기 조절 (text-sm sm:text-base) -->
-        <p class="text-sm sm:text-base text-slate-600"><i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'}</p>
+        <p class="text-sm sm:text-base text-slate-600">
+          <i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'}
+          ${adjustDays !== 0 ? `<span class="text-xs font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md ml-1">(보정 ${adjustDays > 0 ? '+' : ''}${adjustDays}일)</span>` : ''}
+        </p>
         <!-- 📌 5. 담당 이용인 목록 글씨 크기 조절 (text-sm sm:text-base) -->
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <strong class="font-black text-slate-900">${monthMatched.join(', ') || '없음'}</strong></p>
         
         <!-- 📌 6. 연차 현황 박스 내 글씨 크기 조절 (text-sm sm:text-base & text-xs sm:text-sm) -->
         <div class="p-3.5 bg-emerald-50/70 border border-emerald-100 rounded-xl text-sm sm:text-base">
           <div class="flex justify-between font-extrabold text-emerald-900">
-            <span>총 ${stats.total}일 | 사용 ${usedCount}일</span>
+            <span>총 ${totalEarned}일 | 사용 ${usedCount}일</span>
             <span class="${remain < 0 ? 'text-rose-600 font-black' : 'text-emerald-700'}">잔여 ${remain}일</span>
           </div>
-          <span class="text-xs sm:text-sm text-slate-500 block mt-1 font-bold">기한: ${stats.expire} 까지</span>
+          <span class="text-xs sm:text-sm text-slate-500 block mt-1 font-bold">기한: 이월 적용 중</span>
         </div>
 
         <!-- 📌 7. 하단 휴가 등록 / 내역 버튼 글씨 크기 조절 (text-xs sm:text-sm) -->
