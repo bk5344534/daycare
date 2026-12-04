@@ -200,26 +200,43 @@ function editStaff(id) { openStaffModal(id); }
 
 let curVacStaffName = '';
 
-// 📌 3-11. 휴가 등록 모달창 열기
+// 📌 3-11. 휴가 등록 모달창 열기 (기존 하드코딩 텍스트 대신 오늘 날짜 YYYY-MM-DD 포맷 자동 입력)
 function openVacationModal(sName) {
   curVacStaffName = sName;
   document.getElementById('vacTargetStaffName').innerText = `${sName} 선생님 휴가 등록`;
-  document.getElementById('vacDate').value = '2027-01-15';
+  
+  // 오늘 날짜를 YYYY-MM-DD 포맷으로 기본 세팅
+  const todayStr = new Date().toISOString().split('T')[0];
+  document.getElementById('vacDate').value = todayStr;
+  
   document.getElementById('vacNote').value = '';
   document.getElementById('vacationRegisterModal').classList.remove('hidden');
 }
 
 // 📌 3-12. 휴가 등록 모달창 닫기
-function closeVacationModal() { document.getElementById('vacationRegisterModal').classList.add('hidden'); }
+function closeVacationModal() { 
+  document.getElementById('vacationRegisterModal').classList.add('hidden'); 
+}
 
-// 📌 3-13. 휴가 신규 등록 내역 저장
+// 📌 3-13. 휴가 신규 등록 내역 저장 (날짜 입력값 포맷 검증)
 function saveVacationModal() {
-  const date = document.getElementById('vacDate').value.trim();
-  if (!date) return alert('날짜를 입력하세요.');
+  const dateInput = document.getElementById('vacDate').value.trim();
+  if (!dateInput) return alert('날짜를 입력하거나 선택하세요.');
+
+  // YYYY-MM-DD 형식 변환 및 검증
+  const formattedDate = formatDateString(dateInput);
+
   const type = document.querySelector('input[name="vacType"]:checked').value;
   const note = document.getElementById('vacNote').value.trim();
 
-  vacationLogs.push({ id: `v_${Date.now()}`, staffName: curVacStaffName, date, type, note });
+  vacationLogs.push({ 
+    id: `v_${Date.now()}`, 
+    staffName: curVacStaffName, 
+    date: formattedDate, 
+    type, 
+    note 
+  });
+  
   saveAll();
   closeVacationModal();
   renderStaffList();
