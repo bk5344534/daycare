@@ -112,12 +112,13 @@ function renderProgramWeekHeader() {
       : (isOff ? 'bg-rose-50 text-rose-700 border-rose-200 font-bold' : 'bg-white text-slate-800 border-slate-200 hover:border-blue-300 font-bold');
 
     return `
-      <button onclick="selectDay(${i})" class="flex flex-col items-center justify-between p-1.5 sm:p-2 rounded-xl border transition-all ${tabBgClass} focus:outline-none">
-        <!-- 📌 1. 요일 글씨 크기 조절 (text-base sm:text-lg) -->
+           <!-- 📌 0. 요일 박스 안쪽 위 아래 패딩 조절 (p-1.5 sm:p-2) -->
+      <button onclick="selectDay(${i})" class="flex flex-col items-center justify-between p-1 sm:p-2 rounded-xl border transition-all ${tabBgClass} focus:outline-none">
+           <!-- 📌 1. 요일 글씨 크기 조절 (text-base sm:text-lg) -->
         <div class="text-base sm:text-lg font-black leading-tight">${dName}</div>
-        <!-- 📌 2. 날짜 글씨 크기 조절 (text-xs sm:text-sm) -->
+           <!-- 📌 2. 날짜 글씨 크기 조절 (text-xs sm:text-sm) -->
         <div class="text-xs sm:text-sm opacity-90 font-bold mt-0.5">${info.dayDates[i]}</div>
-        <!-- 📌 3. 휴무 지정 시 휴무 사유(크리스마스 등) 배지 출력 (체크박스 제거) -->
+           <!-- 📌 3. 휴무 지정 시 휴무 사유(크리스마스 등) 배지 출력 (체크박스 제거) -->
         ${isOff ? `<div class="mt-1.5 text-[11px] sm:text-xs font-black px-2 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'} truncate max-w-full">${offNote}</div>` : ''}
       </button>
     `;
