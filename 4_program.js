@@ -112,7 +112,7 @@ function renderProgramWeekHeader() {
       : (isOff ? 'bg-rose-50 text-rose-700 border-rose-200 font-bold' : 'bg-white text-slate-800 border-slate-200 hover:border-blue-300 font-bold');
 
     return `
-      <button onclick="selectDay(${i})" class="flex flex-col items-center justify-between p-2 sm:p-3 rounded-xl border transition-all ${tabBgClass} focus:outline-none">
+      <button onclick="selectDay(${i})" class="flex flex-col items-center justify-between p-1.5 sm:p-2 rounded-xl border transition-all ${tabBgClass} focus:outline-none">
         <!-- 📌 1. 요일 글씨 크기 조절 (text-base sm:text-lg) -->
         <div class="text-base sm:text-lg font-black leading-tight">${dName}</div>
         <!-- 📌 2. 날짜 글씨 크기 조절 (text-xs sm:text-sm) -->
