@@ -171,7 +171,7 @@ function renderStaffList() {
             <span>총 ${cycleTotal}일 | 사용 ${currentCycleUsed}일</span>
             <span class="${remain < 0 ? 'text-rose-600 font-black' : 'text-emerald-700'}">잔여 ${remain}일</span>
           </div>
-          <span class="text-xs sm:text-sm text-slate-500 block mt-1 font-bold">기한: ${cycleInfo.expireStr} 까지</span>
+          <span class="text-sm sm:text-sm text-slate-500 block mt-1 font-bold">사용기한: ${cycleInfo.expireStr} 까지</span>
         </div>
 
         <!-- 📌 7. 하단 휴가 등록 / 내역 버튼 글씨 크기 조절 (text-xs sm:text-sm) -->
