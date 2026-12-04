@@ -8,49 +8,63 @@
 // 4. 종사자별 담당 이용인 매칭 토글 기능 (1인당 최대 3명)
 // =========================================================================
 
-// 📌 3-1. 입사일 기준 발생 연차 및 사용 만료일 계산 (입사일 전일까지 정확히 계산되도록 수정)
-function calcLeaveStats(hireDateStr) {
-  if (!hireDateStr) return { total: 15, expire: '2028-01-01' };
-  
-  // 입사일 날짜 파싱
+// 📌 3-1. 입사일부터 현재까지의 법정 누적 총 발생 연차 안전 계산 (밀려쓰기/당겨쓰기 기준)
+function calcTotalEarnedLeave(hireDateStr) {
+  if (!hireDateStr) return 15;
   const parts = hireDateStr.split('-');
-  if (parts.length !== 3) return { total: 15, expire: '미설정' };
+  if (parts.length !== 3) return 15;
   
-  const hireYear = parseInt(parts[0], 10);
-  const hireMonth = parseInt(parts[1], 10);
-  const hireDay = parseInt(parts[2], 10);
+  const hY = parseInt(parts[0], 10);
+  const hM = parseInt(parts[1], 10) - 1;
+  const hD = parseInt(parts[2], 10);
+  if (isNaN(hY) || isNaN(hM) || isNaN(hD)) return 15;
 
+  const hireDate = new Date(hY, hM, hD);
   const today = new Date();
-  const currentYear = today.getFullYear();
-  
-  // 근속 연수 계산
-  const diffYears = currentYear - hireYear;
-  let total = 15;
-  if (diffYears < 1) total = 11;
-  else if (diffYears < 3) total = 15;
-  else if (diffYears < 5) total = 16;
-  else total = Math.min(25, 16 + Math.floor((diffYears - 3) / 2));
+  if (today < hireDate) return 0;
 
-  // 📌 만료일 계산: 올해 입사일 전일 기준 (올해 입사일 지났으면 내년 입사일 전일)
-  let targetYear = currentYear;
-  const thisYearHireDate = new Date(currentYear, hireMonth - 1, hireDay);
-  
-  // 오늘 날짜가 올해 입사일 이상이면 다음 주기(내년 입사일 전일)로 설정
-  if (today >= thisYearHireDate) {
-    targetYear += 1;
+  let totalEarned = 0;
+
+  // 1. 입사 1년 차: 11개월 동안 매월 입사일 도달 시 1개씩 부여 (최대 11개)
+  for (let m = 1; m <= 11; m++) {
+    const checkD = new Date(hY, hM + m, hD);
+    if (today >= checkD) totalEarned += 1;
   }
+
+  // 2. 2년 차 이상: 매 입사기념일마다 연차 부여 (15개 ~ 최대 25개)
+  const curY = today.getFullYear();
+  for (let y = hY + 1; y <= curY + 1; y++) {
+    const anniv = new Date(y, hM, hD);
+    if (today < anniv) break;
+    
+    const diffYears = y - hY;
+    let annualGrant = 15;
+    if (diffYears >= 3) {
+      annualGrant = Math.min(25, 15 + Math.floor((diffYears - 1) / 2));
+    }
+    totalEarned += annualGrant;
+  }
+
+  return totalEarned;
+}
+
+// 📌 3-1-B. 기존 통계 호환용 헬퍼 함수 (기존 구조 호환 보장)
+function calcLeaveStats(hireDateStr) {
+  const total = calcTotalEarnedLeave(hireDateStr);
+  let expire = '이월 적용 중';
   
-  // 📌 자바스크립트 Date 객체에서 day에 0을 넣으면 '전달 마지막 날(입사일 전일)'이 정확히 계산됩니다.
-  // 예: new Date(2027, 8, 0) -> 9월 1일의 전일인 8월 31일
-  // 예: new Date(2027, 0, 0) -> 1월 1일의 전일인 12월 31일
-  const expDate = new Date(targetYear, hireMonth - 1, hireDay - 1);
-  
-  const expY = expDate.getFullYear();
-  const expM = String(expDate.getMonth() + 1).padStart(2, '0');
-  const expD = String(expDate.getDate()).padStart(2, '0');
-  
-  const expire = `${expY}-${expM}-${expD}`;
-  
+  if (hireDateStr) {
+    const parts = hireDateStr.split('-');
+    if (parts.length === 3) {
+      const hM = parseInt(parts[1], 10);
+      const hD = parseInt(parts[2], 10);
+      const tY = _now.getFullYear();
+      const nextH = new Date(tY, hM - 1, hD);
+      const targetY = (_now >= nextH) ? tY + 1 : tY;
+      const expD = new Date(targetY, hM - 1, hD - 1);
+      expire = `${expD.getFullYear()}-${String(expD.getMonth()+1).padStart(2,'0')}-${String(expD.getDate()).padStart(2,'0')}`;
+    }
+  }
   return { total, expire };
 }
 
