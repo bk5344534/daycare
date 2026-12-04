@@ -8,7 +8,7 @@
 // 4. 종사자별 담당 이용인 매칭 토글 기능 (1인당 최대 3명)
 // =========================================================================
 
-// 📌 3-1. 입사일부터 현재까지 발생한 누적 법정 연차 총합 계산 (이월/누적 방식)
+// 📌 3-1. 입사일부터 현재까지 발생한 누적 법정 연차 총합 계산 (이월/누적 무한루프 방지 안전코드 적용)
 function calcTotalEarnedLeave(hireDateStr) {
   if (!hireDateStr) return 15;
   
@@ -16,16 +16,19 @@ function calcTotalEarnedLeave(hireDateStr) {
   if (parts.length !== 3) return 15;
   
   const hireYear = parseInt(parts[0], 10);
-  const hireMonth = parseInt(parts[1], 10) - 1;
+  const hireMonth = parseInt(parts[1], 10) - 1; // 0-based month (0=1월, 11=12월)
   const hireDay = parseInt(parts[2], 10);
+
+  if (isNaN(hireYear) || isNaN(hireMonth) || isNaN(hireDay)) return 15;
 
   const hireDate = new Date(hireYear, hireMonth, hireDay);
   const today = new Date();
   
   if (today < hireDate) return 0;
 
-  // 1년 차 월차 발생 계산 (입사 후 11개월 동안 매월 1일마다 1개씩 생성, 최대 11개)
   let totalEarned = 0;
+
+  // 1. 입사 1년 차 월차 발생 (입사 후 11개월간 매월 입사일마다 1개씩 생성, 최대 11개)
   for (let m = 1; m <= 11; m++) {
     const mCheck = new Date(hireYear, hireMonth + m, hireDay);
     if (today >= mCheck) {
@@ -33,13 +36,15 @@ function calcTotalEarnedLeave(hireDateStr) {
     }
   }
 
-  // 2년 차 이상 매 입사일마다 연차 발생 (15개 ~ 최대 25개)
-  let checkYear = hireYear + 1;
-  while (true) {
+  // 2. 2년 차 이상 매 입사일마다 연차 발생 (15개 ~ 최대 25개)
+  const currentYear = today.getFullYear();
+  
+  // 무한 루프 방지를 위해 입사 익년부터 현재 연도까지만 안전하게 반복 실행
+  for (let checkYear = hireYear + 1; checkYear <= currentYear + 1; checkYear++) {
     const anniversary = new Date(checkYear, hireMonth, hireDay);
-    if (today < anniversary) break;
+    if (today < anniversary) break; // 아직 올해 입사일이 안 지났으면 탈출
     
-    const diffYears = checkYear - hireYear; // 근속 연수 (1년 차 완료 후 2년 차 시작 시 = 1)
+    const diffYears = checkYear - hireYear; // 근속 연수
     
     let annualGrant = 15;
     if (diffYears >= 3) {
@@ -47,18 +52,17 @@ function calcTotalEarnedLeave(hireDateStr) {
     }
     
     totalEarned += annualGrant;
-    checkYear++;
   }
 
   return totalEarned;
 }
 
-// 📌 3-2. 종사자 목록 및 연차 현황 렌더링 (밀려쓰기/당겨쓰기 누적 적용)
+// 📌 3-1-2. 종사자 목록 및 누적 연차 현황 렌더링
 function renderStaffList() {
   const container = document.getElementById('staffListContainer');
   if (!container) return;
 
-  if (staff.length === 0) {
+  if (!staff || staff.length === 0) {
     container.innerHTML = `<div class="p-8 text-center text-slate-400 font-bold text-sm">등록된 제공인력이 없습니다.</div>`;
     return;
   }
@@ -67,26 +71,13 @@ function renderStaffList() {
     // 1. 입사일부터 현재까지의 총 발생 연차 누적
     const totalEarned = calcTotalEarnedLeave(s.hireDate);
 
-    // 2. 해당 종사자가 사용한 전체 연차 누적 (연도 제한 없이 전체 집계)
-    const totalUsed = vacationLogs
+    // 2. 해당 종사자가 사용한 전체 연차 누적 (전체 집계)
+    const totalUsed = (vacationLogs || [])
       .filter(v => v.staffName === s.name)
       .reduce((sum, v) => sum + (v.type === '반차' ? 0.5 : 1), 0);
 
-    // 3. 잔여 연차 (밀려쓴 연차 포함 이월 / 당겨쓴 연차는 마이너스로 지속 반영)
+    // 3. 잔여 연차 (이월 및 당겨쓰기 마이너스 누적 반영)
     const remain = totalEarned - totalUsed;
-
-    // 만료일 표시: 다음 연차 발생일 전일로 안내
-    let expireText = '이월 적용 중';
-    if (s.hireDate) {
-      const parts = s.hireDate.split('-');
-      const hM = parseInt(parts[1], 10);
-      const hD = parseInt(parts[2], 10);
-      const tY = _now.getFullYear();
-      const nextH = new Date(tY, hM - 1, hD);
-      const targetY = (_now >= nextH) ? tY + 1 : tY;
-      const expD = new Date(targetY, hM - 1, hD - 1);
-      expireText = `${expD.getFullYear()}-${String(expD.getMonth()+1).padStart(2,'0')}-${String(expD.getDate()).padStart(2,'0')}`;
-    }
 
     return `
       <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-col justify-between space-y-3">
@@ -106,7 +97,7 @@ function renderStaffList() {
           </div>
         </div>
 
-        <!-- 📌 연차 통계 카드 (누적 발생 / 누적 사용 / 잔여 연차) -->
+        <!-- 연차 통계 카드 (누적 발생 / 누적 사용 / 잔여 연차) -->
         <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-center">
           <div>
             <span class="block text-[11px] font-bold text-slate-400">총 발생</span>
