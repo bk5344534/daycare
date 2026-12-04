@@ -23,13 +23,8 @@ function calcTotalEarnedLeave(hireDateStr) {
   const today = new Date();
   if (today < hireDate) return 0;
 
-  let totalEarned = 0;
-
-  // 1. 입사 1년 차: 11개월 동안 매월 입사일 도달 시 1개씩 부여 (최대 11개)
-  for (let m = 1; m <= 11; m++) {
-    const checkD = new Date(hY, hM + m, hD);
-    if (today >= checkD) totalEarned += 1;
-  }
+  // 1. 입사 즉시 1년 차 기본 연차 11일 일괄 부여
+  let totalEarned = 11;
 
   // 2. 2년 차 이상: 매 입사기념일마다 연차 부여 (15개 ~ 최대 25개)
   const curY = today.getFullYear();
