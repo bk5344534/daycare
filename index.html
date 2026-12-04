@@ -786,7 +786,47 @@
   </div>
 </div>
 
+<!-- 📌 1. 공통 Confirm 대체용 확인 커스텀 모달 -->
+<div id="customConfirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[9999] hidden flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4 text-center">
+    <div class="w-12 h-12 bg-rose-50 text-rose-500 rounded-2xl mx-auto flex items-center justify-center text-xl shadow-2xs">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+    </div>
+    <h3 id="customConfirmMessage" class="text-sm font-black text-slate-800 whitespace-pre-line">정말 처리하시겠습니까?</h3>
+    <div class="flex gap-2 pt-2">
+      <button onclick="closeCustomConfirm(false)" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">취소</button>
+      <button id="customConfirmOkBtn" onclick="closeCustomConfirm(true)" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs">확인</button>
+    </div>
+  </div>
+</div>
 
+<!-- 📌 2. 기타 지출 신규 등록 모달 (prompt 대체) -->
+<div id="addExtraCostModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[999] hidden flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+      <h3 class="text-sm font-black text-slate-900">기타 지출 항목 추가</h3>
+      <button onclick="closeAddExtraCostModal()" class="text-slate-400 text-sm">&times;</button>
+    </div>
+    <div class="space-y-3 text-xs sm:text-sm">
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">항목명</label>
+        <input type="text" id="newExtraItem" placeholder="예: 간식비, 문구류" class="w-full p-2.5 border border-slate-200 rounded-xl outline-none font-bold">
+      </div>
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">단가 (원)</label>
+        <input type="number" id="newExtraPrice" value="20000" step="1000" class="w-full p-2.5 border border-slate-200 rounded-xl outline-none font-bold">
+      </div>
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">수량</label>
+        <input type="number" id="newExtraQty" value="1" min="1" class="w-full p-2.5 border border-slate-200 rounded-xl outline-none font-bold">
+      </div>
+    </div>
+    <div class="flex gap-2 pt-2">
+      <button onclick="closeAddExtraCostModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">취소</button>
+      <button onclick="saveAddExtraCostModal()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs">등록 완료</button>
+    </div>
+  </div>
+</div>
 
   
   <!-- HTML 하단 스크립트 불러오기 (순서중요) -->
