@@ -153,20 +153,19 @@ function renderStaffList() {
           <!-- 📌 1. 종사자 이름 글씨 크기 조절 (text-lg sm:text-xl) -->
           <h4 class="font-black text-lg sm:text-xl text-slate-900">${s.name}</h4>
           <!-- 📌 2. 수정 버튼 글씨 크기 조절 (text-xs sm:text-sm) -->
-          <button onclick="editStaff('${s.id}')" class="px-3.5 py-1.5 border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl hover:bg-slate-50 shadow-2xs">수정</button>
+          <button onclick="editStaff('${s.id}')" class="px-3.5 py-1.5 border border-slate-200 text-slate-700 text-sm sm:text-base font-bold rounded-xl hover:bg-slate-50 shadow-2xs">수정</button>
         </div>
         <!-- 📌 3. 연락처 글씨 크기 조절 (text-sm sm:text-base) -->
-        <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-phone text-blue-500"></i> ${s.phone || '미등록'}</p>
+        <p class="text-base sm:text-base text-slate-600"><i class="fa-solid fa-phone text-blue-500"></i> ${s.phone || '미등록'}</p>
         <!-- 📌 4. 입사일 글씨 크기 조절 (text-sm sm:text-base) -->
-        <!-- 💡 [추가 주석] 요청 조건 1번: 보정값 텍스트 노출 안 됨 (UI 제거) -->
-        <p class="text-sm sm:text-base text-slate-600">
+        <p class="text-base sm:text-base text-slate-600">
           <i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'}
         </p>
         <!-- 📌 5. 담당 이용인 목록 글씨 크기 조절 (text-sm sm:text-base) -->
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <strong class="font-black text-slate-900">${monthMatched.join(', ') || '없음'}</strong></p>
         
         <!-- 📌 6. 연차 현황 박스 내 글씨 크기 조절 (text-sm sm:text-base & text-xs sm:text-sm) -->
-        <div class="p-3.5 bg-emerald-50/70 border border-emerald-100 rounded-xl text-sm sm:text-base">
+        <div class="p-3.5 bg-emerald-50/70 border border-emerald-100 rounded-xl text-base sm:text-base">
           <div class="flex justify-between font-extrabold text-emerald-900">
             <span>총 ${cycleTotal}일 | 사용 ${currentCycleUsed}일</span>
             <span class="${remain < 0 ? 'text-rose-600 font-black' : 'text-emerald-700'}">잔여 ${remain}일</span>
