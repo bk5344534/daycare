@@ -9,58 +9,60 @@
 // =========================================================================
 
 // 📌 3-1. 입사일부터 현재까지의 법정 누적 총 발생 연차 안전 계산 (밀려쓰기/당겨쓰기 기준)
-function calcTotalEarnedLeave(hireDateStr) {
-  if (!hireDateStr) return 15;
-  const parts = hireDateStr.split('-');
-  if (parts.length !== 3) return 15;
+// 💡 [추가 주석] 이번 텀(현재 근속 연도)의 법정 부여 연차 및 시작일/만료일 산정 헬퍼 함수
+function calcCurrentCycleLeaveStats(hireDateStr) {
+  if (!hireDateStr) return { cycleTotal: 15, cycleStart: new Date(), cycleEnd: new Date(), expireStr: '미설정' };
   
+  const parts = hireDateStr.split('-');
+  if (parts.length !== 3) return { cycleTotal: 15, cycleStart: new Date(), cycleEnd: new Date(), expireStr: '미설정' };
+
   const hY = parseInt(parts[0], 10);
   const hM = parseInt(parts[1], 10) - 1;
   const hD = parseInt(parts[2], 10);
-  if (isNaN(hY) || isNaN(hM) || isNaN(hD)) return 15;
+  if (isNaN(hY) || isNaN(hM) || isNaN(hD)) return { cycleTotal: 15, cycleStart: new Date(), cycleEnd: new Date(), expireStr: '미설정' };
 
-  const hireDate = new Date(hY, hM, hD);
   const today = new Date();
-  if (today < hireDate) return 0;
+  today.setHours(0,0,0,0);
 
-  // 1. 입사 즉시 1년 차 기본 연차 11일 일괄 부여
-  let totalEarned = 11;
+  // 💡 [추가 주석] 오늘 날짜 기준 이번 텀의 시작일(cycleStart) 및 만료일(cycleEnd: 다음 입사일 전일) 계산
+  let currentCycleYear = today.getFullYear();
+  let thisYearAnniv = new Date(currentCycleYear, hM, hD);
+  
+  if (today < thisYearAnniv) {
+    currentCycleYear -= 1; // 올해 입사일 전이면 이번 텀 시작은 작년 입사일
+  }
+  
+  const cycleStart = new Date(currentCycleYear, hM, hD);
+  const cycleEnd = new Date(currentCycleYear + 1, hM, hD - 1);
 
-  // 2. 2년 차 이상: 매 입사기념일마다 연차 부여 (15개 ~ 최대 25개)
-  const curY = today.getFullYear();
-  for (let y = hY + 1; y <= curY + 1; y++) {
-    const anniv = new Date(y, hM, hD);
-    if (today < anniv) break;
-    
-    const diffYears = y - hY;
-    let annualGrant = 15;
-    if (diffYears >= 3) {
-      annualGrant = Math.min(25, 15 + Math.floor((diffYears - 1) / 2));
-    }
-    totalEarned += annualGrant;
+  // 💡 [추가 주석] 이번 텀 1년 동안 발생하는 단년도 연차 수 (1년 미만 11일, 1~3년 15일, 3~5년 16일 ...)
+  const diffYears = currentCycleYear - hY;
+  let cycleTotal = 15;
+  if (diffYears < 1) {
+    cycleTotal = 11;
+  } else if (diffYears >= 3) {
+    cycleTotal = Math.min(25, 15 + Math.floor((diffYears - 1) / 2));
   }
 
-  return totalEarned;
+  // 💡 [추가 주석] 요청 조건 5번: 만료일 표시 (올해 입사일 지났으면 내년 입사일 전일, 안 지났으면 올해 입사일 전일)
+  const expY = cycleEnd.getFullYear();
+  const expM = String(cycleEnd.getMonth() + 1).padStart(2, '0');
+  const expD = String(cycleEnd.getDate()).padStart(2, '0');
+  const expireStr = `${expY}-${expM}-${expD}`;
+
+  return { cycleTotal, cycleStart, cycleEnd, expireStr, hireYear: hY, hireMonth: hM, hireDay: hD };
+}
+
+// 📌 3-1. (하위 호환 유지) 누적 총 발생 연차 계산 함수
+function calcTotalEarnedLeave(hireDateStr, initialAdjustDays = 0) {
+  const stats = calcCurrentCycleLeaveStats(hireDateStr);
+  return stats.cycleTotal;
 }
 
 // 📌 3-1-B. 기존 통계 호환용 헬퍼 함수 (기존 구조 호환 보장)
 function calcLeaveStats(hireDateStr) {
-  const total = calcTotalEarnedLeave(hireDateStr);
-  let expire = '이월 적용 중';
-  
-  if (hireDateStr) {
-    const parts = hireDateStr.split('-');
-    if (parts.length === 3) {
-      const hM = parseInt(parts[1], 10);
-      const hD = parseInt(parts[2], 10);
-      const tY = _now.getFullYear();
-      const nextH = new Date(tY, hM - 1, hD);
-      const targetY = (_now >= nextH) ? tY + 1 : tY;
-      const expD = new Date(targetY, hM - 1, hD - 1);
-      expire = `${expD.getFullYear()}-${String(expD.getMonth()+1).padStart(2,'0')}-${String(expD.getDate()).padStart(2,'0')}`;
-    }
-  }
-  return { total, expire };
+  const stats = calcCurrentCycleLeaveStats(hireDateStr);
+  return { total: stats.cycleTotal, expire: stats.expireStr };
 }
 
 // 📌 3-2. 특정 종사자의 특정 월(yyyy-mm) 매칭 목록 조회 (하위 호환 및 최근월 Fallback 처리)
@@ -96,17 +98,53 @@ function renderStaffList() {
   }
 
   grid.innerHTML = staff.map(s => {
-    // 📌 보정치(s.initialAdjustDays) 포함 누적 총 발생 연차 계산
-    const totalEarned = calcTotalEarnedLeave(s.hireDate, s.initialAdjustDays);
+    const cycleInfo = calcCurrentCycleLeaveStats(s.hireDate);
+    const adjustDays = Number(s.initialAdjustDays || 0);
 
-    // 📌 반차(0.5일) 및 연차(1일) 전체 누적 사용량 정확 집계
-    const usedCount = (vacationLogs || [])
-      .filter(v => v.staffName === s.name)
+    // 💡 [추가 주석] 요청 조건 2번: 이번 텀 단년도 발생 연차수
+    const cycleTotal = cycleInfo.cycleTotal;
+
+    // 💡 [추가 주석] 요청 조건 3번: 이번 텀 주기 시작일(cycleStart) 이후 사용한 연차 수 집계 (반차 0.5 반영)
+    const currentCycleUsed = (vacationLogs || [])
+      .filter(v => {
+        if (v.staffName !== s.name) return false;
+        const vDate = new Date(v.date);
+        return vDate >= cycleInfo.cycleStart && vDate <= cycleInfo.cycleEnd;
+      })
       .reduce((sum, v) => sum + (v.type === '반차' ? 0.5 : 1), 0);
 
-    // 📌 잔여 연차 (당겨쓰기 마이너스 / 밀려쓰기 이월 자동 반영)
-    const remain = totalEarned - usedCount;
-    const adjustDays = Number(s.initialAdjustDays || 0);
+    // 💡 [추가 주석] 요청 조건 4번: 잔여 연차 계산
+    // 1) 이번 텀 직전까지 발생한 총 법정 연차 계산
+    let priorEarnedTotal = 0;
+    if (s.hireDate) {
+      const hY = cycleInfo.hireYear;
+      const curCycleY = cycleInfo.cycleStart.getFullYear();
+      if (curCycleY > hY) {
+        priorEarnedTotal += 11; // 1년 차 11일
+        for (let y = hY + 1; y < curCycleY; y++) {
+          const dy = y - hY;
+          let grant = 15;
+          if (dy >= 3) grant = Math.min(25, 15 + Math.floor((dy - 1) / 2));
+          priorEarnedTotal += grant;
+        }
+      }
+    }
+
+    // 2) 이번 텀 직전까지 사용한 총 연차 집계
+    const priorUsedTotal = (vacationLogs || [])
+      .filter(v => {
+        if (v.staffName !== s.name) return false;
+        const vDate = new Date(v.date);
+        return vDate < cycleInfo.cycleStart;
+      })
+      .reduce((sum, v) => sum + (v.type === '반차' ? 0.5 : 1), 0);
+
+    // 3) 이월 기초 잔여 = (직전까지 발생 + 보정일수) - 직전까지 사용
+    const baseCarryOver = (priorEarnedTotal + adjustDays) - priorUsedTotal;
+
+    // 4) 최종 잔여 연차 = 이월 기초 잔여 + 이번 텀 발생 - 이번 텀 사용
+    const remain = baseCarryOver + cycleTotal - currentCycleUsed;
+
     const monthMatched = getStaffMatchedUsersForMonth(s, currentYM);
 
     return `
@@ -120,9 +158,9 @@ function renderStaffList() {
         <!-- 📌 3. 연락처 글씨 크기 조절 (text-sm sm:text-base) -->
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-phone text-blue-500"></i> ${s.phone || '미등록'}</p>
         <!-- 📌 4. 입사일 글씨 크기 조절 (text-sm sm:text-base) -->
+        <!-- 💡 [추가 주석] 요청 조건 1번: 보정값 텍스트 노출 안 됨 (UI 제거) -->
         <p class="text-sm sm:text-base text-slate-600">
           <i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'}
-          ${adjustDays !== 0 ? `<span class="text-xs font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md ml-1">(보정 ${adjustDays > 0 ? '+' : ''}${adjustDays}일)</span>` : ''}
         </p>
         <!-- 📌 5. 담당 이용인 목록 글씨 크기 조절 (text-sm sm:text-base) -->
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <strong class="font-black text-slate-900">${monthMatched.join(', ') || '없음'}</strong></p>
@@ -130,10 +168,10 @@ function renderStaffList() {
         <!-- 📌 6. 연차 현황 박스 내 글씨 크기 조절 (text-sm sm:text-base & text-xs sm:text-sm) -->
         <div class="p-3.5 bg-emerald-50/70 border border-emerald-100 rounded-xl text-sm sm:text-base">
           <div class="flex justify-between font-extrabold text-emerald-900">
-            <span>총 ${totalEarned}일 | 사용 ${usedCount}일</span>
+            <span>총 ${cycleTotal}일 | 사용 ${currentCycleUsed}일</span>
             <span class="${remain < 0 ? 'text-rose-600 font-black' : 'text-emerald-700'}">잔여 ${remain}일</span>
           </div>
-          <span class="text-xs sm:text-sm text-slate-500 block mt-1 font-bold">기한: 이월 적용 중</span>
+          <span class="text-xs sm:text-sm text-slate-500 block mt-1 font-bold">기한: ${cycleInfo.expireStr} 까지</span>
         </div>
 
         <!-- 📌 7. 하단 휴가 등록 / 내역 버튼 글씨 크기 조절 (text-xs sm:text-sm) -->
