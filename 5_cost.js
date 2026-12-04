@@ -330,13 +330,26 @@ function savePaidCostModal() {
   renderCostSection();
 }
 
-// 📌 5-8. 기타 지출 신규 등록 팝업 실행 (현재 비용관리 선택월 1일 날짜 자동 매핑)
+// 📌 5-8. 기타 지출 신규 등록 모달 열기 (prompt 대체)
 function openAddExtraCostModal() {
-  const item = prompt('지출 항목명을 입력하세요');
-  if (!item) return;
-  const price = Number(prompt('단가를 입력하세요', '20000'));
-  if (!price) return;
-  const qty = Number(prompt('수량을 입력하세요', '1')) || 1;
+  document.getElementById('newExtraItem').value = '';
+  document.getElementById('newExtraPrice').value = 20000;
+  document.getElementById('newExtraQty').value = 1;
+  document.getElementById('addExtraCostModal').classList.remove('hidden');
+}
+
+// 📌 5-8-B. 기타 지출 신규 등록 모달 닫기
+function closeAddExtraCostModal() {
+  document.getElementById('addExtraCostModal').classList.add('hidden');
+}
+
+// 📌 5-8-C. 기타 지출 신규 등록 저장
+function saveAddExtraCostModal() {
+  const item = document.getElementById('newExtraItem').value.trim();
+  const price = Number(document.getElementById('newExtraPrice').value || 0);
+  const qty = Number(document.getElementById('newExtraQty').value || 1);
+
+  if (!item) return alert('지출 항목명을 입력하세요.');
 
   const dateStr = `${costYear}-${String(costMonth).padStart(2, '0')}-01`;
 
@@ -349,6 +362,7 @@ function openAddExtraCostModal() {
   });
   
   saveAll();
+  closeAddExtraCostModal();
   renderCostSection();
 }
 
@@ -397,10 +411,11 @@ function saveEditExtraCostModal() {
   renderCostSection();
 }
 
-// 📌 5-12. 기타 지출 항목 삭제 처리
-function deleteExtraCostFromModal() {
+// 📌 5-12. 기타 지출 항목 삭제 처리 (커스텀 모달 적용)
+async function deleteExtraCostFromModal() {
   if (!editingExtraCostId) return;
-  if (confirm('해당 지출 내역을 삭제하시겠습니까?')) {
+  const isOk = await showCustomConfirm('해당 지출 내역을 삭제하시겠습니까?');
+  if (isOk) {
     extraCosts = extraCosts.filter(c => c.id !== editingExtraCostId);
     saveAll();
     closeEditExtraCostModal();
