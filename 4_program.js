@@ -6,6 +6,7 @@
 // 2. 그룹(A, B, C) 및 타임슬롯(오전/오후1/오후2)별 프로그램/장소/교사 배정
 // 3. 주차 선택 복사 기능 (과거 3주 ~ 미래 3주)
 // 4. 이용인 개인별 월간 달력 시간표 모달 렌더링
+// 5. 📌 [신규 추가] 월~금 5일 휴일 관리 달력 모달 연동 (체크박스 오작동 방지 및 휴무 사유 등록)
 // =========================================================================
 
 // 📌 4-1. 오프셋(offset) 기반 특정 주차의 년, 월, 주차 번호 및 날짜 배열 계산
@@ -62,6 +63,7 @@ function initScheduleForWeek(offset) {
   if (!weeklySchedules[offset]) {
     weeklySchedules[offset] = Array.from({length: 5}, (_, dayIdx) => ({
       isOffDay: false,
+      offNote: '', // 📌 [신규 추가] 휴일 사유 (예: 크리스마스, 센터 창립기념일 등)
       slots: TIME_SLOTS.map(() => ({
         groups: [
           { id: 'A', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] },
@@ -85,7 +87,7 @@ function changeWeek(dir) {
   renderCostSection();
 }
 
-// 📌 4-4. 요일별 탭 및 휴무 체크박스 렌더링 (상단 요일/날짜 글씨 크기 확대 적용)
+// 📌 4-4. 요일별 탭 렌더링 (📌 [개선] 실수 클릭 유발하던 요일 카드 내 체크박스 제거 & 등록된 휴무/공휴일 사유 배지 표시)
 function renderProgramWeekHeader() {
   const info = getWeekInfo(currentWeekOffset);
   document.getElementById('currentWeekTitle').innerText = info.title;
@@ -101,32 +103,32 @@ function renderProgramWeekHeader() {
 
   container.innerHTML = DAY_NAMES.map((dName, i) => {
     const isOff = currentWeekData?.[i]?.isOffDay || false;
+    const offNote = currentWeekData?.[i]?.offNote || '휴무';
     const isSelected = (i === currentDayIdx);
 
-    let tabBgClass = isSelected ? 'bg-blue-600 text-white font-black shadow-md border-blue-600' : 'bg-white text-slate-800 border-slate-200 hover:border-blue-300 font-bold';
+    // 📌 선택/미선택 및 휴무 여부에 따른 요일 카드 배경 색상 처리
+    let tabBgClass = isSelected 
+      ? (isOff ? 'bg-rose-600 text-white font-black shadow-md border-rose-600' : 'bg-blue-600 text-white font-black shadow-md border-blue-600')
+      : (isOff ? 'bg-rose-50 text-rose-700 border-rose-200 font-bold' : 'bg-white text-slate-800 border-slate-200 hover:border-blue-300 font-bold');
 
     return `
-      <div class="flex flex-col items-center justify-between p-2 sm:p-3 rounded-xl border transition-all ${tabBgClass}">
-        <button onclick="selectDay(${i})" class="w-full text-center focus:outline-none">
-          <!-- 📌 1. 요일 글씨 크기 조절 (text-base sm:text-lg) -->
-          <div class="text-base sm:text-lg font-black leading-tight">${dName}</div>
-          <!-- 📌 2. 날짜 글씨 크기 조절 (text-xs sm:text-sm) -->
-          <div class="text-xs sm:text-sm opacity-90 font-bold mt-0.5">${info.dayDates[i]}</div>
-        </button>
-        <!-- 📌 3. 휴무 체크박스 글씨 크기 조절 (text-xs sm:text-sm) -->
-        <label class="flex items-center justify-center gap-1 text-xs sm:text-sm font-bold ${isSelected ? 'text-white' : 'text-rose-600'} cursor-pointer mt-1.5 w-full border-t ${isSelected ? 'border-blue-400' : 'border-slate-100'} pt-1.5" onclick="event.stopPropagation()">
-          <input type="checkbox" onchange="toggleDayOff(${i}, this.checked)" ${isOff ? 'checked' : ''} class="w-4 h-4 accent-rose-600">
-          <span>휴무</span>
-        </label>
-      </div>
+      <button onclick="selectDay(${i})" class="flex flex-col items-center justify-between p-2 sm:p-3 rounded-xl border transition-all ${tabBgClass} focus:outline-none">
+        <!-- 📌 1. 요일 글씨 크기 조절 (text-base sm:text-lg) -->
+        <div class="text-base sm:text-lg font-black leading-tight">${dName}</div>
+        <!-- 📌 2. 날짜 글씨 크기 조절 (text-xs sm:text-sm) -->
+        <div class="text-xs sm:text-sm opacity-90 font-bold mt-0.5">${info.dayDates[i]}</div>
+        <!-- 📌 3. 휴무 지정 시 휴무 사유(크리스마스 등) 배지 출력 (체크박스 제거) -->
+        ${isOff ? `<div class="mt-1.5 text-[11px] sm:text-xs font-black px-2 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'} truncate max-w-full">${offNote}</div>` : ''}
+      </button>
     `;
   }).join('');
 }
 
-// 📌 4-5. 요일별 센터 휴무 여부 체크 처리
+// 📌 4-5. 요일별 센터 휴무 여부 체크 처리 (휴일 달력 모달 연동 호환 유지)
 function toggleDayOff(dayIdx, checked) {
   initScheduleForWeek(currentWeekOffset);
   weeklySchedules[currentWeekOffset][dayIdx].isOffDay = checked;
+  if (!checked) weeklySchedules[currentWeekOffset][dayIdx].offNote = '';
   saveAll();
   renderProgramWeekHeader();
   renderProgramSchedule();
@@ -171,14 +173,19 @@ function renderProgramSchedule() {
 
   if (!dayData) return;
 
+  // 📌 [개선] 휴무일 선택 시 입력된 휴무 사유(예: 크리스마스, 센터 휴무 등)를 포함하여 안내 카드 출력
   if (dayData.isOffDay) {
+    const offTitle = dayData.offNote ? `${dayData.offNote} (센터 휴무일)` : '센터 휴무일';
     container.innerHTML = `
-      <div class="bg-white rounded-3xl p-12 sm:p-16 border border-slate-200 text-center space-y-3 shadow-sm">
-        <div class="w-16 h-16 bg-rose-50 text-rose-500 rounded-2xl mx-auto flex items-center justify-center text-3xl">
+      <div class="bg-white rounded-3xl p-12 sm:p-16 border border-rose-100 text-center space-y-3 shadow-sm">
+        <div class="w-16 h-16 bg-rose-50 text-rose-500 rounded-2xl mx-auto flex items-center justify-center text-3xl shadow-2xs">
           <i class="fa-solid fa-calendar-minus"></i>
         </div>
-        <h3 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">${dayName}요일 (${weekInfo.dayDates[currentDayIdx]}) 센터 휴무일</h3>
-        <p class="text-sm font-bold text-slate-500">오늘은 휴무일입니다. 모든 프로그램 수업(오전, 오후1, 오후2)이 진행되지 않습니다.</p>
+        <h3 class="text-xl sm:text-2xl font-black text-rose-600 tracking-tight">${dayName}요일 (${weekInfo.dayDates[currentDayIdx]}) - ${offTitle}</h3>
+        <p class="text-sm font-bold text-slate-500">오늘은 휴무일로 지정되어 모든 프로그램 수업(오전, 오후1, 오후2)이 진행되지 않습니다.</p>
+        <button onclick="openHolidayManageModal()" class="mt-2 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-black rounded-xl border border-rose-200">
+          📅 휴일 설정 변경
+        </button>
       </div>
     `;
     return;
@@ -187,7 +194,7 @@ function renderProgramSchedule() {
   TIME_SLOTS.forEach((slot, slotIdx) => {
     const slotData = dayData.slots[slotIdx];
     
-    // 📌 [신규 추가] 1. 해당 시간대(슬롯) 출석 대상 이용인 및 제공인력 전체 집계 (배정완료/미배정 판정용)
+    // 📌 1. 해당 시간대(슬롯) 출석 대상 이용인 및 제공인력 전체 집계 (배정완료/미배정 판정용)
     const attendingStaffSet = new Set();
     const attendingUserSet = new Set();
 
@@ -208,7 +215,7 @@ function renderProgramSchedule() {
     const slotTotalUserCount = attendingUserSet.size;
     const slotTotalTargetSum = slotTotalStaffCount + slotTotalUserCount;
 
-    // 📌 [신규 추가] 2. 그룹 A, B, C에 실제로 배정된 제공인력 및 이용인 집계
+    // 📌 2. 그룹 A, B, C에 실제로 배정된 제공인력 및 이용인 집계
     const assignedStaffSet = new Set();
     const assignedUserSet = new Set();
     let slotTotalUsers = 0;
@@ -231,7 +238,7 @@ function renderProgramSchedule() {
 
     const slotTotalSum = slotTotalUsers + slotTotalStaff;
 
-    // 📌 [신규 추가] 3. 타임슬롯 전체 배정완료 / 미배정 상태 판정 및 배지 HTML 생성
+    // 📌 3. 타임슬롯 전체 배정완료 / 미배정 상태 판정 및 배지 HTML 생성
     let isFullyAssigned = false;
     if (slotTotalTargetSum > 0) {
       const allStaffAssigned = Array.from(attendingStaffSet).every(sName => assignedStaffSet.has(sName));
@@ -250,7 +257,7 @@ function renderProgramSchedule() {
       <div class="text-base sm:text-lg font-black text-slate-800 flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
         <span><i class="fa-regular fa-clock text-blue-600"></i> ${slot.name}</span>
         
-        <!-- 📌 [신규 추가] 배정완료/미배정 배지 및 전체 인원 표시 영역 -->
+        <!-- 배정완료/미배정 배지 및 전체 인원 표시 영역 -->
         <div class="flex items-center gap-2">
           ${statusBadgeHtml}
           <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
@@ -258,7 +265,7 @@ function renderProgramSchedule() {
           </span>
         </div>
       </div>
-      <!-- 📌 모바일 가로모드/PC(sm 이상)에서 3개 카드 가로 나란히 출력되도록 sm:grid-cols-3 수정 -->
+      <!-- 모바일 가로모드/PC(sm 이상)에서 3개 카드 가로 나란히 출력 -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
     `;
 
@@ -279,14 +286,13 @@ function renderProgramSchedule() {
 
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
         
-        // 📌 [수정] 카드 안쪽 패딩(p-1.5 sm:p-2) 및 카드 간 간격(mb-1) 축소
         assignedGroupsHtml += `
           <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-2 shadow-2xs">
             <i class="fa-regular fa-square text-blue-500 font-bold text-xs"></i>
             <div class="flex-1 truncate">
-              <!-- 📌 이용인 이름 글씨 크기 조절 (text-base sm:text-lg) -->
+              <!-- 이용인 이름 글씨 크기 조절 (text-base sm:text-lg) -->
               <strong class="font-black text-slate-900 text-base sm:text-lg">${userText}</strong> 
-              <!-- 📌 제공인력 이름 글씨 크기 조절 (text-sm sm:text-base) -->
+              <!-- 제공인력 이름 글씨 크기 조절 (text-sm sm:text-base) -->
               <span class="text-slate-500 font-medium text-sm sm:text-base">/ ${sName}</span>
             </div>
           </div>
@@ -308,7 +314,6 @@ function renderProgramSchedule() {
 
       const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-sm ml-1">(비용발생)</span>' : '';
       
-      // 📌 [수정] 프로그램 미입력 시 연한 회색(text-slate-400 font-bold) 처리
       const displayProgName = group.name 
         ? `<span class="text-slate-900">${group.name}</span>${paidBadgeText}` 
         : `<span class="text-slate-400 font-bold">(프로그램명 미입력)</span>${paidBadgeText}`;
@@ -320,19 +325,18 @@ function renderProgramSchedule() {
             <div class="flex justify-between items-center mb-2.5 gap-1.5 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="bg-blue-600 text-white text-sm font-black px-2.5 py-1 rounded-lg shadow-2xs">그룹 ${group.id}</span>
-                <!-- 📌 [수정] 개별 카드 인원 표시에서 '합계 ' 문구 제거 -->
                 <span class="text-sm sm:text-base font-extrabold text-slate-800 bg-white/90 border border-slate-200 px-2.5 py-0.5 rounded-md">
                   ${groupUsersCount}/${groupStaffCount} (${groupTotalSum}명)
                 </span>
               </div>
-              <!-- 📌 수정 버튼 글씨 크기 (text-xs sm:text-sm) -->
+              <!-- 수정 버튼 글씨 크기 (text-xs sm:text-sm) -->
               <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-3 py-1 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-lg shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
             </div>
 
-            <!-- 📌 프로그램명 글씨 크기 조절 (text-lg sm:text-xl) 및 미입력 색상 변경 적용 -->
+            <!-- 프로그램명 글씨 크기 조절 (text-lg sm:text-xl) -->
             <h4 class="font-black text-lg sm:text-xl mb-1.5 truncate">${displayProgName}</h4>
             
-            <!-- 📌 장소 글씨 크기 조절 (text-base sm:text-lg) -->
+            <!-- 장소 글씨 크기 조절 (text-base sm:text-lg) -->
             <div class="flex items-center gap-2 mb-3">
               <span class="text-base sm:text-lg text-slate-700 font-bold truncate"><i class="fa-solid fa-location-dot text-rose-500"></i> ${group.loc || '장소미정'}</span>
               <span class="${locBadgeClass} text-xs sm:text-sm font-extrabold px-2.5 py-0.5 rounded-md">${locType}</span>
@@ -638,6 +642,7 @@ function renderUserTimetableCalendar() {
 
     const dayData = targetWeekKey !== null ? weeklySchedules[targetWeekKey]?.[targetDayIdx] : null;
     const isOff = dayData?.isOffDay || false;
+    const offNote = dayData?.offNote || '';
     const slotProgNames = ['-', '-', '-'];
 
     if (dayData && !isOff) {
@@ -676,7 +681,7 @@ function renderUserTimetableCalendar() {
       dayCard.innerHTML = `
         <div class="flex justify-between items-center mb-1">
           <span class="font-black text-xs sm:text-sm text-rose-600">${day}일</span>
-          <span class="text-[10px] font-extrabold text-rose-500 bg-rose-100 px-1.5 py-0.5 rounded">휴무</span>
+          <span class="text-[10px] font-extrabold text-rose-500 bg-rose-100 px-1.5 py-0.5 rounded truncate max-w-[60px]">${offNote || '휴무'}</span>
         </div>
         <div class="flex-1 flex items-center justify-center text-xs font-bold text-rose-400">수업 없음</div>
       `;
@@ -700,4 +705,167 @@ function renderUserTimetableCalendar() {
 // 📌 4-21. 이용인별 월간 시간표 모달창 닫기
 function closeUserTimetableModal() {
   document.getElementById('userTimetableModal').classList.add('hidden');
+}
+
+// =========================================================================
+// 📌 4-22 ~ 4-27. [신규 추가] 휴일 관리 모달 연동 전역 변수 및 컨트롤러 함수들
+// =========================================================================
+
+// 📌 4-22. 휴일 달력 모달 전역 상태 변수 (연도/월)
+let holYear = _now.getFullYear();
+let holMonth = _now.getMonth() + 1;
+
+// 📌 4-23. 휴일 관리 모달창 열기
+function openHolidayManageModal() {
+  holYear = _now.getFullYear();
+  holMonth = _now.getMonth() + 1;
+  renderHolidayCalendar();
+  document.getElementById('holidayManageModal').classList.remove('hidden');
+}
+
+// 📌 4-24. 휴일 관리 모달창 닫기
+function closeHolidayManageModal() {
+  document.getElementById('holidayManageModal').classList.add('hidden');
+}
+
+// 📌 4-25. 휴일 달력 월 변경 (이전달 / 다음달)
+function changeHolidayMonth(dir) {
+  holMonth += dir;
+  if (holMonth < 1) { holMonth = 12; holYear--; }
+  else if (holMonth > 12) { holMonth = 1; holYear++; }
+  renderHolidayCalendar();
+}
+
+// 📌 4-26. 월~금 5일 휴일 관리 달력 렌더링 (날짜별 체크박스 및 사유 입력창 생성)
+function renderHolidayCalendar() {
+  document.getElementById('holidayMonthTitle').innerText = `${holYear}년 ${holMonth}월`;
+  const container = document.getElementById('holidayCalendarGrid');
+  if (!container) return;
+
+  container.innerHTML = '';
+
+  const firstDay = new Date(holYear, holMonth - 1, 1);
+  const lastDay = new Date(holYear, holMonth, 0);
+  const totalDays = lastDay.getDate();
+
+  let firstDayOfWeek = firstDay.getDay();
+  let emptyCells = 0;
+  if (firstDayOfWeek >= 1 && firstDayOfWeek <= 5) {
+    emptyCells = firstDayOfWeek - 1;
+  } else if (firstDayOfWeek === 0) {
+    emptyCells = 1;
+  }
+
+  // 월 시작 전 빈 칸 채우기
+  for (let i = 0; i < emptyCells; i++) {
+    const emptyDiv = document.createElement('div');
+    emptyDiv.className = "bg-slate-50/50 border border-slate-100 rounded-xl p-2 min-h-[85px]";
+    container.appendChild(emptyDiv);
+  }
+
+  for (let day = 1; day <= totalDays; day++) {
+    const curDate = new Date(holYear, holMonth - 1, day);
+    const dayOfWeek = curDate.getDay();
+
+    if (dayOfWeek === 0 || dayOfWeek === 6) continue; // 토요일(6), 일요일(0) 제외
+
+    const dateStr = `${holYear}-${String(holMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    
+    // weeklySchedules 데이터에서 특정 날짜의 주차 키 및 요일 인덱스 탐색
+    let targetWeekKey = null;
+    let targetDayIdx = -1;
+
+    Object.keys(weeklySchedules).forEach(wKey => {
+      const wInfo = getWeekInfo(Number(wKey));
+      const idx = wInfo.dayFullDates.indexOf(dateStr);
+      if (idx !== -1) {
+        targetWeekKey = wKey;
+        targetDayIdx = idx;
+      }
+    });
+
+    let isOff = false;
+    let offNote = '';
+
+    if (targetWeekKey !== null && targetDayIdx !== -1) {
+      const dayData = weeklySchedules[targetWeekKey]?.[targetDayIdx];
+      if (dayData) {
+        isOff = !!dayData.isOffDay;
+        offNote = dayData.offNote || '';
+      }
+    }
+
+    const card = document.createElement('div');
+    card.className = `border rounded-xl p-2 min-h-[85px] flex flex-col justify-between transition-all ${
+      isOff ? 'bg-rose-50/90 border-rose-300 shadow-2xs' : 'bg-white border-slate-200'
+    }`;
+
+    card.innerHTML = `
+      <div class="flex justify-between items-center">
+        <span class="font-black text-xs ${isOff ? 'text-rose-700' : 'text-slate-800'}">${day}일</span>
+        <label class="flex items-center gap-1 cursor-pointer text-[11px] font-bold ${isOff ? 'text-rose-600' : 'text-slate-400'}">
+          <input type="checkbox" ${isOff ? 'checked' : ''} onchange="toggleHolidayDate('${dateStr}', this.checked)" class="w-3.5 h-3.5 accent-rose-600">
+          휴무
+        </label>
+      </div>
+      <div class="mt-1">
+        ${isOff ? `
+          <input type="text" value="${offNote}" placeholder="휴일명 (예: 크리스마스)" 
+                 onchange="updateHolidayNote('${dateStr}', this.value)"
+                 class="w-full text-xs p-1 border border-rose-200 rounded-lg bg-white font-bold text-rose-800 outline-none focus:ring-1 focus:ring-rose-400">
+        ` : `<span class="text-[11px] text-slate-300 font-bold block text-center py-1">정상 운영</span>`}
+      </div>
+    `;
+
+    container.appendChild(card);
+  }
+}
+
+// 📌 4-27. 특정 날짜의 휴무 체크 여부 토글 및 주차 데이터 자동 초기화/동기화
+function toggleHolidayDate(dateStr, checked) {
+  let targetWeekKey = null;
+  let targetDayIdx = -1;
+
+  Object.keys(weeklySchedules).forEach(wKey => {
+    const wInfo = getWeekInfo(Number(wKey));
+    const idx = wInfo.dayFullDates.indexOf(dateStr);
+    if (idx !== -1) {
+      targetWeekKey = wKey;
+      targetDayIdx = idx;
+    }
+  });
+
+  // 해당 날짜가 아직 weeklySchedules에 생성되어 있지 않은 경우 오프셋 계산 후 주차 초기화
+  if (targetWeekKey === null || targetDayIdx === -1) {
+    const d = new Date(dateStr);
+    const diffDays = Math.round((d - _thisMonday) / (24 * 60 * 60 * 1000));
+    const offset = Math.floor(diffDays / 7) + currentWeekOffset;
+    initScheduleForWeek(offset);
+    
+    const wInfo = getWeekInfo(offset);
+    targetWeekKey = offset;
+    targetDayIdx = wInfo.dayFullDates.indexOf(dateStr);
+  }
+
+  if (targetWeekKey !== null && targetDayIdx !== -1) {
+    weeklySchedules[targetWeekKey][targetDayIdx].isOffDay = checked;
+    if (!checked) weeklySchedules[targetWeekKey][targetDayIdx].offNote = '';
+    saveAll();
+    renderHolidayCalendar();
+    renderProgramSchedule();
+    renderCostSection();
+  }
+}
+
+// 📌 4-28. 특정 날짜의 휴일 사유 (예: 크리스마스, 설날, 창립기념일 등) 텍스트 업데이트 및 저장
+function updateHolidayNote(dateStr, noteText) {
+  Object.keys(weeklySchedules).forEach(wKey => {
+    const wInfo = getWeekInfo(Number(wKey));
+    const idx = wInfo.dayFullDates.indexOf(dateStr);
+    if (idx !== -1) {
+      weeklySchedules[wKey][idx].offNote = noteText.trim();
+    }
+  });
+  saveAll();
+  renderProgramSchedule();
 }
