@@ -8,113 +8,50 @@
 // 4. 종사자별 담당 이용인 매칭 토글 기능 (1인당 최대 3명)
 // =========================================================================
 
-// 📌 3-1. 입사일부터 현재까지 발생한 누적 법정 연차 총합 계산 (이월/누적 무한루프 방지 안전코드 적용)
-function calcTotalEarnedLeave(hireDateStr) {
-  if (!hireDateStr) return 15;
+// 📌 3-1. 입사일 기준 발생 연차 및 사용 만료일 계산 (입사일 전일까지 정확히 계산되도록 수정)
+function calcLeaveStats(hireDateStr) {
+  if (!hireDateStr) return { total: 15, expire: '2028-01-01' };
   
+  // 입사일 날짜 파싱
   const parts = hireDateStr.split('-');
-  if (parts.length !== 3) return 15;
+  if (parts.length !== 3) return { total: 15, expire: '미설정' };
   
   const hireYear = parseInt(parts[0], 10);
-  const hireMonth = parseInt(parts[1], 10) - 1; // 0-based month (0=1월, 11=12월)
+  const hireMonth = parseInt(parts[1], 10);
   const hireDay = parseInt(parts[2], 10);
 
-  if (isNaN(hireYear) || isNaN(hireMonth) || isNaN(hireDay)) return 15;
-
-  const hireDate = new Date(hireYear, hireMonth, hireDay);
   const today = new Date();
-  
-  if (today < hireDate) return 0;
-
-  let totalEarned = 0;
-
-  // 1. 입사 1년 차 월차 발생 (입사 후 11개월간 매월 입사일마다 1개씩 생성, 최대 11개)
-  for (let m = 1; m <= 11; m++) {
-    const mCheck = new Date(hireYear, hireMonth + m, hireDay);
-    if (today >= mCheck) {
-      totalEarned += 1;
-    }
-  }
-
-  // 2. 2년 차 이상 매 입사일마다 연차 발생 (15개 ~ 최대 25개)
   const currentYear = today.getFullYear();
   
-  // 무한 루프 방지를 위해 입사 익년부터 현재 연도까지만 안전하게 반복 실행
-  for (let checkYear = hireYear + 1; checkYear <= currentYear + 1; checkYear++) {
-    const anniversary = new Date(checkYear, hireMonth, hireDay);
-    if (today < anniversary) break; // 아직 올해 입사일이 안 지났으면 탈출
-    
-    const diffYears = checkYear - hireYear; // 근속 연수
-    
-    let annualGrant = 15;
-    if (diffYears >= 3) {
-      annualGrant = Math.min(25, 15 + Math.floor((diffYears - 1) / 2));
-    }
-    
-    totalEarned += annualGrant;
+  // 근속 연수 계산
+  const diffYears = currentYear - hireYear;
+  let total = 15;
+  if (diffYears < 1) total = 11;
+  else if (diffYears < 3) total = 15;
+  else if (diffYears < 5) total = 16;
+  else total = Math.min(25, 16 + Math.floor((diffYears - 3) / 2));
+
+  // 📌 만료일 계산: 올해 입사일 전일 기준 (올해 입사일 지났으면 내년 입사일 전일)
+  let targetYear = currentYear;
+  const thisYearHireDate = new Date(currentYear, hireMonth - 1, hireDay);
+  
+  // 오늘 날짜가 올해 입사일 이상이면 다음 주기(내년 입사일 전일)로 설정
+  if (today >= thisYearHireDate) {
+    targetYear += 1;
   }
-
-  return totalEarned;
-}
-
-// 📌 3-1-2. 종사자 목록 및 누적 연차 현황 렌더링
-function renderStaffList() {
-  const container = document.getElementById('staffListContainer');
-  if (!container) return;
-
-  if (!staff || staff.length === 0) {
-    container.innerHTML = `<div class="p-8 text-center text-slate-400 font-bold text-sm">등록된 제공인력이 없습니다.</div>`;
-    return;
-  }
-
-  container.innerHTML = staff.map(s => {
-    // 1. 입사일부터 현재까지의 총 발생 연차 누적
-    const totalEarned = calcTotalEarnedLeave(s.hireDate);
-
-    // 2. 해당 종사자가 사용한 전체 연차 누적 (전체 집계)
-    const totalUsed = (vacationLogs || [])
-      .filter(v => v.staffName === s.name)
-      .reduce((sum, v) => sum + (v.type === '반차' ? 0.5 : 1), 0);
-
-    // 3. 잔여 연차 (이월 및 당겨쓰기 마이너스 누적 반영)
-    const remain = totalEarned - totalUsed;
-
-    return `
-      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-col justify-between space-y-3">
-        <div class="flex justify-between items-start">
-          <div>
-            <span class="text-xs font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">${s.role || '제공인력'}</span>
-            <h4 class="text-base sm:text-lg font-black text-slate-900 mt-1">${s.name}</h4>
-            <p class="text-xs font-bold text-slate-400">입사일: ${s.hireDate || '미입력'}</p>
-          </div>
-          <div class="flex gap-1">
-            <button onclick="openVacationModal('${s.name}')" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs rounded-lg border border-emerald-200">
-              + 휴가등록
-            </button>
-            <button onclick="openVacationHistoryModal('${s.name}')" class="px-2.5 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold text-xs rounded-lg border border-slate-200">
-              내역
-            </button>
-          </div>
-        </div>
-
-        <!-- 연차 통계 카드 (누적 발생 / 누적 사용 / 잔여 연차) -->
-        <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-center">
-          <div>
-            <span class="block text-[11px] font-bold text-slate-400">총 발생</span>
-            <strong class="text-xs sm:text-sm font-black text-slate-700">${totalEarned}개</strong>
-          </div>
-          <div>
-            <span class="block text-[11px] font-bold text-slate-400">총 사용</span>
-            <strong class="text-xs sm:text-sm font-black text-slate-700">${totalUsed}개</strong>
-          </div>
-          <div>
-            <span class="block text-[11px] font-bold text-slate-400">잔여 연차</span>
-            <strong class="text-xs sm:text-sm font-black ${remain < 0 ? 'text-rose-600' : 'text-emerald-600'}">${remain}개</strong>
-          </div>
-        </div>
-      </div>
-    `;
-  }).join('');
+  
+  // 📌 자바스크립트 Date 객체에서 day에 0을 넣으면 '전달 마지막 날(입사일 전일)'이 정확히 계산됩니다.
+  // 예: new Date(2027, 8, 0) -> 9월 1일의 전일인 8월 31일
+  // 예: new Date(2027, 0, 0) -> 1월 1일의 전일인 12월 31일
+  const expDate = new Date(targetYear, hireMonth - 1, hireDay - 1);
+  
+  const expY = expDate.getFullYear();
+  const expM = String(expDate.getMonth() + 1).padStart(2, '0');
+  const expD = String(expDate.getDate()).padStart(2, '0');
+  
+  const expire = `${expY}-${expM}-${expD}`;
+  
+  return { total, expire };
 }
 
 // 📌 3-2. 특정 종사자의 특정 월(yyyy-mm) 매칭 목록 조회 (하위 호환 및 최근월 Fallback 처리)
