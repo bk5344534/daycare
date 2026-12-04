@@ -238,35 +238,27 @@ function closeCustomConfirm(result) {
 }
 
 
-// 📌 1-18. 종사자 연차 수동 보정 설정 
-if (staff && staff.length > 0) {
-  
-  // 이선희 선생님: 11+15+15=41일 차감
-  const target1 = staff.find(s => s.name === '이선희');
-  if (target1) target1.initialAdjustDays = -41;
+// 📌 1-18. 종사자 연차 수동 보정 설정 함수
+function applyStaffLeaveAdjustments() {
+  if (!staff || staff.length === 0) return;
 
-  // 최효종 선생님: 11+15+15=41일 차감
-  const target2 = staff.find(s => s.name === '최효종');
-  if (target2) target2.initialAdjustDays = -41;
+  // 보정이 필요한 종사자 이름과 차감/추가일수 맵
+  const adjustMap = {
+    '이선희': -41, // 11+15+15=41일 차감
+    '최효종': -41, // 11+15+15=41일 차감
+    '박민지': -41, // 11+15+15=41일 차감
+    '양은희': -26, // 11+15=26일 차감
+    '김선희': -12, // 11일 차감 + 1일 당겨씀 = 12일 차감
+    '정현진': -11, // 11일 차감
+    '문경원': -10  // 11일 차감 - 1일 밀려씀 = 10일 차감
+  };
 
-  // 박민지 선생님: 11+15+15=41일 차감
-  const target3 = staff.find(s => s.name === '박민지');
-  if (target3) target3.initialAdjustDays = -41;
-
-  // 양은희 선생님: 11+15=26일 차감
-  const target3 = staff.find(s => s.name === '양은희');
-  if (target3) target3.initialAdjustDays = -26;
-
-  // 김선희 선생님: 12일 차감, 11일 차감인데 1일 당겨씀
-  const target3 = staff.find(s => s.name === '김선희');
-  if (target3) target3.initialAdjustDays = -12;
-
-  // 정현진 선생님: 11일 차감
-  const target3 = staff.find(s => s.name === '정현진');
-  if (target3) target3.initialAdjustDays = -11;
-
-  // 문경원 선생님: 10일 차감, 11일 차감인데 1일 밀려씀 
-  const target3 = staff.find(s => s.name === '문경원');
-  if (target3) target3.initialAdjustDays = -10;
-  
+  staff.forEach(s => {
+    if (adjustMap[s.name] !== undefined) {
+      s.initialAdjustDays = adjustMap[s.name];
+    }
+  });
 }
+
+// 초기 로드 시 1회 실행
+applyStaffLeaveAdjustments();
