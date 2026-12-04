@@ -431,7 +431,7 @@
     </div>
   </div>
 
-  <!-- 📌 MODAL 3: VACATION REGISTER (종사자 연차 / 휴가 등록 팝업) -->
+<!-- 📌 MODAL 3: VACATION REGISTER (종사자 연차 / 휴가 등록 팝업) -->
   <div id="vacationRegisterModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl border border-slate-100 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -441,7 +441,9 @@
       <div class="space-y-3 text-xs sm:text-sm">
         <div>
           <label class="block font-bold text-slate-700 mb-1">날짜</label>
-          <input type="text" id="vacDate" placeholder="YYYY-MM-DD" class="w-full p-2.5 border border-slate-200 rounded-xl outline-none font-bold">
+          <!-- 📌 [수정] type="text"를 type="date"로 변경하여 달력 피커(Calendar Picker) 팝업 제공 -->
+          <!-- 📌 [추가] cursor-pointer 및 focus:border-emerald-500 적용으로 달력 선택 시 시각 효과 개선 -->
+          <input type="date" id="vacDate" class="w-full p-2.5 border border-slate-200 rounded-xl outline-none font-bold text-slate-800 cursor-pointer focus:border-emerald-500">
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">휴가 구분</label>
