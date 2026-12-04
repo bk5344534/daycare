@@ -1,1 +1,219 @@
+// =========================================================================
+// [1번 모듈] 환경 설정, 글로벌 데이터 상태 & 파이어베이스 동기화
+// =========================================================================
+// 💡 모듈 역할:
+// 1. Firebase 데이터베이스 연동 및 데이터 실시간 저장/로드
+// 2. LocalStorage 데이터 동기화 및 핀 번호/관리자 암호 보안 관리
+// 3. 앱 전역 데이터 배열(users, staff, schedules 등) 초기 세팅
+// 4. 화면 전환(Tab) 및 연동 배지 UI 업데이트
+// =========================================================================
 
+// 📌 1-1. Firebase 데이터베이스 설정 정보
+const firebaseConfig = {
+  apiKey: "AIzaSyDa3GhpCBYBDtzg73WZHQSwzKbHFasldJk",
+  authDomain: "daycare-app-fdce7.firebaseapp.com",
+  databaseURL: "https://daycare-app-fdce7-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "daycare-app-fdce7",  
+  storageBucket: "daycare-app-fdce7.firebasestorage.app",
+  messagingSenderId: "933257027604",
+  appId: "1:933257027604:web:27a91efec758e42cffc701"
+};
+
+let firebaseDb = null;
+let isFirebaseConnected = false;
+let isDataLoadedFromFirebase = false;
+
+// 📌 1-2. 시스템 PIN 및 관리자 암호 로컬스토리지 로드
+let systemPin = localStorage.getItem('center_pin_code') || '1234';
+let adminPass = localStorage.getItem('center_admin_pass') || '2356';
+
+// 📌 1-3. 주요 핵심 전역 데이터 배열 및 객체 초기화
+let users = JSON.parse(localStorage.getItem('center_users')) || [];
+let staff = JSON.parse(localStorage.getItem('center_staff')) || [];
+let vacationLogs = JSON.parse(localStorage.getItem('center_vacations')) || [];
+let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs')) || {};
+let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
+let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
+
+// 📌 1-4. Firebase 실시간 데이터베이스 초기화 및 자동 리스너(on) 연결
+try {
+  if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+    firebase.initializeApp(firebaseConfig);
+    firebaseDb = firebase.database();
+    isFirebaseConnected = true;
+
+    firebaseDb.ref('daycare_center_data').on('value', (snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        if (data.users) users = data.users;
+        if (data.staff) staff = data.staff;
+        if (data.vacationLogs) vacationLogs = data.vacationLogs;
+        if (data.paidProgramConfigs) paidProgramConfigs = data.paidProgramConfigs;
+        if (data.extraCosts) extraCosts = data.extraCosts;
+        if (data.weeklySchedules) weeklySchedules = data.weeklySchedules;
+        if (data.systemPin) systemPin = data.systemPin;
+        if (data.adminPass) adminPass = data.adminPass;
+        
+        localStorage.setItem('center_users', JSON.stringify(users));
+        localStorage.setItem('center_staff', JSON.stringify(staff));
+        localStorage.setItem('center_vacations', JSON.stringify(vacationLogs));
+        localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
+        localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
+        localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
+        localStorage.setItem('center_pin_code', systemPin);
+        localStorage.setItem('center_admin_pass', adminPass);
+      }
+
+      isDataLoadedFromFirebase = true;
+      updateSyncBadgeUI();
+      initScheduleForWeek(currentWeekOffset);
+      renderAllScreens();
+    });
+  }
+} catch (err) {
+  console.warn("Firebase Local Fallback Active", err);
+}
+
+// 📌 1-5. PIN 입력창 4자리 자동 감지 후 검증 실행
+function checkPinAuto(e) { if (document.getElementById('pinInput').value.length === 4) verifyPin(); }
+
+// 📌 1-6. 입력한 PIN 번호 일치 여부 검증 및 앱 잠금 해제
+function verifyPin() {
+  const input = document.getElementById('pinInput').value;
+  if (input === systemPin) {
+    document.getElementById('pinLockScreen').classList.add('hidden');
+    document.getElementById('appContent').classList.remove('hidden');
+    document.getElementById('pinErrorMsg').classList.add('hidden');
+  } else {
+    document.getElementById('pinErrorMsg').classList.remove('hidden');
+  }
+}
+
+// 📌 1-7. 앱 즉시 잠금 처리
+function lockApp() {
+  document.getElementById('pinInput').value = '';
+  document.getElementById('pinLockScreen').classList.remove('hidden');
+  document.getElementById('appContent').classList.add('hidden');
+}
+
+// 📌 1-8. PIN 번호 변경 모달 열기
+function openChangePinModal() {
+  document.getElementById('adminPassInput').value = '';
+  document.getElementById('newPinInput').value = '';
+  document.getElementById('changePinModal').classList.remove('hidden');
+}
+
+// 📌 1-9. PIN 번호 변경 모달 닫기
+function closeChangePinModal() { document.getElementById('changePinModal').classList.add('hidden'); }
+
+// 📌 1-10. 관리자 암호 확인 후 새 PIN 번호 저장
+function saveNewPin() {
+  const adminInput = document.getElementById('adminPassInput').value;
+  const nextPin = document.getElementById('newPinInput').value;
+  if (adminInput !== adminPass) { alert('관리자 비밀번호가 올바르지 않습니다.'); return; }
+  if (nextPin.length !== 4 || isNaN(nextPin)) { alert('새 PIN 번호는 4자리 숫자여야 합니다.'); return; }
+  systemPin = nextPin;
+  localStorage.setItem('center_pin_code', nextPin);
+  saveAll();
+  alert(`PIN 번호가 성공적으로 변경되었습니다.`);
+  closeChangePinModal();
+}
+
+let userFilter = 'active';
+
+const _now = new Date();
+let calYear = _now.getFullYear(), calMonth = _now.getMonth() + 1;
+let costYear = _now.getFullYear(), costMonth = _now.getMonth() + 1;
+
+// 📌 1-11. 주차 산정을 위한 기준월요일(BASE_MONDAY) 기준 앵커 계산
+const BASE_MONDAY = new Date(2027, 0, 4); 
+const _todayDay = _now.getDay(); 
+const _diffToMon = (_todayDay === 0 ? -6 : 1 - _todayDay);
+const _thisMonday = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate() + _diffToMon);
+_thisMonday.setHours(0,0,0,0);
+const _anchorMon = new Date(BASE_MONDAY);
+_anchorMon.setHours(0,0,0,0);
+
+let currentWeekOffset = Math.round((_thisMonday - _anchorMon) / (7 * 24 * 60 * 60 * 1000));
+let currentDayIdx = (_todayDay >= 1 && _todayDay <= 5) ? (_todayDay - 1) : 0;
+
+const TIME_SLOTS = [
+  { id: 'T1', name: '10:00 ~ 12:00 (오전)', key: '오전' },
+  { id: 'T2', name: '13:00 ~ 15:00 (오후1)', key: '오후1' },
+  { id: 'T3', name: '15:00 ~ 17:00 (오후2)', key: '오후2' }
+];
+const DAY_NAMES = ['월', '화', '수', '목', '금'];
+
+// 📌 1-12. DOM 로드 완료 시 초기 화면 렌더링 호출
+window.addEventListener('DOMContentLoaded', () => {
+  updateSyncBadgeUI();
+  switchMainTab('program'); // 로그인/접속 시 프로그램 탭 선택 및 파란 박스 적용
+  if (!isFirebaseConnected) {
+    initScheduleForWeek(currentWeekOffset);
+    renderAllScreens();
+  }
+});
+
+// 📌 1-13. 애플리케이션 내 모든 탭 화면 일괄 렌더링
+function renderAllScreens() {
+  renderUsersList();
+  renderStaffList();
+  renderVacationCalendar();
+  renderProgramSchedule();
+  renderCostSection();
+  if (typeof selectDay === 'function') selectDay(currentDayIdx);
+}
+
+// 📌 1-14. 상단 네트워크 배지 UI (🟢 연동 / 🟡 로컬) 업데이트
+function updateSyncBadgeUI() {
+  const badge = document.getElementById('syncBadge');
+  const text = document.getElementById('syncBadgeText');
+  if (isFirebaseConnected) {
+    badge.className = "bg-emerald-400 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
+    text.innerText = "🟢 연동";
+  } else {
+    badge.className = "bg-amber-300 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
+    text.innerText = "🟡 로컬";
+  }
+}
+
+// 📌 1-15. 로컬스토리지 및 파이어베이스 데이터 전체 저장
+function saveAll() {
+  localStorage.setItem('center_users', JSON.stringify(users));
+  localStorage.setItem('center_staff', JSON.stringify(staff));
+  localStorage.setItem('center_vacations', JSON.stringify(vacationLogs));
+  localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
+  localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
+  localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
+  localStorage.setItem('center_admin_pass', adminPass);
+
+  if (firebaseDb) {
+    firebaseDb.ref('daycare_center_data').set({
+      users, staff, vacationLogs, paidProgramConfigs, extraCosts, weeklySchedules, systemPin, adminPass,
+      lastUpdated: Date.now()
+    });
+  }
+}
+
+// 📌 1-16. 메인 네비게이션 탭 전환 처리 (선택 탭 파란색 박스 강조)
+function switchMainTab(tabName) {
+  // 1. 모든 섹션 숨김 처리
+  document.querySelectorAll('.main-section').forEach(el => el.classList.add('hidden'));
+  
+  // 2. 모든 네비게이션 버튼 스타일 초기화 (파란 박스 제거)
+  document.querySelectorAll('nav button').forEach(btn => {
+    btn.classList.remove('active-tab');
+    btn.classList.add('text-slate-600');
+  });
+
+  // 3. 선택한 섹션 표시
+  const targetSection = document.getElementById(`section-${tabName}`);
+  if (targetSection) targetSection.classList.remove('hidden');
+
+  // 4. 선택한 버튼 파란색 박스(active-tab) 활성화
+  const activeBtn = document.getElementById(`mainTab-${tabName}`);
+  if (activeBtn) {
+    activeBtn.classList.add('active-tab');
+    activeBtn.classList.remove('text-slate-600');
+  }
+}
