@@ -275,9 +275,10 @@ function openVacationHistoryModal(sName) {
 // 📌 3-15. 휴가 내역 모달창 닫기
 function closeVacationHistoryModal() { document.getElementById('vacationHistoryModal').classList.add('hidden'); }
 
-// 📌 3-16. 휴가 내역 취소 및 삭제
-function cancelVacation(vId) {
-  if (confirm('해당 휴가 등록을 취소하시겠습니까?')) {
+// 📌 3-16. 휴가 내역 취소 및 삭제 (커스텀 모달 적용)
+async function cancelVacation(vId) {
+  const isOk = await showCustomConfirm('해당 휴가 등록을 취소하시겠습니까?');
+  if (isOk) {
     vacationLogs = vacationLogs.filter(v => v.id !== vId);
     saveAll();
     openVacationHistoryModal(curVacStaffName);
