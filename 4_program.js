@@ -58,23 +58,36 @@ function getWeekInfo(offset) {
   };
 }
 
-// 📌 4-2. 지정한 주차의 시간표 데이터가 없을 경우 기본 템플릿 구조 생성
+// 📌 4-2. 지정한 주차의 시간표 데이터가 없을 경우 기본 템플릿 구조 생성 (그룹 D 추가)
 function initScheduleForWeek(offset) {
   if (!weeklySchedules[offset]) {
     weeklySchedules[offset] = Array.from({length: 5}, (_, dayIdx) => ({
       isOffDay: false,
-      offNote: '', // 📌 [신규 추가] 휴일 사유 (예: 크리스마스, 센터 창립기념일 등)
+      offNote: '',
       slots: TIME_SLOTS.map(() => ({
         groups: [
           { id: 'A', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] },
           { id: 'B', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] },
-          { id: 'C', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] }
+          { id: 'C', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] },
+          // 📌 [신규 추가] 동일 시간대 4개 그룹 지원을 위한 그룹 D 생성
+          { id: 'D', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] }
         ]
       }))
     }));
     if (isDataLoadedFromFirebase || !isFirebaseConnected) {
       saveAll();
     }
+  } else {
+    // 📌 [기존 데이터 호환] 이미 생성된 기존 데이터에 그룹 D가 없는 경우 자동으로 그룹 D 보강
+    weeklySchedules[offset].forEach(day => {
+      if (day.slots) {
+        day.slots.forEach(slot => {
+          if (slot.groups && slot.groups.length === 3) {
+            slot.groups.push({ id: 'D', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] });
+          }
+        });
+      }
+    });
   }
 }
 
@@ -254,11 +267,10 @@ function renderProgramSchedule() {
     const slotEl = document.createElement('div');
     slotEl.className = "bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3";
 
-    let html = `
+let html = `
       <div class="text-base sm:text-lg font-black text-slate-800 flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
         <span><i class="fa-regular fa-clock text-blue-600"></i> ${slot.name}</span>
         
-        <!-- 배정완료/미배정 배지 및 전체 인원 표시 영역 -->
         <div class="flex items-center gap-2">
           ${statusBadgeHtml}
           <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
@@ -266,8 +278,8 @@ function renderProgramSchedule() {
           </span>
         </div>
       </div>
-      <!-- 모바일 가로모드/PC(sm 이상)에서 3개 카드 가로 나란히 출력 -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+      <!-- 📌 [수정] 4개 그룹 카드가 화면에 맞춰 나란히 배치되도록 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 로 수정 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
     `;
 
     slotData.groups.forEach((group, gIdx) => {
