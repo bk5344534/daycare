@@ -745,8 +745,14 @@
       </div>
     </div>
   </div>
-
-  <!-- 메인 애플리케이션 스크립트 파일 연결 -->
-  <script src="app.js"></script>
+ 
+  <!-- HTML 하단 스크립트 불러오기 (순서중요) -->
+  <script src="1_config.js"></script>
+  <script src="2_users.js"></script>
+  <script src="3_staff.js"></script>
+  <script src="4_program.js"></script>
+  <script src="5_cost.js"></script>
+  <script src="6_modals.js"></script>
+  
 </body>
 </html>
