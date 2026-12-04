@@ -191,20 +191,16 @@ function saveAll() {
 
 // 📌 1-16. 메인 네비게이션 탭 전환 처리 (선택 탭 파란색 박스 강조)
 function switchMainTab(tabName) {
-  // 1. 모든 섹션 숨김 처리
   document.querySelectorAll('.main-section').forEach(el => el.classList.add('hidden'));
   
-  // 2. 모든 네비게이션 버튼 스타일 초기화 (파란 박스 제거)
   document.querySelectorAll('nav button').forEach(btn => {
     btn.classList.remove('active-tab');
     btn.classList.add('text-slate-600');
   });
 
-  // 3. 선택한 섹션 표시
   const targetSection = document.getElementById(`section-${tabName}`);
   if (targetSection) targetSection.classList.remove('hidden');
 
-  // 4. 선택한 버튼 파란색 박스(active-tab) 활성화
   const activeBtn = document.getElementById(`mainTab-${tabName}`);
   if (activeBtn) {
     activeBtn.classList.add('active-tab');
@@ -275,20 +271,13 @@ function renderUsersList() {
     return `
       <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-2 relative">
         <div class="flex justify-between items-center mb-1">
-          <!-- 📌 1. 이용인 이름 및 생년월일 글씨 크기 조절 (text-lg sm:text-xl) -->
           <h4 class="font-black text-lg sm:text-xl text-slate-900">${u.name} <span class="text-sm sm:text-base text-slate-400 font-bold">${u.birth ? `(${u.birth})` : ''}</span></h4>
-          <!-- 📌 2. 배지(집중/2인그룹 등) 글씨 크기 조절 (text-xs sm:text-sm) -->
           <span class="${badgeClass} text-xs sm:text-sm px-3 py-1 rounded-full shrink-0">${autoRatio}</span>
         </div>
-        <!-- 📌 3. 이용 시작일 및 상태 글씨 크기 조절 (text-sm sm:text-base) -->
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-regular fa-calendar-check text-blue-500"></i> 시작일: <strong class="text-slate-800">${u.startDate || '미지정'}</strong> (${u.status})</p>
-        <!-- 📌 4. 이용 시간 유형 글씨 크기 조절 (text-sm sm:text-base) -->
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-regular fa-clock text-blue-500"></i> 시간: ${hoursDesc}</p>
-        <!-- 📌 5. 송영 서비스 이용 여부 글씨 크기 조절 (text-sm sm:text-base) -->
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-car text-blue-500"></i> 송영: ${u.transport || '미이용'}</p>
-        <!-- 📌 6. 담당 교사명 글씨 크기 조절 (text-sm sm:text-base) -->
         <p class="text-sm sm:text-base text-slate-600 pb-1"><i class="fa-solid fa-user-shield text-blue-500"></i> 담당교사: <strong class="text-blue-600 font-black">${staffAssigned}</strong></p>
-        <!-- 📌 7. 수정 버튼 글씨 크기 조절 (text-xs sm:text-sm) -->
         <button onclick="editUser('${u.id}')" class="absolute right-5 bottom-5 px-3.5 py-1.5 border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl bg-slate-50 hover:bg-slate-100 shadow-2xs">수정</button>
       </div>
     `;
@@ -455,7 +444,6 @@ function getStaffMatchedUsersForMonth(staffObj, yearMonthStr) {
   if (staffObj.monthlyMatches && staffObj.monthlyMatches[yearMonthStr]) {
     return staffObj.monthlyMatches[yearMonthStr];
   }
-  // 해당 월 설정이 없는 경우 가장 최근 설정 또는 기존 matchedUsers 반환
   if (staffObj.monthlyMatches && Object.keys(staffObj.monthlyMatches).length > 0) {
     const keys = Object.keys(staffObj.monthlyMatches).sort();
     const pastKeys = keys.filter(k => k <= yearMonthStr);
@@ -484,19 +472,13 @@ function renderStaffList() {
     return `
       <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-2.5 relative">
         <div class="flex justify-between items-center mb-1">
-          <!-- 📌 1. 종사자 이름 글씨 크기 조절 (text-lg sm:text-xl) -->
           <h4 class="font-black text-lg sm:text-xl text-slate-900">${s.name}</h4>
-          <!-- 📌 2. 수정 버튼 글씨 크기 조절 (text-xs sm:text-sm) -->
           <button onclick="editStaff('${s.id}')" class="px-3.5 py-1.5 border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl hover:bg-slate-50 shadow-2xs">수정</button>
         </div>
-        <!-- 📌 3. 연락처 글씨 크기 조절 (text-sm sm:text-base) -->
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-phone text-blue-500"></i> ${s.phone}</p>
-        <!-- 📌 4. 입사일 글씨 크기 조절 (text-sm sm:text-base) -->
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'}</p>
-        <!-- 📌 5. 담당 이용인 목록 글씨 크기 조절 (text-sm sm:text-base) -->
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <strong class="font-black text-slate-900">${monthMatched.join(', ') || '없음'}</strong></p>
         
-        <!-- 📌 6. 연차 현황 박스 내 글씨 크기 조절 (text-sm sm:text-base & text-xs sm:text-sm) -->
         <div class="p-3.5 bg-emerald-50/70 border border-emerald-100 rounded-xl text-sm sm:text-base">
           <div class="flex justify-between font-extrabold text-emerald-900">
             <span>총 ${stats.total}일 | 사용 ${usedCount}일</span>
@@ -505,7 +487,6 @@ function renderStaffList() {
           <span class="text-xs sm:text-sm text-slate-500 block mt-1 font-bold">기한: ${stats.expire} 까지</span>
         </div>
 
-        <!-- 📌 7. 하단 휴가 등록 / 내역 버튼 글씨 크기 조절 (text-xs sm:text-sm) -->
         <div class="flex gap-2 pt-1">
           <button onclick="openVacationModal('${s.name}')" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-xs">+ 휴가 등록</button>
           <button onclick="openVacationHistoryModal('${s.name}')" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs sm:text-sm rounded-xl border border-slate-200">📋 사용 내역</button>
@@ -698,19 +679,14 @@ function renderVacationCalendar() {
   const container = document.getElementById('staffVacationCalendar');
   if (!container) return;
 
-  // 📌 1. 헤더를 월~금 5일 그리드로 변경
   container.className = "grid grid-cols-5 gap-1.5 text-center text-xs";
-  
   let html = ['월', '화', '수', '목', '금'].map(d => `<div class="font-black text-slate-400 py-1 text-xs sm:text-sm">${d}</div>`).join('');
   
   const firstDay = new Date(calYear, calMonth - 1, 1);
   const lastDay = new Date(calYear, calMonth, 0);
   const totalDays = lastDay.getDate();
 
-  // 1일의 요일 구하기 (0: 일, 1: 월, 2: 화, 3: 수, 4: 목, 5: 금, 6: 토)
   let firstDayOfWeek = firstDay.getDay();
-
-  // 월~금 기준 이전 달 빈 칸 개수 계산 (월요일=0, 화요일=1, ..., 금요일=4)
   let emptyCells = 0;
   if (firstDayOfWeek >= 1 && firstDayOfWeek <= 5) {
     emptyCells = firstDayOfWeek - 1;
@@ -718,17 +694,14 @@ function renderVacationCalendar() {
     emptyCells = 1;
   }
 
-  // 📌 2. 월 시작 전 빈 칸 채우기
   for (let i = 0; i < emptyCells; i++) {
     html += `<div class="min-h-[56px] bg-slate-50/50 border border-slate-100 rounded-xl p-1.5"></div>`;
   }
 
-  // 📌 3. 1일부터 말일까지 순회 (토/일요일 제외)
   for (let day = 1; day <= totalDays; day++) {
     const curDate = new Date(calYear, calMonth - 1, day);
     const dayOfWeek = curDate.getDay();
 
-    // 토요일(6), 일요일(0) 제외
     if (dayOfWeek === 0 || dayOfWeek === 6) continue;
 
     const dateStr = `${calYear}-${String(calMonth).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
@@ -797,7 +770,10 @@ function getWeekInfo(offset) {
     sub: `(${mStr}/${monStr} ~ ${friMStr}/${friStr})`,
     dayDates,
     dayFullDates,
-    targetMonday
+    targetMonday,
+    year,
+    month,
+    weekOfMonth: weekNum
   };
 }
 
@@ -852,12 +828,9 @@ function renderProgramWeekHeader() {
     return `
       <div class="flex flex-col items-center justify-between p-2 sm:p-3 rounded-xl border transition-all ${tabBgClass}">
         <button onclick="selectDay(${i})" class="w-full text-center focus:outline-none">
-          <!-- 📌 1. 요일 글씨 크기 조절 (text-base sm:text-lg) -->
           <div class="text-base sm:text-lg font-black leading-tight">${dName}</div>
-          <!-- 📌 2. 날짜 글씨 크기 조절 (text-xs sm:text-sm) -->
           <div class="text-xs sm:text-sm opacity-90 font-bold mt-0.5">${info.dayDates[i]}</div>
         </button>
-        <!-- 📌 3. 휴무 체크박스 글씨 크기 조절 (text-xs sm:text-sm) -->
         <label class="flex items-center justify-center gap-1 text-xs sm:text-sm font-bold ${isSelected ? 'text-white' : 'text-rose-600'} cursor-pointer mt-1.5 w-full border-t ${isSelected ? 'border-blue-400' : 'border-slate-100'} pt-1.5" onclick="event.stopPropagation()">
           <input type="checkbox" onchange="toggleDayOff(${i}, this.checked)" ${isOff ? 'checked' : ''} class="w-4 h-4 accent-rose-600">
           <span>휴무</span>
@@ -931,7 +904,6 @@ function renderProgramSchedule() {
   TIME_SLOTS.forEach((slot, slotIdx) => {
     const slotData = dayData.slots[slotIdx];
     
-    // 📌 [신규 추가] 1. 해당 시간대(슬롯) 출석 대상 이용인 및 제공인력 전체 집계 (배정완료/미배정 판정용)
     const attendingStaffSet = new Set();
     const attendingUserSet = new Set();
 
@@ -952,7 +924,6 @@ function renderProgramSchedule() {
     const slotTotalUserCount = attendingUserSet.size;
     const slotTotalTargetSum = slotTotalStaffCount + slotTotalUserCount;
 
-    // 📌 [신규 추가] 2. 그룹 A, B, C에 실제로 배정된 제공인력 및 이용인 집계
     const assignedStaffSet = new Set();
     const assignedUserSet = new Set();
     let slotTotalUsers = 0;
@@ -975,7 +946,6 @@ function renderProgramSchedule() {
 
     const slotTotalSum = slotTotalUsers + slotTotalStaff;
 
-    // 📌 [신규 추가] 3. 타임슬롯 전체 배정완료 / 미배정 상태 판정 및 배지 HTML 생성
     let isFullyAssigned = false;
     if (slotTotalTargetSum > 0) {
       const allStaffAssigned = Array.from(attendingStaffSet).every(sName => assignedStaffSet.has(sName));
@@ -993,8 +963,6 @@ function renderProgramSchedule() {
     let html = `
       <div class="text-base sm:text-lg font-black text-slate-800 flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
         <span><i class="fa-regular fa-clock text-blue-600"></i> ${slot.name}</span>
-        
-        <!-- 📌 [신규 추가] 배정완료/미배정 배지 및 전체 인원 표시 영역 -->
         <div class="flex items-center gap-2">
           ${statusBadgeHtml}
           <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
@@ -1002,7 +970,6 @@ function renderProgramSchedule() {
           </span>
         </div>
       </div>
-      <!-- 📌 모바일 가로모드/PC(sm 이상)에서 3개 카드 가로 나란히 출력되도록 sm:grid-cols-3 수정 -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
     `;
 
@@ -1023,14 +990,11 @@ function renderProgramSchedule() {
 
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
         
-        // 📌 [수정] 카드 안쪽 패딩(p-1.5 sm:p-2) 및 카드 간 간격(mb-1) 축소
         assignedGroupsHtml += `
           <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-2 shadow-2xs">
             <i class="fa-regular fa-square text-blue-500 font-bold text-xs"></i>
             <div class="flex-1 truncate">
-              <!-- 📌 이용인 이름 글씨 크기 조절 (text-base sm:text-lg) -->
               <strong class="font-black text-slate-900 text-base sm:text-lg">${userText}</strong> 
-              <!-- 📌 제공인력 이름 글씨 크기 조절 (text-sm sm:text-base) -->
               <span class="text-slate-500 font-medium text-sm sm:text-base">/ ${sName}</span>
             </div>
           </div>
@@ -1051,8 +1015,6 @@ function renderProgramSchedule() {
       }
 
       const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-sm ml-1">(비용발생)</span>' : '';
-      
-      // 📌 [수정] 프로그램 미입력 시 연한 회색(text-slate-400 font-bold) 처리
       const displayProgName = group.name 
         ? `<span class="text-slate-900">${group.name}</span>${paidBadgeText}` 
         : `<span class="text-slate-400 font-bold">(프로그램명 미입력)</span>${paidBadgeText}`;
@@ -1060,23 +1022,18 @@ function renderProgramSchedule() {
       html += `
         <div class="${cardBgClass} border rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-h-[210px] transition-all">
           <div>
-            <!-- 그룹 헤더 및 인원 표시 간소화: 6/3 (9명) -->
             <div class="flex justify-between items-center mb-2.5 gap-1.5 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="bg-blue-600 text-white text-sm font-black px-2.5 py-1 rounded-lg shadow-2xs">그룹 ${group.id}</span>
-                <!-- 📌 [수정] 개별 카드 인원 표시에서 '합계 ' 문구 제거 -->
                 <span class="text-sm sm:text-base font-extrabold text-slate-800 bg-white/90 border border-slate-200 px-2.5 py-0.5 rounded-md">
                   ${groupUsersCount}/${groupStaffCount} (${groupTotalSum}명)
                 </span>
               </div>
-              <!-- 📌 수정 버튼 글씨 크기 (text-xs sm:text-sm) -->
               <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-3 py-1 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-lg shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
             </div>
 
-            <!-- 📌 프로그램명 글씨 크기 조절 (text-lg sm:text-xl) 및 미입력 색상 변경 적용 -->
             <h4 class="font-black text-lg sm:text-xl mb-1.5 truncate">${displayProgName}</h4>
             
-            <!-- 📌 장소 글씨 크기 조절 (text-base sm:text-lg) -->
             <div class="flex items-center gap-2 mb-3">
               <span class="text-base sm:text-lg text-slate-700 font-bold truncate"><i class="fa-solid fa-location-dot text-rose-500"></i> ${group.loc || '장소미정'}</span>
               <span class="${locBadgeClass} text-xs sm:text-sm font-extrabold px-2.5 py-0.5 rounded-md">${locType}</span>
@@ -1208,46 +1165,87 @@ function saveGroupModal() {
   renderCostSection();
 }
 
-// 📌 4-14. 지난주 주간 시간표 데이터 그대로 복사해오기
-function copyPreviousWeek() {
-  if (confirm('지난주 시간표를 그대로 복사해오시겠습니까?')) {
-    initScheduleForWeek(currentWeekOffset - 1);
-    weeklySchedules[currentWeekOffset] = JSON.parse(JSON.stringify(weeklySchedules[currentWeekOffset - 1]));
-    saveAll();
-    renderProgramSchedule();
-    renderCostSection();
-  }
+// 📌 4-14. 주차 선택 복사 모달 열기 (과거 3주 ~ 미래 3주 드롭다운 동적 생성)
+function openCopyWeekModal() {
+  const selectEl = document.getElementById('copySourceWeekSelect');
+  if (!selectEl) return;
+  selectEl.innerHTML = '';
+
+  const offsets = [-3, -2, -1, 1, 2, 3];
+
+  offsets.forEach(offset => {
+    const targetOffset = currentWeekOffset + offset;
+    const weekInfo = getWeekInfo(targetOffset);
+    
+    let labelPrefix = offset < 0 ? `${Math.abs(offset)}주 전` : `${offset}주 후`;
+    const startFormatted = weekInfo.dayDates[0];
+    const endFormatted = weekInfo.dayDates[4];
+
+    const option = document.createElement('option');
+    option.value = targetOffset;
+    option.textContent = `[${labelPrefix}] ${weekInfo.year}년 ${weekInfo.month}월 ${weekInfo.weekOfMonth}주차 (${startFormatted} ~ ${endFormatted})`;
+    
+    if (offset === -1) option.selected = true; // 기본 1주 전 선택
+    selectEl.appendChild(option);
+  });
+
+  const modal = document.getElementById('copyWeekModal');
+  if (modal) modal.classList.remove('hidden');
 }
 
-// 📌 4-15. 이용인별 월간 시간표 모달 전역 상태 변수 (선택 연도/월)
+// 📌 4-15. 주차 선택 복사 모달 닫기
+function closeCopyWeekModal() {
+  const modal = document.getElementById('copyWeekModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+// 📌 4-16. 선택한 주차의 시간표를 현재 주차로 복사 실행
+function executeCopyWeekSchedule() {
+  const selectEl = document.getElementById('copySourceWeekSelect');
+  if (!selectEl) return;
+  
+  const sourceOffset = parseInt(selectEl.value, 10);
+  if (isNaN(sourceOffset)) return alert('복사할 주차를 올바르게 선택해 주세요.');
+
+  const sourceWeekInfo = getWeekInfo(sourceOffset);
+  const currentWeekInfo = getWeekInfo(currentWeekOffset);
+
+  const confirmMsg = `[${sourceWeekInfo.year}년 ${sourceWeekInfo.month}월 ${sourceWeekInfo.weekOfMonth}주차] 일정을\n현재 [${currentWeekInfo.year}년 ${currentWeekInfo.month}월 ${currentWeekInfo.weekOfMonth}주차]로 복사하시겠습니까?\n\n(현재 주차의 기존 일정은 덮어씌워집니다.)`;
+
+  if (!confirm(confirmMsg)) return;
+
+  initScheduleForWeek(sourceOffset);
+  const sourceSchedule = weeklySchedules[sourceOffset];
+  weeklySchedules[currentWeekOffset] = JSON.parse(JSON.stringify(sourceSchedule));
+
+  saveAll();
+  renderProgramSchedule();
+  renderCostSection();
+  closeCopyWeekModal();
+  alert('선택한 주차의 일정이 성공적으로 복사되었습니다.');
+}
+
+// 📌 4-17. 이용인별 월간 시간표 모달 전역 상태 변수
 let ttYear = costYear || new Date().getFullYear();
 let ttMonth = costMonth || (new Date().getMonth() + 1);
 
-// 📌 4-16. 이용인별 월간 달력형 시간표 모달창 열기 (드롭다운 이용인명(제공인력명) 표기 적용)
+// 📌 4-18. 이용인별 월간 달력형 시간표 모달창 열기
 function openUserTimetableModal() {
   const userSelect = document.getElementById('ttUserSelect');
   if (!userSelect) return;
 
-  if (users.length === 0) {
-    alert('등록된 이용인이 없습니다.');
-    return;
-  }
+  if (users.length === 0) return alert('등록된 이용인이 없습니다.');
   
-  // 현재 날짜를 기준으로 연/월 설정
   const now = new Date();
   ttYear = now.getFullYear();
   ttMonth = now.getMonth() + 1;
-  
   const currentYM = `${ttYear}-${String(ttMonth).padStart(2, '0')}`;
 
-  // 이용인 목록 생성: 이용인명(담당 제공인력명) 형태로 옵션 표시
   userSelect.innerHTML = users.map(u => {
-    // 해당 월(currentYM)에 이 이용인을 매칭하고 있는 제공인력 찾기
     const matchedStaff = staff.find(s => {
       const uList = getStaffMatchedUsersForMonth(s, currentYM);
       return uList.includes(u.name);
     });
-    
     const staffLabel = matchedStaff ? matchedStaff.name : '매칭없음';
     return `<option value="${u.name}">${u.name} (${staffLabel})</option>`;
   }).join('');
@@ -1256,18 +1254,12 @@ function openUserTimetableModal() {
   renderUserTimetableCalendar();
 }
 
-// 📌 4-17. 월간 시간표 달력 연월 변경 (이전달 / 다음달 버튼 클릭 시 드롭다운 텍스트도 해당 월 매칭으로 갱신)
+// 📌 4-19. 월간 시간표 달력 연월 변경
 function changeTimetableMonth(delta) {
   ttMonth += delta;
-  if (ttMonth < 1) {
-    ttMonth = 12;
-    ttYear--;
-  } else if (ttMonth > 12) {
-    ttMonth = 1;
-    ttYear++;
-  }
+  if (ttMonth < 1) { ttMonth = 12; ttYear--; }
+  else if (ttMonth > 12) { ttMonth = 1; ttYear++; }
 
-  // 월이 바뀔 때마다 드롭다운의 (제공인력명) 매칭 정보도 새 연/월 기준으로 업데이트
   const userSelect = document.getElementById('ttUserSelect');
   if (userSelect && users.length > 0) {
     const currentSelectedUser = userSelect.value;
@@ -1286,7 +1278,7 @@ function changeTimetableMonth(delta) {
   renderUserTimetableCalendar();
 }
 
-// 📌 4-18. 이용인별 월간 달력형 시간표 렌더링 (월~금 5일 기준, 토/일 제외 및 3개 타임슬롯 명칭 출력)
+// 📌 4-20. 이용인별 월간 달력형 시간표 렌더링
 function renderUserTimetableCalendar() {
   const uName = document.getElementById('ttUserSelect')?.value;
   document.getElementById('ttMonthTitle').innerText = `${ttYear}년 ${ttMonth}월`;
@@ -1300,10 +1292,7 @@ function renderUserTimetableCalendar() {
   const lastDay = new Date(ttYear, ttMonth, 0);
   const totalDays = lastDay.getDate();
 
-  // 1일의 요일 구하기 (0: 일, 1: 월, 2: 화, 3: 수, 4: 목, 5: 금, 6: 토)
   let firstDayOfWeek = firstDay.getDay();
-
-  // 월~금 기준 이전 달 빈 칸 개수 계산 (월요일=0, 화요일=1, ..., 금요일=4)
   let emptyCells = 0;
   if (firstDayOfWeek >= 1 && firstDayOfWeek <= 5) {
     emptyCells = firstDayOfWeek - 1;
@@ -1311,25 +1300,21 @@ function renderUserTimetableCalendar() {
     emptyCells = 1;
   }
 
-  // 1. 월 시작 전 빈 칸 생성
   for (let i = 0; i < emptyCells; i++) {
     const emptyDiv = document.createElement('div');
     emptyDiv.className = "bg-slate-50/50 border border-slate-100 rounded-xl p-2 min-h-[90px] sm:min-h-[110px]";
     gridContainer.appendChild(emptyDiv);
   }
 
-  // 2. 1일부터 말일까지 순회 (토/일 제외)
   for (let day = 1; day <= totalDays; day++) {
     const curDate = new Date(ttYear, ttMonth - 1, day);
     const dayOfWeek = curDate.getDay();
 
-    // 토요일(6), 일요일(0) 제외
     if (dayOfWeek === 0 || dayOfWeek === 6) continue;
 
     const dateStr = `${ttYear}-${String(ttMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const dayName = DAY_NAMES[dayOfWeek - 1]; // 월~금에 매칭
+    const dayName = DAY_NAMES[dayOfWeek - 1];
 
-    // 해당 날짜의 주차 번호(currentWeekOffset) 찾기
     let targetWeekKey = null;
     let targetDayIdx = -1;
 
@@ -1344,8 +1329,6 @@ function renderUserTimetableCalendar() {
 
     const dayData = targetWeekKey !== null ? weeklySchedules[targetWeekKey]?.[targetDayIdx] : null;
     const isOff = dayData?.isOffDay || false;
-
-    // 슬롯별 프로그램명 추출 (오전, 오후1, 오후2)
     const slotProgNames = ['-', '-', '-'];
 
     if (dayData && !isOff) {
@@ -1377,7 +1360,6 @@ function renderUserTimetableCalendar() {
       });
     }
 
-    // 날짜 카드 HTML 생성
     const dayCard = document.createElement('div');
     dayCard.className = `border rounded-xl p-2 min-h-[95px] sm:min-h-[115px] flex flex-col justify-between ${isOff ? 'bg-rose-50/60 border-rose-200' : 'bg-white border-slate-200 shadow-2xs'}`;
 
@@ -1406,7 +1388,7 @@ function renderUserTimetableCalendar() {
   }
 }
 
-// 📌 4-19. 이용인별 월간 시간표 모달창 닫기
+// 📌 4-21. 이용인별 월간 시간표 모달창 닫기
 function closeUserTimetableModal() {
   document.getElementById('userTimetableModal').classList.add('hidden');
 }
@@ -1415,21 +1397,12 @@ function closeUserTimetableModal() {
 // [5번 모듈] 비용 관리 & 기타 지출 (Cost & Expenses)
 // =========================================================================
 
-// 📌 5-1-A. 특정 연월(yyyy-mm) 기준 유료 프로그램의 단가 설정 가져오기 (해당 월 설정 없으면 가장 최근 과거 월 설정 상속)
+// 📌 5-1-A. 특정 연월(yyyy-mm) 기준 유료 프로그램의 단가 설정 가져오기
 function getPaidProgramConfigForMonth(pName, year, month) {
   const currentKey = `${pName}_${year}-${String(month).padStart(2, '0')}`;
-  
-  // 1. 현재 선택 연월의 설정이 바로 존재하면 반환
-  if (paidProgramConfigs[currentKey]) {
-    return paidProgramConfigs[currentKey];
-  }
+  if (paidProgramConfigs[currentKey]) return paidProgramConfigs[currentKey];
+  if (paidProgramConfigs[pName]) return paidProgramConfigs[pName];
 
-  // 2. 단일 키(기존 데이터 방식 호환)가 있으면 반환
-  if (paidProgramConfigs[pName]) {
-    return paidProgramConfigs[pName];
-  }
-
-  // 3. 이전 달(과거) 데이터 중 가장 최근 설정 검색
   const currentTargetStr = `${year}-${String(month).padStart(2, '0')}`;
   const pastKeys = Object.keys(paidProgramConfigs)
     .filter(k => k.startsWith(`${pName}_`))
@@ -1442,7 +1415,6 @@ function getPaidProgramConfigForMonth(pName, year, month) {
     return paidProgramConfigs[latestPastKey];
   }
 
-  // 4. 아예 설정 이력이 없으면 기본 초기값 반환
   return { payMethod: '계좌이체', type: 'type1', teacherFee: 90000, matFee: 5000, perPersonFee: 20000, attendees: 5 };
 }
 
@@ -1455,13 +1427,8 @@ function setPaidProgramConfigForMonth(pName, year, month, configObj) {
 // 📌 5-1-C. 비용 관리 월 이동 컨트롤러 (이전달 / 다음달)
 function changeCostMonth(delta) {
   costMonth += delta;
-  if (costMonth < 1) {
-    costMonth = 12;
-    costYear--;
-  } else if (costMonth > 12) {
-    costMonth = 1;
-    costYear++;
-  }
+  if (costMonth < 1) { costMonth = 12; costYear--; }
+  else if (costMonth > 12) { costMonth = 1; costYear++; }
   renderCostSection();
 }
 
@@ -1495,16 +1462,12 @@ function renderCostSection() {
 
   const progNames = Object.keys(paidProgCounts);
 
-  // 📌 버그 수정: 월별 단가 헬퍼 함수(getPaidProgramConfigForMonth)를 사용하여 정렬 수행
   progNames.sort((a, b) => {
     const cfgA = getPaidProgramConfigForMonth(a, costYear, costMonth);
     const cfgB = getPaidProgramConfigForMonth(b, costYear, costMonth);
-    
-    // 비용 방식 비교 (type1, type2, type3)
     if (cfgA.type !== cfgB.type) {
       return (cfgA.type || 'type1').localeCompare(cfgB.type || 'type1');
     }
-    // 동일한 방식일 경우 프로그램명 가나다순 정렬
     return a.localeCompare(b, 'ko');
   });
 
@@ -1621,21 +1584,18 @@ function renderCostSection() {
 
 let curConfigProgName = '', curConfigProgCount = 0;
 
-// 📌 5-3. 프로그램 비용 설정 모달창 열기 (선택 연월 기준 단가 불러오기)
+// 📌 5-3. 프로그램 비용 설정 모달창 열기
 function openPaidCostModal(pName, count) {
   curConfigProgName = pName;
   curConfigProgCount = count;
   document.getElementById('paidCostProgTitle').innerText = `${pName} 비용 설정 (${costYear}년 ${costMonth}월)`;
   document.getElementById('paidCostMonthCountMsg').innerText = `월 진행 횟수: ${count}회`;
 
-  // 📌 현재 비용 탭에서 선택된 연/월(costYear, costMonth)의 단가 설정 가져오기
   const cfg = getPaidProgramConfigForMonth(pName, costYear, costMonth);
   
-  // 지급방식 라디오 선택
   const payRadios = document.getElementsByName('payMethod');
   payRadios.forEach(r => r.checked = (r.value === (cfg.payMethod || '계좌이체')));
 
-  // 비용 계산 방식 라디오 선택
   const typeRadios = document.getElementsByName('costType');
   typeRadios.forEach(r => r.checked = (r.value === (cfg.type || 'type1')));
 
@@ -1650,8 +1610,6 @@ function closePaidCostModal() { document.getElementById('paidProgCostModal').cla
 function renderCostInputs(cfgData = null) {
   const type = document.querySelector('input[name="costType"]:checked')?.value || 'type1';
   const container = document.getElementById('costInputsContainer');
-
-  // 📌 버그 수정: 월별 단가 데이터(cfgData 또는 헬퍼 함수 조회값)를 안전하게 사용
   const existing = cfgData || getPaidProgramConfigForMonth(curConfigProgName, costYear, costMonth);
 
   if (type === 'type1') {
@@ -1715,7 +1673,7 @@ function calcPredictedCost() {
   document.getElementById('predictedMonthlyCost').innerText = `${total.toLocaleString()} 원`;
 }
 
-// 📌 5-7. 프로그램 지출 단가 및 지급방식 설정 저장 (선택 연월 키로 독립 저장)
+// 📌 5-7. 프로그램 지출 단가 및 지급방식 설정 저장
 function savePaidCostModal() {
   const payMethod = document.querySelector('input[name="payMethod"]:checked')?.value || '계좌이체';
   const type = document.querySelector('input[name="costType"]:checked')?.value || 'type1';
@@ -1729,15 +1687,13 @@ function savePaidCostModal() {
     attendees: Number(document.getElementById('cfgAttendees')?.value || 0)
   };
   
-  // 📌 현재 연/월(costYear, costMonth) 전용 키로 단가 데이터 저장
   setPaidProgramConfigForMonth(curConfigProgName, costYear, costMonth, newConfig);
-  
   saveAll();
   closePaidCostModal();
   renderCostSection();
 }
 
-// 📌 5-8. 기타 지출 신규 등록 팝업 실행 (현재 비용관리 선택월 1일 날짜 자동 매핑)
+// 📌 5-8. 기타 지출 신규 등록 팝업 실행
 function openAddExtraCostModal() {
   const item = prompt('지출 항목명을 입력하세요');
   if (!item) return;
@@ -1832,7 +1788,7 @@ function openUserScheduleModal() {
 // 📌 6-2. 이용자별 개별 일정 조회 모달창 닫기
 function closeUserScheduleModal() { document.getElementById('userScheduleModal').classList.add('hidden'); }
 
-// 📌 6-3. 선택된 이용자의 주간(월~금) 프로그램 참여 일정 추출 및 렌더링 (주차 연월 매칭 적용)
+// 📌 6-3. 선택된 이용자의 주간(월~금) 프로그램 참여 일정 추출 및 렌더링
 function renderIndividualSchedule() {
   const userName = document.getElementById('scheduleUserSelect').value;
   const container = document.getElementById('userWeeklyScheduleContent');
@@ -1934,7 +1890,7 @@ function copyPreviousMonthMatches() {
   }
 }
 
-// 📌 7-6. 월별 매칭 모달 UI 렌더링 (각 종사자별 이용인 칩 매칭)
+// 📌 7-6. 월별 매칭 모달 UI 렌더링
 function renderMonthlyMatchUI() {
   const currentYMKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
   document.getElementById('matchMonthTitle').innerText = `${matchYear}년 ${matchMonth}월 매칭`;
@@ -2001,7 +1957,6 @@ function saveMonthlyMatchModal() {
     if (!s.monthlyMatches) s.monthlyMatches = {};
     s.monthlyMatches[ymKey] = tempMonthlyMatchState[s.id] || [];
     
-    // 현재 선택 월이 이번달인 경우 기존 matchedUsers 호환 필드도 동시 업데이트
     const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
     if (ymKey === currentYM) {
       s.matchedUsers = [...s.monthlyMatches[ymKey]];
