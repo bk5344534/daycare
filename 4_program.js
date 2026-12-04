@@ -737,6 +737,7 @@ function changeHolidayMonth(dir) {
 }
 
 // 📌 4-26. 월~금 5일 휴일 관리 달력 렌더링 (날짜별 체크박스 및 사유 입력창 생성)
+// 📌 4-26. 월~금 5일 휴일 관리 달력 렌더링 (모바일/태블릿 깨짐 방지 반응형 클래스 적용)
 function renderHolidayCalendar() {
   document.getElementById('holidayMonthTitle').innerText = `${holYear}년 ${holMonth}월`;
   const container = document.getElementById('holidayCalendarGrid');
@@ -756,10 +757,10 @@ function renderHolidayCalendar() {
     emptyCells = 1;
   }
 
-  // 월 시작 전 빈 칸 채우기
+  // 📌 [수정] 모바일 min-h-[60px] -> PC min-h-[85px] 모바일용 패딩/높이 최적화
   for (let i = 0; i < emptyCells; i++) {
     const emptyDiv = document.createElement('div');
-    emptyDiv.className = "bg-slate-50/50 border border-slate-100 rounded-xl p-2 min-h-[85px]";
+    emptyDiv.className = "bg-slate-50/50 border border-slate-100 rounded-lg sm:rounded-xl p-1 sm:p-2 min-h-[60px] sm:min-h-[85px]";
     container.appendChild(emptyDiv);
   }
 
@@ -767,11 +768,10 @@ function renderHolidayCalendar() {
     const curDate = new Date(holYear, holMonth - 1, day);
     const dayOfWeek = curDate.getDay();
 
-    if (dayOfWeek === 0 || dayOfWeek === 6) continue; // 토요일(6), 일요일(0) 제외
+    if (dayOfWeek === 0 || dayOfWeek === 6) continue; // 토/일 제외
 
     const dateStr = `${holYear}-${String(holMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     
-    // weeklySchedules 데이터에서 특정 날짜의 주차 키 및 요일 인덱스 탐색
     let targetWeekKey = null;
     let targetDayIdx = -1;
 
@@ -796,24 +796,26 @@ function renderHolidayCalendar() {
     }
 
     const card = document.createElement('div');
-    card.className = `border rounded-xl p-2 min-h-[85px] flex flex-col justify-between transition-all ${
+    // 📌 [수정] 모바일 간격(p-1 sm:p-2), 모바일 높이(min-h-[65px] sm:min-h-[85px]) 반응형 적용
+    card.className = `border rounded-lg sm:rounded-xl p-1 sm:p-2 min-h-[65px] sm:min-h-[85px] flex flex-col justify-between transition-all ${
       isOff ? 'bg-rose-50/90 border-rose-300 shadow-2xs' : 'bg-white border-slate-200'
     }`;
 
+    // 📌 [수정] 모바일 화면 축소 시 텍스트 및 입력창 크기 자동 조절
     card.innerHTML = `
-      <div class="flex justify-between items-center">
-        <span class="font-black text-xs ${isOff ? 'text-rose-700' : 'text-slate-800'}">${day}일</span>
-        <label class="flex items-center gap-1 cursor-pointer text-[11px] font-bold ${isOff ? 'text-rose-600' : 'text-slate-400'}">
-          <input type="checkbox" ${isOff ? 'checked' : ''} onchange="toggleHolidayDate('${dateStr}', this.checked)" class="w-3.5 h-3.5 accent-rose-600">
-          휴무
+      <div class="flex justify-between items-center gap-0.5">
+        <span class="font-black text-[11px] sm:text-xs ${isOff ? 'text-rose-700' : 'text-slate-800'}">${day}일</span>
+        <label class="flex items-center gap-0.5 sm:gap-1 cursor-pointer text-[10px] sm:text-[11px] font-bold ${isOff ? 'text-rose-600' : 'text-slate-400'}">
+          <input type="checkbox" ${isOff ? 'checked' : ''} onchange="toggleHolidayDate('${dateStr}', this.checked)" class="w-3 h-3 sm:w-3.5 sm:h-3.5 accent-rose-600">
+          <span class="hidden xs:inline">휴무</span>
         </label>
       </div>
-      <div class="mt-1">
+      <div class="mt-0.5 sm:mt-1">
         ${isOff ? `
-          <input type="text" value="${offNote}" placeholder="휴일명 (예: 크리스마스)" 
+          <input type="text" value="${offNote}" placeholder="휴일명" 
                  onchange="updateHolidayNote('${dateStr}', this.value)"
-                 class="w-full text-xs p-1 border border-rose-200 rounded-lg bg-white font-bold text-rose-800 outline-none focus:ring-1 focus:ring-rose-400">
-        ` : `<span class="text-[11px] text-slate-300 font-bold block text-center py-1">정상 운영</span>`}
+                 class="w-full text-[10px] sm:text-xs p-0.5 sm:p-1 border border-rose-200 rounded-md sm:rounded-lg bg-white font-bold text-rose-800 outline-none focus:ring-1 focus:ring-rose-400">
+        ` : `<span class="text-[9px] sm:text-[11px] text-slate-300 font-bold block text-center py-0.5">정상</span>`}
       </div>
     `;
 
