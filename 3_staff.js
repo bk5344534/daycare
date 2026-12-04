@@ -8,25 +8,49 @@
 // 4. 종사자별 담당 이용인 매칭 토글 기능 (1인당 최대 3명)
 // =========================================================================
 
-// 📌 3-1. 입사일 기준 발생 연차 및 사용 만료일 계산
+// 📌 3-1. 입사일 기준 발생 연차 및 사용 만료일 계산 (입사일 전일까지 정확히 계산되도록 수정)
 function calcLeaveStats(hireDateStr) {
   if (!hireDateStr) return { total: 15, expire: '2028-01-01' };
-  const hire = new Date(hireDateStr);
+  
+  // 입사일 날짜 파싱
+  const parts = hireDateStr.split('-');
+  if (parts.length !== 3) return { total: 15, expire: '미설정' };
+  
+  const hireYear = parseInt(parts[0], 10);
+  const hireMonth = parseInt(parts[1], 10);
+  const hireDay = parseInt(parts[2], 10);
+
   const today = new Date();
-  const diffYears = today.getFullYear() - hire.getFullYear();
+  const currentYear = today.getFullYear();
+  
+  // 근속 연수 계산
+  const diffYears = currentYear - hireYear;
   let total = 15;
   if (diffYears < 1) total = 11;
   else if (diffYears < 3) total = 15;
   else if (diffYears < 5) total = 16;
   else total = Math.min(25, 16 + Math.floor((diffYears - 3) / 2));
 
-  let expYear = today.getFullYear();
-  const hireMonthDay = `${String(hire.getMonth()+1).padStart(2,'0')}-${String(hire.getDate()).padStart(2,'0')}`;
-  const thisYearHireDate = new Date(`${today.getFullYear()}-${hireMonthDay}`);
-  if (today >= thisYearHireDate) expYear += 1;
+  // 📌 만료일 계산: 올해 입사일 전일 기준 (올해 입사일 지났으면 내년 입사일 전일)
+  let targetYear = currentYear;
+  const thisYearHireDate = new Date(currentYear, hireMonth - 1, hireDay);
   
-  const expDate = new Date(expYear, hire.getMonth(), hire.getDate() - 1);
-  const expire = expDate.toISOString().split('T')[0];
+  // 오늘 날짜가 올해 입사일 이상이면 다음 주기(내년 입사일 전일)로 설정
+  if (today >= thisYearHireDate) {
+    targetYear += 1;
+  }
+  
+  // 📌 자바스크립트 Date 객체에서 day에 0을 넣으면 '전달 마지막 날(입사일 전일)'이 정확히 계산됩니다.
+  // 예: new Date(2027, 8, 0) -> 9월 1일의 전일인 8월 31일
+  // 예: new Date(2027, 0, 0) -> 1월 1일의 전일인 12월 31일
+  const expDate = new Date(targetYear, hireMonth - 1, hireDay - 1);
+  
+  const expY = expDate.getFullYear();
+  const expM = String(expDate.getMonth() + 1).padStart(2, '0');
+  const expD = String(expDate.getDate()).padStart(2, '0');
+  
+  const expire = `${expY}-${expM}-${expD}`;
+  
   return { total, expire };
 }
 
