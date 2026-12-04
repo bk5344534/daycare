@@ -30,12 +30,15 @@ function setUserFilter(filter) {
 // 📌 2-3. 이용인 목록 카드 그리드 UI 렌더링 (프로그램 탭 수준 글씨 크기 확대 적용)
 function renderUsersList() {
   const grid = document.getElementById('usersListGrid');
+  if (!grid) return;
   const query = (document.getElementById('userSearchInput')?.value || '').toLowerCase();
   const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
   
   const activeList = users.filter(u => u.status === '이용중');
-  document.getElementById('userTotalCount').innerText = users.length;
-  document.getElementById('userActiveCount').innerText = activeList.length;
+  const countTotalEl = document.getElementById('userTotalCount');
+  const countActiveEl = document.getElementById('userActiveCount');
+  if (countTotalEl) countTotalEl.innerText = users.length;
+  if (countActiveEl) countActiveEl.innerText = activeList.length;
 
   let filtered = userFilter === 'active' ? activeList : users;
   if (query) {
@@ -96,7 +99,9 @@ function openUserModal(id = null) {
     name: '', birth: '', startDate: todayStr, status: '이용중', hoursType: '09~17', transport: '이용', customSchedule: {} 
   };
   
-  document.getElementById('userModalTitle').innerText = id ? '이용인 정보 수정' : '이용인 신규 등록';
+  const titleEl = document.getElementById('userModalTitle');
+  if (titleEl) titleEl.innerText = id ? '이용인 정보 수정' : '이용인 신규 등록';
+  
   document.getElementById('uName').value = u.name;
   document.getElementById('uBirth').value = u.birth || '';
   document.getElementById('uStartDate').value = u.startDate || todayStr;
@@ -106,9 +111,12 @@ function openUserModal(id = null) {
   const radios = document.getElementsByName('uTransport');
   radios.forEach(r => r.checked = (r.value === (u.transport || '이용')));
 
+  // 📌 수정 시에만 삭제 버튼 노출
   const deleteBtn = document.getElementById('btnDeleteUser');
-  if (id) deleteBtn.classList.remove('hidden');
-  else deleteBtn.classList.add('hidden');
+  if (deleteBtn) {
+    if (id) deleteBtn.classList.remove('hidden');
+    else deleteBtn.classList.add('hidden');
+  }
 
   toggleCustomScheduleUI(u.customSchedule);
   document.getElementById('userModal').classList.remove('hidden');
@@ -182,13 +190,16 @@ function saveUserModal() {
   renderProgramSchedule();
 }
 
-// 📌 2-9. 이용인 삭제 및 종사자 월별 매칭 연결 정보 해제
-function deleteUserModal() {
+// 📌 2-9. 이용인 삭제 및 종사자 월별 매칭 연결 정보 해제 (showCustomConfirm 비동기 팝업 연동)
+async function deleteUserModal() {
   if (!editingUserId) return;
   const targetUser = users.find(x => x.id === editingUserId);
   if (!targetUser) return;
 
-  if (confirm(`'${targetUser.name}' 이용인 정보를 정말 삭제하시겠습니까?`)) {
+  const confirmMsg = `'${targetUser.name}' 이용인 정보를 정말 삭제하시겠습니까?`;
+  const isOk = await showCustomConfirm(confirmMsg);
+
+  if (isOk) {
     const targetName = targetUser.name;
     users = users.filter(x => x.id !== editingUserId);
 
@@ -211,5 +222,7 @@ function deleteUserModal() {
   }
 }
 
-// 📌 2-10. 이용인 수정 편의를 위한 래퍼 함수
-function editUser(id) { openUserModal(id); }
+// 📌 2-10. 이용인 수정 편의를 위한 래퍼 함수 (명확한 openUserModal 호출)
+function editUser(id) { 
+  openUserModal(id); 
+}
