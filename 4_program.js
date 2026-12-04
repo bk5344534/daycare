@@ -736,8 +736,7 @@ function changeHolidayMonth(dir) {
   renderHolidayCalendar();
 }
 
-// 📌 4-26. 월~금 5일 휴일 관리 달력 렌더링 (날짜별 체크박스 및 사유 입력창 생성)
-// 📌 4-26. 월~금 5일 휴일 관리 달력 렌더링 (모바일/태블릿 깨짐 방지 반응형 클래스 적용)
+// 📌 4-26. 월~금 5일 휴일 관리 달력 렌더링 (모바일/태블릿 반응형 적용)
 function renderHolidayCalendar() {
   document.getElementById('holidayMonthTitle').innerText = `${holYear}년 ${holMonth}월`;
   const container = document.getElementById('holidayCalendarGrid');
@@ -757,7 +756,6 @@ function renderHolidayCalendar() {
     emptyCells = 1;
   }
 
-  // 📌 [수정] 모바일 min-h-[60px] -> PC min-h-[85px] 모바일용 패딩/높이 최적화
   for (let i = 0; i < emptyCells; i++) {
     const emptyDiv = document.createElement('div');
     emptyDiv.className = "bg-slate-50/50 border border-slate-100 rounded-lg sm:rounded-xl p-1 sm:p-2 min-h-[60px] sm:min-h-[85px]";
@@ -768,7 +766,7 @@ function renderHolidayCalendar() {
     const curDate = new Date(holYear, holMonth - 1, day);
     const dayOfWeek = curDate.getDay();
 
-    if (dayOfWeek === 0 || dayOfWeek === 6) continue; // 토/일 제외
+    if (dayOfWeek === 0 || dayOfWeek === 6) continue;
 
     const dateStr = `${holYear}-${String(holMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     
@@ -796,12 +794,10 @@ function renderHolidayCalendar() {
     }
 
     const card = document.createElement('div');
-    // 📌 [수정] 모바일 간격(p-1 sm:p-2), 모바일 높이(min-h-[65px] sm:min-h-[85px]) 반응형 적용
     card.className = `border rounded-lg sm:rounded-xl p-1 sm:p-2 min-h-[65px] sm:min-h-[85px] flex flex-col justify-between transition-all ${
       isOff ? 'bg-rose-50/90 border-rose-300 shadow-2xs' : 'bg-white border-slate-200'
     }`;
 
-    // 📌 [수정] 모바일 화면 축소 시 텍스트 및 입력창 크기 자동 조절
     card.innerHTML = `
       <div class="flex justify-between items-center gap-0.5">
         <span class="font-black text-[11px] sm:text-xs ${isOff ? 'text-rose-700' : 'text-slate-800'}">${day}일</span>
