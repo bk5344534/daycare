@@ -217,3 +217,22 @@ function switchMainTab(tabName) {
     activeBtn.classList.remove('text-slate-600');
   }
 }
+
+// 📌 1-17. 브라우저 confirm()을 대체하는 모달 헬퍼 함수
+let confirmResolve = null;
+
+function showCustomConfirm(message) {
+  return new Promise((resolve) => {
+    confirmResolve = resolve;
+    document.getElementById('customConfirmMessage').innerText = message;
+    document.getElementById('customConfirmModal').classList.remove('hidden');
+  });
+}
+
+function closeCustomConfirm(result) {
+  document.getElementById('customConfirmModal').classList.add('hidden');
+  if (confirmResolve) {
+    confirmResolve(result);
+    confirmResolve = null;
+  }
+}
