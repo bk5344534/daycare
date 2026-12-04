@@ -200,15 +200,19 @@ function editStaff(id) { openStaffModal(id); }
 
 let curVacStaffName = '';
 
-// 📌 3-11. 휴가 등록 모달창 열기 (기존 하드코딩 텍스트 대신 오늘 날짜 YYYY-MM-DD 포맷 자동 입력)
+// 📌 3-11. 휴가 등록 모달창 열기 (오늘 날짜 YYYY-MM-DD 포맷 자동 입력)
 function openVacationModal(sName) {
   curVacStaffName = sName;
   document.getElementById('vacTargetStaffName').innerText = `${sName} 선생님 휴가 등록`;
   
-  // 오늘 날짜를 YYYY-MM-DD 포맷으로 기본 세팅
-  const todayStr = new Date().toISOString().split('T')[0];
+  // 오늘 날짜(YYYY-MM-DD) 계산하여 기본값 세팅
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  const todayStr = `${year}-${month}-${day}`;
+
   document.getElementById('vacDate').value = todayStr;
-  
   document.getElementById('vacNote').value = '';
   document.getElementById('vacationRegisterModal').classList.remove('hidden');
 }
