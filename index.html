@@ -699,12 +699,12 @@
     </div>
   </div>
 
-<!-- 📌 MODAL 10: MONTHLY MATCHING MANAGEMENT MODAL (높이 찌그러짐 완벽 수정) -->
+<!-- 📌 MODAL 10: MONTHLY MATCHING MANAGEMENT MODAL (인라인 고정 높이 및 Flex 강제 적용) -->
 <div id="monthlyMatchModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-3 sm:p-4">
-  <div class="bg-white rounded-3xl max-w-lg sm:max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-slate-100 h-[80vh] flex flex-col overflow-hidden my-auto">
+  <div class="bg-white rounded-3xl max-w-lg sm:max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-slate-100 my-auto" style="height: 75vh !important; display: flex !important; flex-direction: column !important; overflow: hidden !important;">
     
     <!-- 1. 헤더 (고정) -->
-    <div class="flex justify-between items-center border-b border-slate-100 pb-3 shrink-0">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3" style="flex-shrink: 0 !important;">
       <div>
         <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
           <i class="fa-solid fa-calendar-days text-emerald-600"></i> 월별 이용인-제공인력 매칭 관리
@@ -714,11 +714,11 @@
       <button onclick="closeMonthlyMatchModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">&times;</button>
     </div>
 
-    <!-- 2. 중앙 스크롤 영역 -->
-    <div class="flex-1 overflow-y-auto py-3 space-y-3 pr-1 min-h-0">
+    <!-- 2. 중앙 스크롤 영역 (높이 수축 방지 강제 적용) -->
+    <div class="py-3 space-y-3 pr-1" style="flex: 1 1 0% !important; min-height: 0 !important; overflow-y: auto !important;">
       
       <!-- 연월 이동 및 복사 버튼 -->
-      <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-center shrink-0">
+      <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-center" style="flex-shrink: 0 !important;">
         <div class="flex items-center justify-center gap-2">
           <button onclick="changeMatchMonth(-1)" class="w-8 h-8 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg flex items-center justify-center font-bold text-slate-700"><i class="fa-solid fa-chevron-left text-xs"></i></button>
           <span id="matchMonthTitle" class="text-sm sm:text-base font-black text-slate-900 px-2">2026년 12월 매칭</span>
@@ -736,7 +736,7 @@
     </div>
 
     <!-- 3. 하단 저장/취소 버튼 (고정) -->
-    <div class="flex gap-2.5 pt-3 border-t border-slate-100 shrink-0 bg-white">
+    <div class="flex gap-2.5 pt-3 border-t border-slate-100 bg-white" style="flex-shrink: 0 !important;">
       <button onclick="saveMonthlyMatchModal()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md">매칭 설정 저장</button>
       <button onclick="closeMonthlyMatchModal()" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl">취소</button>
     </div>
@@ -890,23 +890,23 @@
     </div>
   </div>
 
-<!-- 📌 MODAL 16: 유료 프로그램 마스터 통합 관리 모달 (높이 찌그러짐 완벽 수정) -->
+<!-- 📌 MODAL 16: 유료 프로그램 마스터 통합 관리 모달 (인라인 고정 높이 및 Flex 강제 적용) -->
 <div id="paidProgramMasterModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-3 sm:p-4">
-  <div class="bg-white rounded-3xl max-w-lg sm:max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-slate-100 h-[80vh] flex flex-col overflow-hidden my-auto">
+  <div class="bg-white rounded-3xl max-w-lg sm:max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-slate-100 my-auto" style="height: 75vh !important; display: flex !important; flex-direction: column !important; overflow: hidden !important;">
     
     <!-- 1. 고정 헤더 영역 -->
-    <div class="flex justify-between items-center pb-3 border-b border-slate-100 shrink-0">
+    <div class="flex justify-between items-center pb-3 border-b border-slate-100" style="flex-shrink: 0 !important;">
       <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-1.5">
         <i class="fa-solid fa-list-check text-blue-600"></i> 유료 프로그램 통합 관리
       </h3>
       <button onclick="closePaidProgramMasterModal()" class="text-slate-400 hover:text-slate-600 font-bold text-2xl leading-none">&times;</button>
     </div>
 
-    <!-- 2. 중앙 스크롤 영역 -->
-    <div class="flex-1 overflow-y-auto py-3 space-y-3 pr-1 min-h-0">
+    <!-- 2. 중앙 스크롤 영역 (높이 수축 방지 강제 적용) -->
+    <div class="py-3 space-y-3 pr-1" style="flex: 1 1 0% !important; min-height: 0 !important; overflow-y: auto !important;">
       
       <!-- 필터 탭 및 신규 등록 버튼 -->
-      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 shrink-0">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2" style="flex-shrink: 0 !important;">
         <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold w-full sm:w-auto">
           <button id="btnMasterFilterAll" onclick="setMasterProgFilter('all')" class="px-3.5 py-1.5 rounded-lg bg-white shadow-2xs text-blue-700 font-black">전체</button>
           <button id="btnMasterFilterActive" onclick="setMasterProgFilter('active')" class="px-3.5 py-1.5 rounded-lg text-emerald-700 hover:text-emerald-900 font-bold">이용중</button>
@@ -923,7 +923,7 @@
     </div>
 
     <!-- 3. 고정 하단 푸터 영역 -->
-    <div class="pt-3 border-t border-slate-100 text-right shrink-0 bg-white">
+    <div class="pt-3 border-t border-slate-100 text-right bg-white" style="flex-shrink: 0 !important;">
       <button onclick="closePaidProgramMasterModal()" class="w-full sm:w-auto px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black rounded-xl text-xs sm:text-sm">닫기</button>
     </div>
   </div>
