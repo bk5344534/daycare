@@ -4,7 +4,7 @@
 // 💡 모듈 역할:
 // 1. 제공인력(사회복지사/교사) 정보 등록, 수정, 삭제
 // 2. 입사일 기준 법정 연차 계산 및 만료일 산정
-// 3. 연차 및 휴가 사용 신청/취소 및 월간 휴가 달력 그리무 UI 렌더링
+// 3. 연차 및 휴가 사용 신청/취소 및 월간 휴가 달력 그리드 UI 렌더링
 // 4. 종사자별 담당 이용인 매칭 토글 기능 (1인당 최대 3명)
 // =========================================================================
 
@@ -44,7 +44,7 @@ function calcCurrentCycleLeaveStats(hireDateStr) {
     cycleTotal = Math.min(25, 15 + Math.floor((diffYears - 1) / 2));
   }
 
-  // 💡 [추가 주석] 요청 조건 5번: 만료일 표시 (올해 입사일 지났으면 내년 입사일 전일, 안 지났으면 올해 입사일 전일)
+  // 💡 [추가 주석] 만료일 표시 (올해 입사일 지났으면 내년 입사일 전일, 안 지났으면 올해 입사일 전일)
   const expY = cycleEnd.getFullYear();
   const expM = String(cycleEnd.getMonth() + 1).padStart(2, '0');
   const expD = String(cycleEnd.getDate()).padStart(2, '0');
@@ -84,7 +84,8 @@ function getStaffMatchedUsersForMonth(staffObj, yearMonthStr) {
 function renderStaffList() {
   const grid = document.getElementById('staffListGrid');
   if (!grid) return;
-  document.getElementById('staffTotalCount').innerText = staff.length;
+  const countTotalEl = document.getElementById('staffTotalCount');
+  if (countTotalEl) countTotalEl.innerText = staff.length;
   const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
 
   // 📌 렌더링 전 보정치 최신화
@@ -101,10 +102,10 @@ function renderStaffList() {
     const cycleInfo = calcCurrentCycleLeaveStats(s.hireDate);
     const adjustDays = Number(s.initialAdjustDays || 0);
 
-    // 💡 [추가 주석] 요청 조건 2번: 이번 텀 단년도 발생 연차수
+    // 💡 이번 텀 단년도 발생 연차수
     const cycleTotal = cycleInfo.cycleTotal;
 
-    // 💡 [추가 주석] 요청 조건 3번: 이번 텀 주기 시작일(cycleStart) 이후 사용한 연차 수 집계 (반차 0.5 반영)
+    // 💡 이번 텀 주기 시작일(cycleStart) 이후 사용한 연차 수 집계 (반차 0.5 반영)
     const currentCycleUsed = (vacationLogs || [])
       .filter(v => {
         if (v.staffName !== s.name) return false;
@@ -113,8 +114,7 @@ function renderStaffList() {
       })
       .reduce((sum, v) => sum + (v.type === '반차' ? 0.5 : 1), 0);
 
-    // 💡 [추가 주석] 요청 조건 4번: 잔여 연차 계산
-    // 1) 이번 텀 직전까지 발생한 총 법정 연차 계산
+    // 💡 잔여 연차 계산 (직전까지 누적 발생 + 보정치 - 직전까지 사용 + 현 텀 발생 - 현 텀 사용)
     let priorEarnedTotal = 0;
     if (s.hireDate) {
       const hY = cycleInfo.hireYear;
@@ -130,7 +130,6 @@ function renderStaffList() {
       }
     }
 
-    // 2) 이번 텀 직전까지 사용한 총 연차 집계
     const priorUsedTotal = (vacationLogs || [])
       .filter(v => {
         if (v.staffName !== s.name) return false;
@@ -139,10 +138,7 @@ function renderStaffList() {
       })
       .reduce((sum, v) => sum + (v.type === '반차' ? 0.5 : 1), 0);
 
-    // 3) 이월 기초 잔여 = (직전까지 발생 + 보정일수) - 직전까지 사용
     const baseCarryOver = (priorEarnedTotal + adjustDays) - priorUsedTotal;
-
-    // 4) 최종 잔여 연차 = 이월 기초 잔여 + 이번 텀 발생 - 이번 텀 사용
     const remain = baseCarryOver + cycleTotal - currentCycleUsed;
 
     const monthMatched = getStaffMatchedUsersForMonth(s, currentYM);
@@ -191,15 +187,21 @@ function openStaffModal(id = null) {
   editingStaffId = id;
   const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
   const s = staff.find(x => x.id === id) || { name: '', phone: '', hireDate: '2025-03-01', matchedUsers: [] };
-  document.getElementById('staffModalTitle').innerText = id ? '종사자 정보 수정' : '종사자 신규 등록';
+  
+  const titleEl = document.getElementById('staffModalTitle');
+  if (titleEl) titleEl.innerText = id ? '종사자 정보 수정' : '종사자 신규 등록';
+  
   document.getElementById('sName').value = s.name;
-  document.getElementById('sPhone').value = s.phone;
-  document.getElementById('sHireDate').value = s.hireDate;
+  document.getElementById('sPhone').value = s.phone || '';
+  document.getElementById('sHireDate').value = s.hireDate || '';
   tempStaffMatchedUsers = [...getStaffMatchedUsersForMonth(s, currentYM)];
 
+  // 📌 수정 모드일 때만 삭제 버튼 표시
   const deleteBtn = document.getElementById('btnDeleteStaff');
-  if (id) deleteBtn.classList.remove('hidden');
-  else deleteBtn.classList.add('hidden');
+  if (deleteBtn) {
+    if (id) deleteBtn.classList.remove('hidden');
+    else deleteBtn.classList.add('hidden');
+  }
 
   renderStaffUserChips();
   document.getElementById('staffModal').classList.remove('hidden');
@@ -211,6 +213,7 @@ function closeStaffModal() { document.getElementById('staffModal').classList.add
 // 📌 3-6. 종사자 모달 내부 매칭 이용인 선택 칩 버튼들 렌더링
 function renderStaffUserChips() {
   const container = document.getElementById('staffUserMatchContainer');
+  if (!container) return;
   container.innerHTML = users.map(u => {
     const sel = tempStaffMatchedUsers.includes(u.name);
     return `<button onclick="toggleStaffUserMatch('${u.name}')" class="px-3 py-1.5 rounded-full text-xs font-bold border ${sel ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-200'}">${sel ? '✓ ' : ''}${u.name}</button>`;
@@ -241,9 +244,11 @@ function saveStaffModal() {
 
   if (editingStaffId) {
     const target = staff.find(x => x.id === editingStaffId);
-    if (!target.monthlyMatches) target.monthlyMatches = {};
-    target.monthlyMatches[currentYM] = [...tempStaffMatchedUsers];
-    Object.assign(target, { name, phone, hireDate, matchedUsers: tempStaffMatchedUsers });
+    if (target) {
+      if (!target.monthlyMatches) target.monthlyMatches = {};
+      target.monthlyMatches[currentYM] = [...tempStaffMatchedUsers];
+      Object.assign(target, { name, phone, hireDate, matchedUsers: tempStaffMatchedUsers });
+    }
   } else {
     const newStaff = { 
       id: `s_${Date.now()}`, 
@@ -262,13 +267,16 @@ function saveStaffModal() {
   renderProgramSchedule();
 }
 
-// 📌 3-9. 종사자 정보 및 연차 내역 삭제
-function deleteStaffModal() {
+// 📌 3-9. 종사자 정보 및 연차 내역 삭제 (showCustomConfirm 비동기 연동 적용)
+async function deleteStaffModal() {
   if (!editingStaffId) return;
   const targetStaff = staff.find(x => x.id === editingStaffId);
   if (!targetStaff) return;
 
-  if (confirm(`'${targetStaff.name}' 종사자 정보 및 연차 기록을 정말 삭제하시겠습니까?`)) {
+  const confirmMsg = `'${targetStaff.name}' 종사자 정보 및 연차 기록을 정말 삭제하시겠습니까?`;
+  const isOk = await showCustomConfirm(confirmMsg);
+
+  if (isOk) {
     const targetName = targetStaff.name;
     staff = staff.filter(x => x.id !== editingStaffId);
     vacationLogs = vacationLogs.filter(v => v.staffName !== targetName);
@@ -282,17 +290,19 @@ function deleteStaffModal() {
   }
 }
 
-// 📌 3-10. 종사자 수정 호출 래퍼 함수
-function editStaff(id) { openStaffModal(id); }
+// 📌 3-10. 종사자 수정 호출 래퍼 함수 (openStaffModal 연결)
+function editStaff(id) { 
+  openStaffModal(id); 
+}
 
 let curVacStaffName = '';
 
 // 📌 3-11. 휴가 등록 모달창 열기 (오늘 날짜 YYYY-MM-DD 포맷 자동 입력)
 function openVacationModal(sName) {
   curVacStaffName = sName;
-  document.getElementById('vacTargetStaffName').innerText = `${sName} 선생님 휴가 등록`;
+  const targetTitle = document.getElementById('vacTargetStaffName');
+  if (targetTitle) targetTitle.innerText = `${sName} 선생님 휴가 등록`;
   
-  // 오늘 날짜(YYYY-MM-DD) 계산하여 기본값 세팅
   const today = new Date();
   const year = today.getFullYear();
   const month = String(today.getMonth() + 1).padStart(2, '0');
@@ -314,10 +324,8 @@ function saveVacationModal() {
   const dateInput = document.getElementById('vacDate').value.trim();
   if (!dateInput) return alert('날짜를 입력하거나 선택하세요.');
 
-  // YYYY-MM-DD 형식 변환 및 검증
   const formattedDate = formatDateString(dateInput);
-
-  const type = document.querySelector('input[name="vacType"]:checked').value;
+  const type = document.querySelector('input[name="vacType"]:checked')?.value || '연차';
   const note = document.getElementById('vacNote').value.trim();
 
   vacationLogs.push({ 
@@ -334,27 +342,69 @@ function saveVacationModal() {
   renderVacationCalendar();
 }
 
-// 📌 3-14. 휴가 사용 상세 내역 모달창 열기
+// 📌 3-14. 휴가 사용 상세 내역 모달창 열기 (현 텀 발생 연차 및 이월 잔여 연차 연동)
 function openVacationHistoryModal(sName) {
   curVacStaffName = sName;
   const s = staff.find(x => x.name === sName);
   if (!s) return;
-  const stats = calcLeaveStats(s.hireDate);
-  const logs = vacationLogs.filter(v => v.staffName === sName);
-  const used = logs.filter(v => v.type === '연차').length;
 
-  document.getElementById('vacHistorySummary').innerText = `${sName} 선생님 | 총 ${stats.total}일 / 사용 ${used}일 / 잔여 ${stats.total - used}일`;
+  const cycleInfo = calcCurrentCycleLeaveStats(s.hireDate);
+  const adjustDays = Number(s.initialAdjustDays || 0);
+  const cycleTotal = cycleInfo.cycleTotal;
+
+  const currentCycleUsed = (vacationLogs || [])
+    .filter(v => {
+      if (v.staffName !== s.name) return false;
+      const vDate = new Date(v.date);
+      return vDate >= cycleInfo.cycleStart && vDate <= cycleInfo.cycleEnd;
+    })
+    .reduce((sum, v) => sum + (v.type === '반차' ? 0.5 : 1), 0);
+
+  let priorEarnedTotal = 0;
+  if (s.hireDate) {
+    const hY = cycleInfo.hireYear;
+    const curCycleY = cycleInfo.cycleStart.getFullYear();
+    if (curCycleY > hY) {
+      priorEarnedTotal += 11;
+      for (let y = hY + 1; y < curCycleY; y++) {
+        const dy = y - hY;
+        let grant = 15;
+        if (dy >= 3) grant = Math.min(25, 15 + Math.floor((dy - 1) / 2));
+        priorEarnedTotal += grant;
+      }
+    }
+  }
+
+  const priorUsedTotal = (vacationLogs || [])
+    .filter(v => {
+      if (v.staffName !== s.name) return false;
+      const vDate = new Date(v.date);
+      return vDate < cycleInfo.cycleStart;
+    })
+    .reduce((sum, v) => sum + (v.type === '반차' ? 0.5 : 1), 0);
+
+  const baseCarryOver = (priorEarnedTotal + adjustDays) - priorUsedTotal;
+  const remain = baseCarryOver + cycleTotal - currentCycleUsed;
+
+  const logs = vacationLogs.filter(v => v.staffName === sName);
+  const summaryEl = document.getElementById('vacHistorySummary');
+  if (summaryEl) {
+    summaryEl.innerText = `${sName} 선생님 | 이번 텀 총 ${cycleTotal}일 / 사용 ${currentCycleUsed}일 / 최종 잔여 ${remain}일`;
+  }
   
   const tbody = document.getElementById('vacHistoryTableBody');
-  tbody.innerHTML = logs.map(v => `
-    <tr>
-      <td class="p-2 font-bold text-xs">${v.date}</td>
-      <td class="p-2"><span class="${v.type === '연차' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'} px-2 py-0.5 rounded font-black text-xs">${v.type}</span></td>
-      <td class="p-2 text-xs text-slate-500">${v.note || '-'}</td>
-      <td class="p-2 text-center"><button onclick="cancelVacation('${v.id}')" class="text-rose-600 hover:text-rose-800 font-bold text-xs">취소</button>
-      </td>
-    </tr>
-  `).join('');
+  if (tbody) {
+    tbody.innerHTML = logs.map(v => `
+      <tr>
+        <td class="p-3 font-bold text-xs sm:text-sm text-slate-800">${v.date}</td>
+        <td class="p-3"><span class="${v.type === '연차' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'} px-2.5 py-1 rounded-lg font-black text-xs sm:text-sm">${v.type}</span></td>
+        <td class="p-3 text-xs sm:text-sm text-slate-600">${v.note || '-'}</td>
+        <td class="p-3 text-center">
+          <button onclick="cancelVacation('${v.id}')" class="text-rose-600 hover:text-rose-800 font-bold text-xs sm:text-sm border border-rose-200 bg-rose-50 px-2 py-1 rounded-lg">취소</button>
+        </td>
+      </tr>
+    `).join('');
+  }
 
   document.getElementById('vacationHistoryModal').classList.remove('hidden');
 }
@@ -362,7 +412,7 @@ function openVacationHistoryModal(sName) {
 // 📌 3-15. 휴가 내역 모달창 닫기
 function closeVacationHistoryModal() { document.getElementById('vacationHistoryModal').classList.add('hidden'); }
 
-// 📌 3-16. 휴가 내역 취소 및 삭제 (커스텀 모달 적용)
+// 📌 3-16. 휴가 내역 취소 및 삭제 (커스텀 모달 비동기 적용)
 async function cancelVacation(vId) {
   const isOk = await showCustomConfirm('해당 휴가 등록을 취소하시겠습니까?');
   if (isOk) {
@@ -382,47 +432,49 @@ function changeCalMonth(dir) {
   renderVacationCalendar();
 }
 
-// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링 (토/일 제외 월~금 5일 및 풀네임 전체 표기)
+// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링 (2026년 11월 요일 오차 정밀 보정 및 월~금 5일 그리드)
 function renderVacationCalendar() {
-  document.getElementById('calMonthTitle').innerText = `${calYear}년 ${calMonth}월`;
+  const titleEl = document.getElementById('calMonthTitle');
+  if (titleEl) titleEl.innerText = `${calYear}년 ${calMonth}월`;
   const container = document.getElementById('staffVacationCalendar');
   if (!container) return;
 
-  // 📌 1. 헤더를 월~금 5일 그리드로 변경
   container.className = "grid grid-cols-5 gap-1.5 text-center text-xs";
   
   let html = ['월', '화', '수', '목', '금'].map(d => `<div class="font-black text-slate-400 py-1 text-xs sm:text-sm">${d}</div>`).join('');
   
+  // 💡 자바스크립트 Date 월 인덱스는 (calMonth - 1)
   const firstDay = new Date(calYear, calMonth - 1, 1);
   const lastDay = new Date(calYear, calMonth, 0);
   const totalDays = lastDay.getDate();
 
-  // 1일의 요일 구하기 (0: 일, 1: 월, 2: 화, 3: 수, 4: 목, 5: 금, 6: 토)
-  let firstDayOfWeek = firstDay.getDay();
+  // 1일의 요일 산정 (0: 일요일, 1: 월요일, 2: 화요일, ..., 6: 토요일)
+  const firstDayOfWeek = firstDay.getDay();
 
-  // 월~금 기준 이전 달 빈 칸 개수 계산 (월요일=0, 화요일=1, ..., 금요일=4)
+  // 💡 월~금 기준 첫째 주 월요일 전까지의 빈 칸 개수 계산
+  // 1일이 일요일(0)인 경우 빈 칸 0개(월요일인 2일이 첫 번째 칸에 배치됨)
+  // 1일이 월요일(1)인 경우 빈 칸 0개
+  // 1일이 화(2)~금(5)인 경우 (firstDayOfWeek - 1)개
   let emptyCells = 0;
-  if (firstDayOfWeek >= 1 && firstDayOfWeek <= 5) {
+  if (firstDayOfWeek >= 2 && firstDayOfWeek <= 5) {
     emptyCells = firstDayOfWeek - 1;
-  } else if (firstDayOfWeek === 0) {
-    emptyCells = 1;
   }
 
-  // 📌 2. 월 시작 전 빈 칸 채우기
+  // 월 시작 전 빈 칸 채우기
   for (let i = 0; i < emptyCells; i++) {
     html += `<div class="min-h-[56px] bg-slate-50/50 border border-slate-100 rounded-xl p-1.5"></div>`;
   }
 
-  // 📌 3. 1일부터 말일까지 순회 (토/일요일 제외)
+  // 1일부터 말일까지 순회 (토/일요일 제외)
   for (let day = 1; day <= totalDays; day++) {
     const curDate = new Date(calYear, calMonth - 1, day);
     const dayOfWeek = curDate.getDay();
 
-    // 토요일(6), 일요일(0) 제외
+    // 토요일(6), 일요일(0)은 달력에 그리지 않음
     if (dayOfWeek === 0 || dayOfWeek === 6) continue;
 
-    const dateStr = `${calYear}-${String(calMonth).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-    const dayVacs = vacationLogs.filter(v => v.date === dateStr);
+    const dateStr = `${calYear}-${String(calMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const dayVacs = (vacationLogs || []).filter(v => v.date === dateStr);
     
     html += `
       <div class="min-h-[56px] bg-white border border-slate-200/80 rounded-xl p-1 sm:p-1.5 flex flex-col justify-between shadow-2xs">
