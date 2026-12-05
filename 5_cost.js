@@ -89,7 +89,7 @@ function changeCostMonth(delta) {
   renderCostSection();
 }
 
-// 📌 5-2. 선택 월별 유료 프로그램 및 기타 지출 자동 집계 렌더링
+// 📌 5-2. 선택 월별 유료 프로그램 및 기타 지출 자동 집계 렌더링 (단가 변경 버튼 제거 -> 단가 이력으로 교체)
 function renderCostSection() {
   const titleEl = document.getElementById('costMonthTitle');
   if (titleEl) titleEl.innerText = `${costYear}년 ${costMonth}월 지출 관리`;
@@ -159,6 +159,7 @@ function renderCostSection() {
 
     paidTotalSum += costTotal;
 
+    // 📌 단가 변경 버튼 삭제 후 '📜 단가 이력' 버튼으로 변경
     const rowHtml = `
       <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
         <td class="p-3.5 sm:p-4 font-black text-slate-900 text-sm sm:text-base whitespace-nowrap">${pName}</td>
@@ -167,8 +168,8 @@ function renderCostSection() {
         <td class="p-3.5 sm:p-4 text-slate-600 text-xs sm:text-sm whitespace-nowrap">${detailDesc}</td>
         <td class="p-3.5 sm:p-4 font-black text-rose-600 text-sm sm:text-base whitespace-nowrap">₩ ${costTotal.toLocaleString()}</td>
         <td class="p-3.5 sm:p-4 text-center whitespace-nowrap">
-          <button onclick="openPaidCostModal('${pName}', ${count})" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs sm:text-sm shadow-2xs">
-            단가 변경
+          <button onclick="openPaidProgramHistoryModal('${pName}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs sm:text-sm border border-slate-200 shadow-2xs">
+            📜 단가 이력
           </button>
         </td>
       </tr>
