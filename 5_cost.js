@@ -556,14 +556,25 @@ function saveMasterProgModal() {
   renderCostSection();
 }
 
-// 📌 5-17. 마스터 프로그램 삭제
+// 📌 5-17. 마스터 프로그램 삭제 (연관 이력 데이터 함께 삭제)
 async function deletePaidProgramMaster(id) {
   const p = paidProgramMasterList.find(x => x.id === id);
   if (!p) return;
 
-  const isOk = await showCustomConfirm(`'${p.name}' 유료 프로그램을 마스터 목록에서 삭제하시겠습니까?`);
+  const isOk = await showCustomConfirm(`'${p.name}' 유료 프로그램을 마스터 목록에서 삭제하시겠습니까?\n(등록된 단가 변경 이력도 함께 삭제됩니다.)`);
   if (isOk) {
+    // 1. 마스터 목록에서 제거
     paidProgramMasterList = paidProgramMasterList.filter(x => x.id !== id);
+
+    // 2. 해당 프로그램 관련 이력 키 삭제
+    if (paidProgramConfigs) {
+      Object.keys(paidProgramConfigs).forEach(k => {
+        if (k.startsWith(`${p.name}_`)) {
+          delete paidProgramConfigs[k];
+        }
+      });
+    }
+
     saveAll();
     renderPaidProgramMasterList();
     renderCostSection();
