@@ -17,8 +17,6 @@ if (typeof paidProgramMasterList === 'undefined') {
 
 let currentProgramHistoryTarget = null; // 📌 단가 이력 조회 대상 프로그램명
 let editingMasterProgId = null;         // 📌 마스터 수정 중인 프로그램 ID
-let curConfigProgName = '';             // 📌 단가 설정 변경 중인 프로그램명
-let curConfigProgCount = 0;             // 📌 단가 설정 변경 중인 월 진행 횟수
 let editingExtraCostId = null;          // 📌 수정 중인 기타 지출 항목 ID
 
 // 📌 5-1-A. 특정 연월(yyyy-mm) 기준 유료 프로그램의 단가 설정 가져오기 (없을 경우 과거 데이터 상속)
@@ -77,10 +75,9 @@ function setPaidProgramConfigForMonth(pName, year, month, configObj) {
     paidProgramConfigs = {};
   }
   
-  // yyyy-mm 포맷 안전 추출 또는 결합
   let targetYM = '';
   if (typeof year === 'string' && year.includes('-')) {
-    targetYM = year; // "2026-06" 형태로 직접 넘어온 경우
+    targetYM = year;
     configObj = month;
   } else {
     targetYM = `${year}-${String(month).padStart(2, '0')}`;
@@ -106,7 +103,7 @@ function changeCostMonth(delta) {
   renderCostSection();
 }
 
-// 📌 5-2. 선택 월별 유료 프로그램 및 기타 지출 자동 집계 렌더링 (단가 변경 버튼 제거 -> 단가 이력으로 교체)
+// 📌 5-2. 선택 월별 유료 프로그램 및 기타 지출 자동 집계 렌더링
 function renderCostSection() {
   const titleEl = document.getElementById('costMonthTitle');
   if (titleEl) titleEl.innerText = `${costYear}년 ${costMonth}월 지출 관리`;
@@ -176,7 +173,6 @@ function renderCostSection() {
 
     paidTotalSum += costTotal;
 
-    // 📌 단가 변경 버튼 삭제 후 '📜 단가 이력' 버튼으로 변경
     const rowHtml = `
       <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
         <td class="p-3.5 sm:p-4 font-black text-slate-900 text-sm sm:text-base whitespace-nowrap">${pName}</td>
@@ -253,117 +249,6 @@ function renderCostSection() {
   if (totalSumEl) {
     totalSumEl.innerText = `${(paidTotalSum + extraTotalSum).toLocaleString()} 원`;
   }
-}
-
-// 📌 5-3. 월별 특정 프로그램 지출 단가 수정 모달창 열기
-function openPaidCostModal(pName, count) {
-  curConfigProgName = pName;
-  curConfigProgCount = count;
-  document.getElementById('paidCostProgTitle').innerText = `${pName} 비용 설정 (${costYear}년 ${costMonth}월)`;
-  document.getElementById('paidCostMonthCountMsg').innerText = `월 진행 횟수: ${count}회`;
-
-  const cfg = getPaidProgramConfigForMonth(pName, costYear, costMonth);
-  
-  const payRadios = document.getElementsByName('payMethod');
-  payRadios.forEach(r => r.checked = (r.value === (cfg.payMethod || '계좌이체')));
-
-  const typeRadios = document.getElementsByName('costType');
-  typeRadios.forEach(r => r.checked = (r.value === (cfg.type || 'type1')));
-
-  renderCostInputs(cfg);
-  document.getElementById('paidProgCostModal').classList.remove('hidden');
-}
-
-// 📌 5-4. 프로그램 지출 단가 수정 모달창 닫기
-function closePaidCostModal() { document.getElementById('paidProgCostModal').classList.add('hidden'); }
-
-// 📌 5-5. 산정 방식 타입 선택에 따른 모달 내부 입력 폼 동적 렌더링
-function renderCostInputs(cfgData = null) {
-  const type = document.querySelector('input[name="costType"]:checked')?.value || 'type1';
-  const container = document.getElementById('costInputsContainer');
-  const existing = cfgData || getPaidProgramConfigForMonth(curConfigProgName, costYear, costMonth);
-
-  if (type === 'type1') {
-    container.innerHTML = `
-      <div>
-        <label class="block font-bold mb-1 text-xs text-slate-700">회당 강사비 (원)</label>
-        <input type="number" id="cfgTeacherFee" step="5000" oninput="calcPredictedCost()" value="${existing.teacherFee ?? 50000}" class="w-full p-2.5 border border-slate-200 rounded-xl outline-none font-bold text-sm focus:border-blue-500">
-      </div>
-    `;
-  } else if (type === 'type2') {
-    container.innerHTML = `
-      <div class="grid grid-cols-2 gap-2 mb-2">
-        <div>
-          <label class="block font-bold mb-1 text-xs text-slate-700">회당 강사비 (원)</label>
-          <input type="number" id="cfgTeacherFee" step="5000" oninput="calcPredictedCost()" value="${existing.teacherFee ?? 50000}" class="w-full p-2.5 border border-slate-200 rounded-xl outline-none font-bold text-sm focus:border-blue-500">
-        </div>
-        <div>
-          <label class="block font-bold mb-1 text-xs text-slate-700">1인당 재료비 (원)</label>
-          <input type="number" id="cfgMatFee" step="1000" oninput="calcPredictedCost()" value="${existing.matFee ?? 5000}" class="w-full p-2.5 border border-slate-200 rounded-xl outline-none font-bold text-sm focus:border-blue-500">
-        </div>
-      </div>
-      <div>
-        <label class="block font-bold mb-1 text-xs text-slate-700">참석 인원 (명)</label>
-        <input type="number" id="cfgAttendees" min="1" oninput="calcPredictedCost()" value="${existing.attendees ?? 6}" class="w-full p-2.5 border border-slate-200 rounded-xl outline-none font-bold text-sm focus:border-blue-500">
-      </div>
-    `;
-  } else if (type === 'type3') {
-    container.innerHTML = `
-      <div class="grid grid-cols-2 gap-2">
-        <div>
-          <label class="block font-bold mb-1 text-xs text-slate-700">1인당 체험비 (원)</label>
-          <input type="number" id="cfgPerPersonFee" step="1000" oninput="calcPredictedCost()" value="${existing.perPersonFee ?? 20000}" class="w-full p-2.5 border border-slate-200 rounded-xl outline-none font-bold text-sm focus:border-blue-500">
-        </div>
-        <div>
-          <label class="block font-bold mb-1 text-xs text-slate-700">참석 인원 (명)</label>
-          <input type="number" id="cfgAttendees" min="1" oninput="calcPredictedCost()" value="${existing.attendees ?? 6}" class="w-full p-2.5 border border-slate-200 rounded-xl outline-none font-bold text-sm focus:border-blue-500">
-        </div>
-      </div>
-    `;
-  }
-  calcPredictedCost();
-}
-
-// 📌 5-6. 모달 내부 예측 월 합계 금액 실시간 산출
-function calcPredictedCost() {
-  const type = document.querySelector('input[name="costType"]:checked')?.value || 'type1';
-  let total = 0;
-
-  if (type === 'type1') {
-    const fee = Number(document.getElementById('cfgTeacherFee')?.value || 0);
-    total = fee * curConfigProgCount;
-  } else if (type === 'type2') {
-    const tFee = Number(document.getElementById('cfgTeacherFee')?.value || 0);
-    const mFee = Number(document.getElementById('cfgMatFee')?.value || 0);
-    const att = Number(document.getElementById('cfgAttendees')?.value || 0);
-    total = (tFee + (mFee * att)) * curConfigProgCount;
-  } else if (type === 'type3') {
-    const pFee = Number(document.getElementById('cfgPerPersonFee')?.value || 0);
-    const att = Number(document.getElementById('cfgAttendees')?.value || 0);
-    total = (pFee * att) * curConfigProgCount;
-  }
-  document.getElementById('predictedMonthlyCost').innerText = `${total.toLocaleString()} 원`;
-}
-
-// 📌 5-7. 프로그램 지출 단가 및 지급방식 설정 저장 (해당 선택 연월 전용 키로 독립 저장)
-function savePaidCostModal() {
-  const payMethod = document.querySelector('input[name="payMethod"]:checked')?.value || '계좌이체';
-  const type = document.querySelector('input[name="costType"]:checked')?.value || 'type1';
-
-  const newConfig = {
-    payMethod,
-    type,
-    teacherFee: Number(document.getElementById('cfgTeacherFee')?.value || 0),
-    matFee: Number(document.getElementById('cfgMatFee')?.value || 0),
-    perPersonFee: Number(document.getElementById('cfgPerPersonFee')?.value || 0),
-    attendees: Number(document.getElementById('cfgAttendees')?.value || 0)
-  };
-  
-  setPaidProgramConfigForMonth(curConfigProgName, costYear, costMonth, newConfig);
-  
-  saveAll();
-  closePaidCostModal();
-  renderCostSection();
 }
 
 // 📌 5-8. 기타 지출 신규 등록 모달 열기
@@ -480,9 +365,7 @@ function renderPaidProgramMasterList() {
     return;
   }
 
-  // 📌 다중 정렬 (1. 계좌이체/카드 -> 2. 비용구분 type1/type2/type3 -> 3. 프로그램명 가나다순)
   const sortedMasterList = [...paidProgramMasterList].sort((a, b) => {
-    // 1순위: 지급 방식 (계좌이체 -> 카드)
     const payA = a.defaultPayMethod || '계좌이체';
     const payB = b.defaultPayMethod || '계좌이체';
     if (payA !== payB) {
@@ -490,14 +373,12 @@ function renderPaidProgramMasterList() {
       if (payB === '계좌이체') return 1;
     }
 
-    // 2순위: 비용 구분 (type1 -> type2 -> type3)
     const typeA = a.defaultType || 'type1';
     const typeB = b.defaultType || 'type1';
     if (typeA !== typeB) {
       return typeA.localeCompare(typeB);
     }
 
-    // 3순위: 프로그램 명 (가나다 오름차순)
     return (a.name || '').localeCompare(b.name || '', 'ko');
   });
 
@@ -544,9 +425,11 @@ function renderPaidProgramMasterList() {
   }).join('');
 }
 
-// 📌 5-16-A. 마스터 프로그램 신규 등록/수정 모달창 열기
+// 📌 5-16-A. 마스터 프로그램 신규 등록/수정 모달창 열기 (masterStartYM 연동)
 function openEditMasterProgModal(id = null) {
   editingMasterProgId = id;
+  const nowYM = `${costYear || new Date().getFullYear()}-${String(costMonth || (new Date().getMonth() + 1)).padStart(2, '0')}`;
+  
   const p = paidProgramMasterList.find(x => x.id === id) || { 
     name: '', 
     defaultPayMethod: '계좌이체', 
@@ -560,24 +443,27 @@ function openEditMasterProgModal(id = null) {
   const titleEl = document.getElementById('masterProgTitle');
   if (titleEl) titleEl.innerText = id ? '유료 프로그램 정보 수정' : '신규 유료 프로그램 등록';
 
+  const startYMInput = document.getElementById('masterStartYM');
+  if (startYMInput) startYMInput.value = p.startYM || nowYM;
+
   document.getElementById('masterProgName').value = p.name || '';
   document.getElementById('masterPayMethod').value = p.defaultPayMethod || '계좌이체';
   
   const radios = document.getElementsByName('masterCostTypeRadio');
   radios.forEach(r => r.checked = (r.value === (p.defaultType || 'type1')));
 
-  renderMasterCostInputs(p);
+  renderMasterCostInputsUI(p);
 
   document.getElementById('editMasterProgModal').classList.remove('hidden');
 }
 
 // 📌 5-16-B. 마스터 모달 내 비용 방식 라디오 선택에 따른 세부 단가 입력 폼 동적 렌더링
-function renderMasterCostInputs(pObj = null) {
+function renderMasterCostInputsUI(pObj = null) {
   const container = document.getElementById('masterCostInputsContainer');
   if (!container) return;
 
   const costType = document.querySelector('input[name="masterCostTypeRadio"]:checked')?.value || 'type1';
-  const tFee = pObj?.defaultTeacherFee ?? 80000;
+  const tFee = pObj?.defaultTeacherFee ?? 90000;
   const mFee = pObj?.defaultMatFee ?? 5000;
   const pFee = pObj?.defaultPerPersonFee ?? 20000;
 
@@ -616,10 +502,13 @@ function closeEditMasterProgModal() {
   document.getElementById('editMasterProgModal').classList.add('hidden');
 }
 
-// 📌 5-16-D. 마스터 프로그램 저장 (3가지 비용 방식 단가 포함)
+// 📌 5-16-D. 마스터 프로그램 및 연월별 단가 이력 동시 저장 (masterStartYM 연동)
 function saveMasterProgModal() {
   const name = document.getElementById('masterProgName').value.trim();
+  const startYM = document.getElementById('masterStartYM')?.value;
+
   if (!name) return alert('프로그램 이름을 입력하세요.');
+  if (!startYM) return alert('단가 적용 시작 연월을 선택하세요.');
 
   const defaultPayMethod = document.getElementById('masterPayMethod').value;
   const defaultType = document.querySelector('input[name="masterCostTypeRadio"]:checked')?.value || 'type1';
@@ -628,10 +517,20 @@ function saveMasterProgModal() {
   const defaultMatFee = Number(document.getElementById('masterMatFee')?.value || 0);
   const defaultPerPersonFee = Number(document.getElementById('masterPerPersonFee')?.value || 0);
 
+  const configObj = {
+    payMethod: defaultPayMethod,
+    type: defaultType,
+    teacherFee: defaultTeacherFee,
+    matFee: defaultMatFee,
+    perPersonFee: defaultPerPersonFee,
+    attendees: 6
+  };
+
   if (editingMasterProgId) {
     const target = paidProgramMasterList.find(x => x.id === editingMasterProgId);
     if (target) {
       target.name = name;
+      target.startYM = startYM;
       target.defaultPayMethod = defaultPayMethod;
       target.defaultType = defaultType;
       target.defaultTeacherFee = defaultTeacherFee;
@@ -642,6 +541,7 @@ function saveMasterProgModal() {
     paidProgramMasterList.push({
       id: `pp_${Date.now()}`,
       name,
+      startYM,
       defaultPayMethod,
       defaultType,
       defaultTeacherFee,
@@ -650,6 +550,9 @@ function saveMasterProgModal() {
       defaultAttendees: 6
     });
   }
+
+  // 📌 지정된 startYM(연월) 키로 지출 이력 객체에 세팅 저장
+  setPaidProgramConfigForMonth(name, startYM, configObj);
 
   saveAll();
   closeEditMasterProgModal();
