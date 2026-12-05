@@ -2,21 +2,27 @@
 // [6번 모듈] 개별 주간 일정 & [7번 모듈] 월별 매칭 관리 모달
 // =========================================================================
 // 💡 모듈 역할:
-// 1. 특정 이용자의 주간(월~금) 개인 참여 일정 추출 및 모달 표시
-// 2. 월별 종사자 - 이용인 매칭 관리 모달 UI 렌더링 및 저장
-// 3. 이전 달 매칭 정보 복사 기능
+// 1. 특정 이용자의 주간(월~금) 개인 참여 일정 추출 및 모달 표시 (휴원/종료 상태 연동)
+// 2. 월별 종사자 - 이용인 매칭 관리 모달 UI 렌더링 및 저장 (퇴사자/휴원자 자동 제외)
+// 3. 이전 달 매칭 정보 복사 기능 (활성 대상만 안전 복사)
 // =========================================================================
 
 // =========================================================================
 // [6번 모듈] 이용자별 개별 주간 일정 모달 (Individual User Schedule)
 // =========================================================================
 
-// 📌 6-1. 특정 이용자별 개별 주간 일정 조회 모달창 열기
+// 📌 6-1. 특정 이용자별 개별 주간 일정 조회 모달창 열기 (상태 태그 표기 추가)
 function openUserScheduleModal() {
   const weekInfo = getWeekInfo(currentWeekOffset);
   const currentYM = weekInfo.dayFullDates[currentDayIdx].substring(0, 7);
   const select = document.getElementById('scheduleUserSelect');
-  select.innerHTML = users.map(u => `<option value="${u.name}">${u.name} (${getUserRatioText(u.name, currentYM)})</option>`).join('');
+  if (!select) return;
+
+  select.innerHTML = users.map(u => {
+    const statusTag = u.status === '이용중' ? '' : ` [${u.status}]`;
+    return `<option value="${u.name}">${u.name}${statusTag} (${getUserRatioText(u.name, currentYM)})</option>`;
+  }).join('');
+  
   renderIndividualSchedule();
   document.getElementById('userScheduleModal').classList.remove('hidden');
 }
@@ -24,18 +30,24 @@ function openUserScheduleModal() {
 // 📌 6-2. 이용자별 개별 일정 조회 모달창 닫기
 function closeUserScheduleModal() { document.getElementById('userScheduleModal').classList.add('hidden'); }
 
-// 📌 6-3. 선택된 이용자의 주간(월~금) 프로그램 참여 일정 추출 및 렌더링 (주차 연월 매칭 적용)
+// 📌 6-3. 선택된 이용자의 주간(월~금) 프로그램 참여 일정 추출 및 렌더링 (휴원/종료일 판별 포함)
 function renderIndividualSchedule() {
-  const userName = document.getElementById('scheduleUserSelect').value;
+  const userName = document.getElementById('scheduleUserSelect')?.value;
   const container = document.getElementById('userWeeklyScheduleContent');
+  if (!container || !userName) return;
+
+  const uObj = users.find(x => x.name === userName);
   let html = '';
   const weekInfo = getWeekInfo(currentWeekOffset);
 
   DAY_NAMES.forEach((dName, dayIdx) => {
-    const dayData = weeklySchedules[currentWeekOffset][dayIdx];
+    const dayData = weeklySchedules[currentWeekOffset]?.[dayIdx];
     const currentDateStr = weekInfo.dayFullDates[dayIdx];
     const currentYM = currentDateStr.substring(0, 7);
+
+    if (!dayData) return;
     
+    // 1. 휴무일 판별
     if (dayData.isOffDay) {
       html += `
         <div class="bg-rose-50 p-3 rounded-xl border border-rose-200">
@@ -45,13 +57,48 @@ function renderIndividualSchedule() {
       return;
     }
 
+    // 2. 이용자 상태 (종료일 지남 / 휴원 기간) 판별
+    let isUserEnded = false;
+    let isUserOnLeave = false;
+    if (uObj) {
+      if (uObj.endDate && currentDateStr > uObj.endDate) isUserEnded = true;
+      if (uObj.status === '휴원') isUserOnLeave = true;
+      if (uObj.leaveInfo?.start && uObj.leaveInfo?.end) {
+        if (currentDateStr >= uObj.leaveInfo.start && currentDateStr <= uObj.leaveInfo.end) {
+          isUserOnLeave = true;
+        }
+      }
+    }
+
+    if (isUserEnded) {
+      html += `
+        <div class="bg-slate-100 p-3 rounded-xl border border-slate-200">
+          <h4 class="text-xs sm:text-sm font-black text-slate-500">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - [이용 종료]</h4>
+        </div>
+      `;
+      return;
+    }
+
+    if (isUserOnLeave) {
+      html += `
+        <div class="bg-amber-50 p-3 rounded-xl border border-amber-200">
+          <h4 class="text-xs sm:text-sm font-black text-amber-700">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - [휴원 기간]</h4>
+        </div>
+      `;
+      return;
+    }
+
+    // 3. 정상 참여 일정 추출
     html += `<div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
       <h4 class="text-xs sm:text-sm font-black text-blue-600 mb-1.5">${dName}요일 (${weekInfo.dayDates[dayIdx]})</h4>`;
+    
     dayData.slots.forEach((slot, sIdx) => {
       const group = slot.groups.find(g => {
         return (g.matchedStaffNames || []).some(sName => {
           const st = staff.find(x => x.name === sName);
-          const uObj = users.find(x => x.name === userName);
+          // 퇴사 교사 제외
+          if (st && st.resignDate && st.resignDate <= currentDateStr) return false;
+
           const matched = st ? getStaffMatchedUsersForMonth(st, currentYM) : [];
           return st && matched.includes(userName) && uObj && isUserAttendingSlot(uObj, dName, slot.key, currentDateStr);
         });
@@ -59,7 +106,7 @@ function renderIndividualSchedule() {
 
       if (group) {
         html += `<div class="flex justify-between items-center text-xs sm:text-sm bg-white p-2.5 rounded-lg mb-1 border border-slate-100">
-          <span><strong>${TIME_SLOTS[sIdx].name}:</strong> ${group.name} (그룹${group.id})</span>
+          <span><strong>${TIME_SLOTS[sIdx].name}:</strong> ${group.name || '미정'} (그룹${group.id})</span>
           <span class="text-slate-400 text-xs">${(group.matchedStaffNames||[]).join(', ')}</span>
         </div>`;
       }
@@ -109,35 +156,61 @@ function changeMatchMonth(dir) {
   renderMonthlyMatchUI();
 }
 
-// 📌 7-5. 이전 달의 매칭 정보를 현재 선택된 달로 복사
+// 📌 7-5. 이전 달의 매칭 정보를 현재 선택된 달로 복사 (퇴사자 및 종료/휴원 이용인 자동 필터링)
 function copyPreviousMonthMatches() {
   let prevY = matchYear;
   let prevM = matchMonth - 1;
   if (prevM < 1) { prevM = 12; prevY -= 1; }
   const prevYMKey = `${prevY}-${String(prevM).padStart(2, '0')}`;
   const currentYMKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
+  const monthFirstDate = new Date(matchYear, matchMonth - 1, 1);
 
-  if (confirm(`'${prevYMKey}'의 매칭 정보를 '${currentYMKey}'으로 복사해 오시겠습니까?`)) {
+  if (confirm(`'${prevYMKey}'의 매칭 정보를 '${currentYMKey}'으로 복사해 오시겠습니까?\n(퇴사한 종사자 및 휴원/종료 이용인은 자동으로 제외됩니다.)`)) {
     staff.forEach(s => {
+      // 지정 월 기준 이미 퇴사한 경우 빈 배열
+      if (s.resignDate && new Date(s.resignDate) < monthFirstDate) {
+        tempMonthlyMatchState[s.id] = [];
+        return;
+      }
+
       const prevMatches = getStaffMatchedUsersForMonth(s, prevYMKey);
-      tempMonthlyMatchState[s.id] = [...prevMatches];
+      
+      // 복사 시점 지정 월 1일 기준 이용중인 이용자만 복사
+      const validMatches = prevMatches.filter(uName => {
+        const uObj = users.find(u => u.name === uName);
+        if (!uObj) return false;
+        if (uObj.endDate && new Date(uObj.endDate) < monthFirstDate) return false;
+        if (uObj.status === '휴원') return false;
+        return true;
+      });
+
+      tempMonthlyMatchState[s.id] = [...validMatches];
     });
     renderMonthlyMatchUI();
   }
 }
 
-// 📌 7-6. 월별 매칭 모달 UI 렌더링 (각 종사자별 이용인 칩 매칭)
+// 📌 7-6. 월별 매칭 모달 UI 렌더링 (퇴사자 제외 및 휴원/종료 상태 이용인 비활성화 태그 처리)
 function renderMonthlyMatchUI() {
   const currentYMKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
+  const [y, m] = currentYMKey.split('-').map(Number);
+  const monthFirstDate = new Date(y, m - 1, 1);
+
   document.getElementById('matchMonthTitle').innerText = `${matchYear}년 ${matchMonth}월 매칭`;
   const container = document.getElementById('monthlyMatchStaffContainer');
 
-  if (staff.length === 0) {
-    container.innerHTML = `<div class="p-6 text-center text-slate-400 font-bold">등록된 종사자가 없습니다.</div>`;
+  // 해당 월 1일 기준 퇴사하지 않은 종사자만 렌더링
+  const activeStaffForMonth = staff.filter(s => {
+    if (!s.resignDate) return true;
+    return new Date(s.resignDate) >= monthFirstDate;
+  });
+
+  if (activeStaffForMonth.length === 0) {
+    container.innerHTML = `<div class="p-6 text-center text-slate-400 font-bold">해당 월에 근무 중인 제공인력이 없습니다.</div>`;
     return;
   }
 
-  container.innerHTML = staff.map(s => {
+  container.innerHTML = activeStaffForMonth.map(s => {
     const assignedUsers = tempMonthlyMatchState[s.id] || [];
     const count = assignedUsers.length;
 
@@ -149,9 +222,27 @@ function renderMonthlyMatchUI() {
 
     const userChipsHtml = users.map(u => {
       const isSel = assignedUsers.includes(u.name);
+      
+      // 이용자 해당 월 상태 판별
+      const isEnded = u.endDate && new Date(u.endDate) < monthFirstDate;
+      const isOnLeave = u.status === '휴원';
+      const isDisabled = isEnded || isOnLeave;
+
+      let btnStyle = "bg-white text-slate-700 border-slate-200 hover:border-blue-300";
+      let statusTag = "";
+
+      if (isDisabled) {
+        btnStyle = "bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed";
+        statusTag = isEnded ? " [종료]" : " [휴원]";
+      } else if (isSel) {
+        btnStyle = "bg-blue-600 text-white border-blue-600 shadow-2xs";
+      }
+
       return `
-        <button onclick="toggleMonthlyMatchUser('${s.id}', '${u.name}')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${isSel ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'}">
-          ${isSel ? '✓ ' : ''}${u.name}
+        <button onclick="${isDisabled ? '' : `toggleMonthlyMatchUser('${s.id}', '${u.name}')`}" 
+                ${isDisabled ? 'disabled' : ''} 
+                class="px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${btnStyle}">
+          ${isSel ? '✓ ' : ''}${u.name}${statusTag}
         </button>
       `;
     }).join('');
