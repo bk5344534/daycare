@@ -2,45 +2,72 @@
 // [5번 모듈] 비용 관리 & 기타 지출 (Cost & Expenses)
 // =========================================================================
 // 💡 모듈 역할:
-// 1. 선택 연월 기준 유료 프로그램 진행 횟수 및 단가 설정 조회/상속/저장
-// 2. 강사비 정액형 / 강사비+재료비형 / 인당 체험비형 방식별 월 예상 산출금 계산
-// 3. 계좌이체 지출 및 카드 지출 내역 자동 분류 및 정렬
-// 4. 기타 잡비/운영비/추가 지출 항목 등록, 수정, 삭제 (CRUD)
+// 1. 유료 프로그램 마스터 목록 관리 (프로그램명 오타 방지 및 등록/수정/삭제)
+// 2. 선택 연월 기준 유료 프로그램 진행 횟수 및 단가 설정 조회/상속/저장 (과거 단가 보존)
+// 3. 월별 단가 변경 이력 추적 및 조회 (History 타임라인)
+// 4. 강사비 정액형 / 강사비+재료비형 / 인당 체험비형 방식별 월 예상 산출금 계산
+// 5. 계좌이체 지출 및 카드 지출 내역 자동 분류 및 정렬
+// 6. 기타 잡비/운영비/추가 지출 항목 등록, 수정, 삭제 (CRUD)
 // =========================================================================
+
+// 📌 5-0. 전역 데이터 초기화 (유료 프로그램 마스터 목록 객체)
+if (typeof paidProgramMasterList === 'undefined') {
+  var paidProgramMasterList = [
+    { id: 'pp_1', name: '캘리그라피', defaultPayMethod: '계좌이체', defaultType: 'type2', defaultTeacherFee: 80000, defaultMatFee: 5000, defaultAttendees: 6 },
+    { id: 'pp_2', name: '원예치료', defaultPayMethod: '카드', defaultType: 'type1', defaultTeacherFee: 90000, defaultMatFee: 0, defaultAttendees: 0 }
+  ];
+}
+
+let currentProgramHistoryTarget = null; // 📌 단가 이력 조회 대상 프로그램명
 
 // 📌 5-1-A. 특정 연월(yyyy-mm) 기준 유료 프로그램의 단가 설정 가져오기 (해당 월 설정 없으면 가장 최근 과거 월 설정 상속)
 function getPaidProgramConfigForMonth(pName, year, month) {
   const currentKey = `${pName}_${year}-${String(month).padStart(2, '0')}`;
   
   // 1. 현재 선택 연월의 설정이 바로 존재하면 반환
-  if (paidProgramConfigs[currentKey]) {
+  if (paidProgramConfigs && paidProgramConfigs[currentKey]) {
     return paidProgramConfigs[currentKey];
   }
 
   // 2. 단일 키(기존 데이터 방식 호환)가 있으면 반환
-  if (paidProgramConfigs[pName]) {
+  if (paidProgramConfigs && paidProgramConfigs[pName]) {
     return paidProgramConfigs[pName];
   }
 
-  // 3. 이전 달(과거) 데이터 중 가장 최근 설정 검색
+  // 3. 이전 달(과거) 데이터 중 가장 최근 설정 검색 (자동 상속)
   const currentTargetStr = `${year}-${String(month).padStart(2, '0')}`;
-  const pastKeys = Object.keys(paidProgramConfigs)
-    .filter(k => k.startsWith(`${pName}_`))
-    .map(k => k.replace(`${pName}_`, ''))
-    .filter(ym => ym <= currentTargetStr)
-    .sort();
+  if (paidProgramConfigs) {
+    const pastKeys = Object.keys(paidProgramConfigs)
+      .filter(k => k.startsWith(`${pName}_`))
+      .map(k => k.replace(`${pName}_`, ''))
+      .filter(ym => ym <= currentTargetStr)
+      .sort();
 
-  if (pastKeys.length > 0) {
-    const latestPastKey = `${pName}_${pastKeys[pastKeys.length - 1]}`;
-    return paidProgramConfigs[latestPastKey];
+    if (pastKeys.length > 0) {
+      const latestPastKey = `${pName}_${pastKeys[pastKeys.length - 1]}`;
+      return { ...paidProgramConfigs[latestPastKey] };
+    }
   }
 
-  // 4. 아예 설정 이력이 없으면 기본 초기값 반환
+  // 4. 아예 설정 이력이 없으면 마스터 기본 설정값 또는 초기 기본값 반환
+  const master = paidProgramMasterList.find(p => p.name === pName);
+  if (master) {
+    return {
+      payMethod: master.defaultPayMethod || '계좌이체',
+      type: master.defaultType || 'type1',
+      teacherFee: master.defaultTeacherFee || 0,
+      matFee: master.defaultMatFee || 0,
+      perPersonFee: master.defaultPerPersonFee || 0,
+      attendees: master.defaultAttendees || 0
+    };
+  }
+
   return { payMethod: '계좌이체', type: 'type1', teacherFee: 90000, matFee: 5000, perPersonFee: 20000, attendees: 5 };
 }
 
 // 📌 5-1-B. 특정 연월(yyyy-mm) 기준 유료 프로그램의 단가 설정 저장하기
 function setPaidProgramConfigForMonth(pName, year, month, configObj) {
+  if (!paidProgramConfigs) paidProgramConfigs = {};
   const key = `${pName}_${year}-${String(month).padStart(2, '0')}`;
   paidProgramConfigs[key] = configObj;
 }
@@ -60,7 +87,8 @@ function changeCostMonth(delta) {
 
 // 📌 5-2. 선택 월별 유료 프로그램 자동 집계 (계좌이체/카드 분리 및 비용방식 1->2->3 순 정렬)
 function renderCostSection() {
-  document.getElementById('costMonthTitle').innerText = `${costYear}년 ${costMonth}월 지출 관리`;
+  const titleEl = document.getElementById('costMonthTitle');
+  if (titleEl) titleEl.innerText = `${costYear}년 ${costMonth}월 지출 관리`;
 
   const paidProgCounts = {};
 
@@ -88,7 +116,7 @@ function renderCostSection() {
 
   const progNames = Object.keys(paidProgCounts);
 
-  // 📌 버그 수정: 월별 단가 헬퍼 함수(getPaidProgramConfigForMonth)를 사용하여 정렬 수행
+  // 📌 월별 단가 헬퍼 함수(getPaidProgramConfigForMonth)를 사용하여 정렬 수행
   progNames.sort((a, b) => {
     const cfgA = getPaidProgramConfigForMonth(a, costYear, costMonth);
     const cfgB = getPaidProgramConfigForMonth(b, costYear, costMonth);
@@ -139,7 +167,7 @@ function renderCostSection() {
         <td class="p-3.5 sm:p-4 font-black text-rose-600 text-sm sm:text-base whitespace-nowrap">₩ ${costTotal.toLocaleString()}</td>
         <td class="p-3.5 sm:p-4 text-center whitespace-nowrap">
           <button onclick="openPaidCostModal('${pName}', ${count})" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs sm:text-sm shadow-2xs">
-            설정
+            단가 변경
           </button>
         </td>
       </tr>
@@ -244,7 +272,7 @@ function renderCostInputs(cfgData = null) {
   const type = document.querySelector('input[name="costType"]:checked')?.value || 'type1';
   const container = document.getElementById('costInputsContainer');
 
-  // 📌 버그 수정: 월별 단가 데이터(cfgData 또는 헬퍼 함수 조회값)를 안전하게 사용
+  // 📌 월별 단가 데이터(cfgData 또는 헬퍼 함수 조회값)를 안전하게 사용
   const existing = cfgData || getPaidProgramConfigForMonth(curConfigProgName, costYear, costMonth);
 
   if (type === 'type1') {
@@ -330,7 +358,7 @@ function savePaidCostModal() {
   renderCostSection();
 }
 
-// 📌 5-8. 기타 지출 신규 등록 모달 열기 (prompt 대체)
+// 📌 5-8. 기타 지출 신규 등록 모달 열기
 function openAddExtraCostModal() {
   document.getElementById('newExtraItem').value = '';
   document.getElementById('newExtraPrice').value = 20000;
@@ -411,7 +439,7 @@ function saveEditExtraCostModal() {
   renderCostSection();
 }
 
-// 📌 5-12. 기타 지출 항목 삭제 처리 (커스텀 모달 적용)
+// 📌 5-12. 기타 지출 항목 삭제 처리
 async function deleteExtraCostFromModal() {
   if (!editingExtraCostId) return;
   const isOk = await showCustomConfirm('해당 지출 내역을 삭제하시겠습니까?');
@@ -421,4 +449,190 @@ async function deleteExtraCostFromModal() {
     closeEditExtraCostModal();
     renderCostSection();
   }
+}
+
+// =========================================================================
+// 📌 [신규 모듈 확장] 5-13 ~ 5-17. 유료 프로그램 마스터 & 단가 이력 통합 관리
+// =========================================================================
+
+// 📌 5-13. 유료 프로그램 마스터 통합 관리 모달창 열기
+function openPaidProgramMasterModal() {
+  renderPaidProgramMasterList();
+  const modal = document.getElementById('paidProgramMasterModal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+// 📌 5-13-B. 유료 프로그램 마스터 통합 관리 모달창 닫기
+function closePaidProgramMasterModal() {
+  const modal = document.getElementById('paidProgramMasterModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+// 📌 5-14. 마스터 프로그램 목록 렌더링
+function renderPaidProgramMasterList() {
+  const container = document.getElementById('paidProgramMasterContainer');
+  if (!container) return;
+
+  if (paidProgramMasterList.length === 0) {
+    container.innerHTML = `<div class="p-8 text-center text-slate-400 font-bold">등록된 유료 프로그램이 없습니다. 신규 프로그램을 등록해 보세요.</div>`;
+    return;
+  }
+
+  container.innerHTML = paidProgramMasterList.map(p => {
+    return `
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h4 class="font-black text-slate-900 text-base sm:text-lg">${p.name}</h4>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${p.defaultPayMethod === '카드' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
+              ${p.defaultPayMethod || '계좌이체'}
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1 font-bold">
+            기본 강사비: ₩ ${(p.defaultTeacherFee || 0).toLocaleString()}원 ${p.defaultMatFee ? `/ 재료비: ₩ ${p.defaultMatFee.toLocaleString()}원` : ''}
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openPaidProgramHistoryModal('${p.name}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs sm:text-sm rounded-xl border border-slate-200">
+            📜 단가 이력
+          </button>
+          <button onclick="editPaidProgramMaster('${p.id}')" class="px-3 py-1.5 bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 font-bold rounded-xl text-xs sm:text-sm">
+            수정
+          </button>
+          <button onclick="deletePaidProgramMaster('${p.id}')" class="px-3 py-1.5 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 font-bold rounded-xl text-xs sm:text-sm">
+            삭제
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+let editingMasterProgId = null;
+
+// 📌 5-15. 마스터 프로그램 등록/수정 팝업 열기
+function openEditMasterProgModal(id = null) {
+  editingMasterProgId = id;
+  const p = paidProgramMasterList.find(x => x.id === id) || { name: '', defaultPayMethod: '계좌이체', defaultTeacherFee: 80000, defaultMatFee: 0 };
+
+  const titleEl = document.getElementById('masterProgTitle');
+  if (titleEl) titleEl.innerText = id ? '유료 프로그램 정보 수정' : '신규 유료 프로그램 등록';
+
+  document.getElementById('masterProgName').value = p.name || '';
+  document.getElementById('masterPayMethod').value = p.defaultPayMethod || '계좌이체';
+  document.getElementById('masterTeacherFee').value = p.defaultTeacherFee || 80000;
+  document.getElementById('masterMatFee').value = p.defaultMatFee || 0;
+
+  document.getElementById('editMasterProgModal').classList.remove('hidden');
+}
+
+// 📌 5-15-B. 마스터 프로그램 등록/수정 팝업 닫기
+function closeEditMasterProgModal() {
+  document.getElementById('editMasterProgModal').classList.add('hidden');
+}
+
+// 📌 5-15-C. 마스터 프로그램 등록/수정 내용 저장
+function saveMasterProgModal() {
+  const name = document.getElementById('masterProgName').value.trim();
+  if (!name) return alert('프로그램 이름을 입력하세요.');
+
+  const defaultPayMethod = document.getElementById('masterPayMethod').value;
+  const defaultTeacherFee = Number(document.getElementById('masterTeacherFee').value || 0);
+  const defaultMatFee = Number(document.getElementById('masterMatFee').value || 0);
+
+  if (editingMasterProgId) {
+    const target = paidProgramMasterList.find(x => x.id === editingMasterProgId);
+    if (target) {
+      target.name = name;
+      target.defaultPayMethod = defaultPayMethod;
+      target.defaultTeacherFee = defaultTeacherFee;
+      target.defaultMatFee = defaultMatFee;
+    }
+  } else {
+    paidProgramMasterList.push({
+      id: `pp_${Date.now()}`,
+      name,
+      defaultPayMethod,
+      defaultType: 'type1',
+      defaultTeacherFee,
+      defaultMatFee,
+      defaultAttendees: 6
+    });
+  }
+
+  saveAll();
+  closeEditMasterProgModal();
+  renderPaidProgramMasterList();
+  renderCostSection();
+}
+
+// 📌 5-16. 마스터 프로그램 삭제
+async function deletePaidProgramMaster(id) {
+  const p = paidProgramMasterList.find(x => x.id === id);
+  if (!p) return;
+
+  const isOk = await showCustomConfirm(`'${p.name}' 유료 프로그램을 마스터 목록에서 삭제하시겠습니까?`);
+  if (isOk) {
+    paidProgramMasterList = paidProgramMasterList.filter(x => x.id !== id);
+    saveAll();
+    renderPaidProgramMasterList();
+    renderCostSection();
+  }
+}
+
+function editPaidProgramMaster(id) { openEditMasterProgModal(id); }
+
+// 📌 5-17. 특정 유료 프로그램의 월별 단가 변경 이력(History) 타임라인 모달 열기
+function openPaidProgramHistoryModal(pName) {
+  currentProgramHistoryTarget = pName;
+  const titleEl = document.getElementById('historyProgTitle');
+  if (titleEl) titleEl.innerText = `'${pName}' 월별 단가 변경 이력`;
+  
+  const historyContainer = document.getElementById('paidProgHistoryTimeline');
+  if (!historyContainer) return;
+
+  const historyKeys = Object.keys(paidProgramConfigs || {})
+    .filter(k => k.startsWith(`${pName}_`))
+    .sort()
+    .reverse();
+
+  if (historyKeys.length === 0) {
+    historyContainer.innerHTML = `<div class="p-6 text-center text-slate-400 font-bold">등록된 월별 단가 변경 이력이 없습니다. (기본 설정값 적용 중)</div>`;
+  } else {
+    historyContainer.innerHTML = historyKeys.map(k => {
+      const ym = k.replace(`${pName}_`, '');
+      const cfg = paidProgramConfigs[k];
+
+      let typeDesc = '강사비 정액형';
+      let amountDesc = `회당 강사비 ₩ ${(cfg.teacherFee || 0).toLocaleString()}원`;
+
+      if (cfg.type === 'type2') {
+        typeDesc = '강사비 + 재료비형';
+        amountDesc = `강사비 ₩ ${(cfg.teacherFee || 0).toLocaleString()}원 / 재료비 ₩ ${(cfg.matFee || 0).toLocaleString()}원 (${cfg.attendees || 0}명)`;
+      } else if (cfg.type === 'type3') {
+        typeDesc = '인당 체험비형';
+        amountDesc = `1인당 체험비 ₩ ${(cfg.perPersonFee || 0).toLocaleString()}원 (${cfg.attendees || 0}명)`;
+      }
+
+      return `
+        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-black text-blue-600 text-sm sm:text-base">${ym}</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">${cfg.payMethod || '계좌이체'}</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${typeDesc}</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 font-bold mt-1">${amountDesc}</p>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  document.getElementById('paidProgHistoryModal').classList.remove('hidden');
+}
+
+// 📌 5-17-B. 월별 단가 변경 이력 모달 닫기
+function closePaidProgramHistoryModal() {
+  document.getElementById('paidProgHistoryModal').classList.add('hidden');
 }
