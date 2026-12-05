@@ -5,7 +5,7 @@
 // 1. 제공인력(사회복지사/교사) 정보 등록, 수정, 삭제 및 퇴사(resignDate) 관리
 // 2. 입사일/퇴사일 기준 법정 연차 및 근무 상태 필터링 (근무중/퇴사/전체)
 // 3. 연차 및 휴가 사용 신청/취소 및 월간 휴가 달력 그리드 UI 렌더링
-// 4. 종사자별 담당 이용인 매칭 토글 기능 (퇴사자/휴원자/종료자 자동 매칭 제외)
+// 4. 종사자 카드별 이번달 담당 이용인 현황 렌더링 (매칭 등록은 [월별 매칭 관리]에서 전담)
 // =========================================================================
 
 let staffFilter = 'working'; // 📌 종사자 필터 상태: 'working' (근무중 기본), 'resigned' (퇴사), 'all' (전체)
@@ -22,7 +22,6 @@ function calcCurrentCycleLeaveStats(hireDateStr, resignDateStr = null) {
   const hD = parseInt(parts[2], 10);
   if (isNaN(hY) || isNaN(hM) || isNaN(hD)) return { cycleTotal: 15, cycleStart: new Date(), cycleEnd: new Date(), expireStr: '미설정' };
 
-  // 퇴사일이 설정되어 있으면 퇴사일 기준, 없으면 오늘 기준
   const refDate = resignDateStr ? new Date(resignDateStr) : new Date();
   refDate.setHours(0,0,0,0);
 
@@ -64,11 +63,10 @@ function calcLeaveStats(hireDateStr) {
   return { total: stats.cycleTotal, expire: stats.expireStr };
 }
 
-// 📌 3-2. 특정 종사자의 특정 월(yyyy-mm) 매칭 목록 조회 (퇴사일 및 이용인 휴원/종료 자동 제외 처리)
+// 📌 3-2. 특정 종사자의 특정 월(yyyy-mm) 매칭 목록 조회
 function getStaffMatchedUsersForMonth(staffObj, yearMonthStr) {
   if (!staffObj) return [];
 
-  // 1. 종사자 퇴사일 체크: 지정된 월의 1일 기준으로 이미 퇴사했다면 매칭 목록에서 제외
   if (staffObj.resignDate) {
     const [y, m] = yearMonthStr.split('-').map(Number);
     const monthFirstDate = new Date(y, m - 1, 1);
@@ -89,16 +87,13 @@ function getStaffMatchedUsersForMonth(staffObj, yearMonthStr) {
     matched = staffObj.matchedUsers || [];
   }
 
-  // 2. 이용인 상태 체크: 해당 월 1일 기준으로 종료되었거나 휴원 중인 이용인 제외
   const [y, m] = yearMonthStr.split('-').map(Number);
   const monthFirstDate = new Date(y, m - 1, 1);
 
   return matched.filter(uName => {
     const uObj = users.find(u => u.name === uName);
     if (!uObj) return false;
-    // 종료일 지난 경우 제외
     if (uObj.endDate && new Date(uObj.endDate) < monthFirstDate) return false;
-    // 휴원 상태인 경우 제외
     if (uObj.status === '휴원') return false;
     return true;
   });
@@ -118,7 +113,7 @@ function setStaffFilter(filter) {
   renderStaffList();
 }
 
-// 📌 3-3. 제공인력 목록 및 연차 현황 카드 그리드 UI 렌더링 (퇴사자 및 근무 필터 반영)
+// 📌 3-3. 제공인력 목록 및 연차 현황 카드 그리드 UI 렌더링
 function renderStaffList() {
   const grid = document.getElementById('staffListGrid');
   if (!grid) return;
@@ -198,7 +193,7 @@ function renderStaffList() {
         <p class="text-base text-slate-600">
           <i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'} ${s.resignDate ? ` | 퇴사: ${s.resignDate}` : ''}
         </p>
-        <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <strong class="font-black text-slate-900">${monthMatched.join(', ') || '없음(제외)'}</strong></p>
+        <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <strong class="font-black text-slate-900">${monthMatched.join(', ') || '없음'}</strong></p>
         
         <div class="p-3.5 ${isResigned ? 'bg-slate-100/80 border-slate-200' : 'bg-emerald-50/70 border-emerald-100'} border rounded-xl text-base">
           <div class="flex justify-between font-extrabold ${isResigned ? 'text-slate-700' : 'text-emerald-900'}">
@@ -218,13 +213,11 @@ function renderStaffList() {
 }
 
 let editingStaffId = null;
-let tempStaffMatchedUsers = [];
 
-// 📌 3-4. 종사자 등록 및 수정 모달창 열기 (퇴사일 sResignDate 세팅 지원)
+// 📌 3-4. 종사자 등록 및 수정 모달창 열기 (이용인 매칭 UI 제외, 인적사항만 작성)
 function openStaffModal(id = null) {
   editingStaffId = id;
-  const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
-  const s = staff.find(x => x.id === id) || { name: '', phone: '', hireDate: '2025-03-01', resignDate: '', matchedUsers: [] };
+  const s = staff.find(x => x.id === id) || { name: '', phone: '', hireDate: '2025-03-01', resignDate: '' };
   
   const titleEl = document.getElementById('staffModalTitle');
   if (titleEl) titleEl.innerText = id ? '종사자 정보 수정' : '종사자 신규 등록';
@@ -233,8 +226,6 @@ function openStaffModal(id = null) {
   document.getElementById('sPhone').value = s.phone || '';
   document.getElementById('sHireDate').value = s.hireDate || '';
   document.getElementById('sResignDate').value = s.resignDate || '';
-  
-  tempStaffMatchedUsers = [...getStaffMatchedUsersForMonth(s, currentYM)];
 
   const deleteBtn = document.getElementById('btnDeleteStaff');
   if (deleteBtn) {
@@ -242,57 +233,24 @@ function openStaffModal(id = null) {
     else deleteBtn.classList.add('hidden');
   }
 
-  renderStaffUserChips();
   document.getElementById('staffModal').classList.remove('hidden');
 }
 
 // 📌 3-5. 종사자 모달창 닫기
 function closeStaffModal() { document.getElementById('staffModal').classList.add('hidden'); }
 
-// 📌 3-6. 종사자 모달 내부 매칭 이용인 선택 칩 버튼들 렌더링 (종료/휴원 중인 이용인은 선택 제외)
-function renderStaffUserChips() {
-  const container = document.getElementById('staffUserMatchContainer');
-  if (!container) return;
-  const todayStr = new Date().toISOString().split('T')[0];
-
-  // 등록 가능한 활성 이용인만 매칭 칩으로 노출
-  const activeUsers = users.filter(u => u.status === '이용중' && (!u.endDate || u.endDate > todayStr));
-
-  container.innerHTML = activeUsers.map(u => {
-    const sel = tempStaffMatchedUsers.includes(u.name);
-    return `<button onclick="toggleStaffUserMatch('${u.name}')" class="px-3 py-1.5 rounded-full text-xs font-bold border ${sel ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-200'}">${sel ? '✓ ' : ''}${u.name}</button>`;
-  }).join('');
-}
-
-// 📌 3-7. 종사자 담당 이용인 매칭 토글 (최대 3명 제약 검증)
-function toggleStaffUserMatch(uName) {
-  if (tempStaffMatchedUsers.includes(uName)) {
-    tempStaffMatchedUsers = tempStaffMatchedUsers.filter(n => n !== uName);
-  } else {
-    if (tempStaffMatchedUsers.length >= 3) {
-      alert('종사자 1인당 담당 이용인은 최대 3명까지만 매칭 가능합니다.');
-      return;
-    }
-    tempStaffMatchedUsers.push(uName);
-  }
-  renderStaffUserChips();
-}
-
-// 📌 3-8. 종사자 신규 등록 및 수정 정보 저장 (퇴사일 저장 지원)
+// 📌 3-8. 종사자 신규 등록 및 수정 정보 저장
 function saveStaffModal() {
   const name = document.getElementById('sName').value.trim();
   if (!name) return alert('이름을 입력하세요.');
   const phone = document.getElementById('sPhone').value;
   const hireDate = formatDateString(document.getElementById('sHireDate').value.trim());
   const resignDate = formatDateString(document.getElementById('sResignDate').value.trim());
-  const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
 
   if (editingStaffId) {
     const target = staff.find(x => x.id === editingStaffId);
     if (target) {
-      if (!target.monthlyMatches) target.monthlyMatches = {};
-      target.monthlyMatches[currentYM] = [...tempStaffMatchedUsers];
-      Object.assign(target, { name, phone, hireDate, resignDate, matchedUsers: tempStaffMatchedUsers });
+      Object.assign(target, { name, phone, hireDate, resignDate });
     }
   } else {
     const newStaff = { 
@@ -301,8 +259,8 @@ function saveStaffModal() {
       phone, 
       hireDate, 
       resignDate,
-      matchedUsers: tempStaffMatchedUsers,
-      monthlyMatches: { [currentYM]: [...tempStaffMatchedUsers] }
+      matchedUsers: [],
+      monthlyMatches: {}
     };
     staff.push(newStaff);
   }
@@ -313,7 +271,7 @@ function saveStaffModal() {
   renderProgramSchedule();
 }
 
-// 📌 3-9. 종사자 정보 및 연차 내역 삭제 (showCustomConfirm 비동기 연동 적용)
+// 📌 3-9. 종사자 정보 및 연차 내역 삭제
 async function deleteStaffModal() {
   if (!editingStaffId) return;
   const targetStaff = staff.find(x => x.id === editingStaffId);
@@ -524,7 +482,7 @@ function renderVacationCalendar() {
   container.innerHTML = html;
 }
 
-// 📌 3-19. 월별 매칭 모달 내 퇴사자 및 종료/휴원 이용인 자동 제외 렌더링 헬퍼
+// 📌 3-19. 월별 매칭 모달 내 퇴사자 및 종료/휴원 이용인 자동 제외 렌더링 헬퍼 (하위 호환 유지)
 function renderMonthlyMatchStaffList(yearMonthStr) {
   const container = document.getElementById('monthlyMatchStaffContainer');
   if (!container) return;
