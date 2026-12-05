@@ -452,7 +452,7 @@ function closePaidProgramMasterModal() {
   if (modal) modal.classList.add('hidden');
 }
 
-// 📌 5-15-C. 마스터 프로그램 목록 카드 렌더링
+// 📌 5-15-C. 마스터 프로그램 목록 카드 렌더링 (지급방식 -> 비용구분 -> 프로그램명 정렬 적용)
 function renderPaidProgramMasterList() {
   const container = document.getElementById('paidProgramMasterContainer');
   if (!container) return;
@@ -462,7 +462,28 @@ function renderPaidProgramMasterList() {
     return;
   }
 
-  container.innerHTML = paidProgramMasterList.map(p => {
+  // 📌 다중 정렬 (1. 계좌이체/카드 -> 2. 비용구분 type1/type2/type3 -> 3. 프로그램명 가나다순)
+  const sortedMasterList = [...paidProgramMasterList].sort((a, b) => {
+    // 1순위: 지급 방식 (계좌이체 -> 카드)
+    const payA = a.defaultPayMethod || '계좌이체';
+    const payB = b.defaultPayMethod || '계좌이체';
+    if (payA !== payB) {
+      if (payA === '계좌이체') return -1;
+      if (payB === '계좌이체') return 1;
+    }
+
+    // 2순위: 비용 구분 (type1 -> type2 -> type3)
+    const typeA = a.defaultType || 'type1';
+    const typeB = b.defaultType || 'type1';
+    if (typeA !== typeB) {
+      return typeA.localeCompare(typeB);
+    }
+
+    // 3순위: 프로그램 명 (가나다 오름차순)
+    return (a.name || '').localeCompare(b.name || '', 'ko');
+  });
+
+  container.innerHTML = sortedMasterList.map(p => {
     const costType = p.defaultType || 'type1';
     let typeBadge = '<span class="px-2 py-0.5 bg-slate-100 text-slate-700 text-xs font-bold rounded">1.강사비 정액형</span>';
     let feeDetailText = `기본 강사비: ₩ ${(p.defaultTeacherFee || 0).toLocaleString()}원`;
