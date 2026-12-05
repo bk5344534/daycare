@@ -119,6 +119,7 @@ function saveNewPin() {
   closeChangePinModal();
 }
 
+// 📌 [수정] 이용인 필터 상태: 'active'(이용중 기본), 'onLeave'(휴원), 'ended'(종료), 'all'(전체)
 let userFilter = 'active';
 
 const _now = new Date();
@@ -237,20 +238,18 @@ function closeCustomConfirm(result) {
   }
 }
 
-
 // 📌 1-18. 종사자 연차 수동 보정 설정 함수
 function applyStaffLeaveAdjustments() {
   if (!staff || staff.length === 0) return;
 
-  // 보정이 필요한 종사자 이름과 차감/추가일수 맵
   const adjustMap = {
-    '이선희': -57, // 11+15+15+16=57일 차감
-    '최효종': -57, // 11+15+15+16=57일 차감
-    '박민지': -41, // 11+15+15=41일 차감
-    '양은희': -26, // 11+15=26일 차감
-    '김선희': -12, // 11일 차감 + 1일 당겨씀 = 12일 차감
-    '정현진': -11, // 11일 차감
-    '문경원': -10  // 11일 차감 - 1일 밀려씀 = 10일 차감
+    '이선희': -57,
+    '최효종': -57,
+    '박민지': -41,
+    '양은희': -26,
+    '김선희': -12,
+    '정현진': -11,
+    '문경원': -10
   };
 
   staff.forEach(s => {
@@ -258,6 +257,19 @@ function applyStaffLeaveAdjustments() {
       s.initialAdjustDays = adjustMap[s.name];
     }
   });
+}
+
+// 📌 [신규 추가] 이용인 모달 내 상태 변경 시 종료일 및 휴원 폼 동적 노출/숨김
+function toggleUserModalStatusUI() {
+  const status = document.getElementById('uStatus')?.value;
+  const leaveBox = document.getElementById('uLeaveBox');
+  if (leaveBox) {
+    if (status === '휴원') {
+      leaveBox.classList.remove('hidden');
+    } else {
+      leaveBox.classList.add('hidden');
+    }
+  }
 }
 
 // 초기 로드 시 1회 실행
