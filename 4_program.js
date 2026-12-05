@@ -4,9 +4,10 @@
 // 💡 모듈 역할:
 // 1. 주차 앵커(BASE_MONDAY) 기반 주간 일정 생성 및 주차 이동 기능
 // 2. 그룹(A, B, C, D) 및 타임슬롯(오전/오후1/오후2)별 프로그램/장소/교사 배정
-// 3. 주차 선택 복사 기능 (과거 3주 ~ 미래 3주)
-// 4. 이용인 개인별 월간 달력 시간표 모달 렌더링 (휴원 및 종료 상태 반영)
-// 5. 📌 월~금 5일 휴일 관리 달력 모달 연동 (체크박스 오작동 방지 및 휴무 사유 등록)
+// 3. 유료/무료 프로그램 구분 및 유료 프로그램 마스터 목록 드롭다운 선택 연동
+// 4. 주차 선택 복사 기능 (과거 3주 ~ 미래 3주)
+// 5. 이용인 개인별 월간 달력 시간표 모달 렌더링 (휴원 및 종료 상태 반영)
+// 6. 📌 월~금 5일 휴일 관리 달력 모달 연동 (체크박스 오작동 방지 및 휴무 사유 등록)
 // =========================================================================
 
 // 📌 4-1. 오프셋(offset) 기반 특정 주차의 년, 월, 주차 번호 및 날짜 배열 계산
@@ -212,7 +213,6 @@ function renderProgramSchedule() {
     const attendingUserSet = new Set();
 
     staff.forEach(st => {
-      // 퇴사한 종사자는 시간표 계산에서 제외
       if (st.resignDate && st.resignDate <= currentDateStr) return;
 
       const matchedUsers = getStaffMatchedUsersForMonth(st, currentYM);
@@ -295,7 +295,6 @@ function renderProgramSchedule() {
         });
 
         groupUsersCount += activeAttendingUsers.length;
-
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
         
         assignedGroupsHtml += `
@@ -322,7 +321,7 @@ function renderProgramSchedule() {
         locBadgeClass = "bg-rose-200/80 text-rose-800";
       }
 
-      const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-sm ml-1">(비용발생)</span>' : '';
+      const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-xs sm:text-sm ml-1">(비용발생)</span>' : '';
       
       const displayProgName = group.name 
         ? `<span class="text-slate-900">${group.name}</span>${paidBadgeText}` 
@@ -365,7 +364,7 @@ function renderProgramSchedule() {
 let editingSlotIdx = null, editingGroupIdx = null;
 let tempGroupStaffNames = [];
 
-// 📌 4-9. 특정 그룹의 프로그램 내용 및 담당 종사자 배정 수정 모달창 열기
+// 📌 4-9. 특정 그룹의 프로그램 내용 및 담당 종사자 배정 수정 모달창 열기 (유료/무료 구분 세팅)
 function openEditGroupModal(slotIdx, gIdx) {
   editingSlotIdx = slotIdx;
   editingGroupIdx = gIdx;
@@ -376,9 +375,23 @@ function openEditGroupModal(slotIdx, gIdx) {
   if (!group) return alert("프로그램 정보를 찾을 수 없습니다.");
 
   document.getElementById('modalSlotTitle').innerText = `그룹 ${group.id} 프로그램 수정`;
-  document.getElementById('modalProgName').value = group.name || '';
+  
+  // 📌 무료/유료 라디오 선택 상태 설정 및 UI 전환
+  const isPaid = !!group.isPaid;
+  const radios = document.getElementsByName('modalIsPaidRadio');
+  radios.forEach(r => {
+    r.checked = isPaid ? (r.value === 'paid') : (r.value === 'free');
+  });
+
+  toggleModalProgInputType();
+
+  if (isPaid) {
+    renderPaidProgramMasterSelectOptions(group.name || '');
+  } else {
+    document.getElementById('modalProgName').value = group.name || '';
+  }
+
   document.getElementById('modalProgLoc').value = group.loc || '';
-  document.getElementById('modalIsPaid').checked = !!group.isPaid;
   
   const locRadios = document.getElementsByName('modalLocType');
   locRadios.forEach(r => r.checked = (r.value === (group.locType || '내부')));
@@ -389,10 +402,42 @@ function openEditGroupModal(slotIdx, gIdx) {
   document.getElementById('editModal').classList.remove('hidden');
 }
 
-// 📌 4-10. 그룹 프로그램 수정 모달창 닫기
+// 📌 4-10. 무료/유료 라디오 선택에 따른 프로그램명 입력창 UI 전환
+function toggleModalProgInputType() {
+  const isPaid = document.querySelector('input[name="modalIsPaidRadio"]:checked')?.value === 'paid';
+  const freeBox = document.getElementById('modalProgFreeBox');
+  const paidBox = document.getElementById('modalProgPaidBox');
+
+  if (isPaid) {
+    if (freeBox) freeBox.classList.add('hidden');
+    if (paidBox) paidBox.classList.remove('hidden');
+    renderPaidProgramMasterSelectOptions();
+  } else {
+    if (paidBox) paidBox.classList.add('hidden');
+    if (freeBox) freeBox.classList.remove('hidden');
+  }
+}
+
+// 📌 4-11. 유료 프로그램 마스터 목록 드롭다운 옵션 렌더링
+function renderPaidProgramMasterSelectOptions(selectedName = '') {
+  const selectEl = document.getElementById('modalProgSelect');
+  if (!selectEl) return;
+
+  if (typeof paidProgramMasterList === 'undefined' || paidProgramMasterList.length === 0) {
+    selectEl.innerHTML = `<option value="">등록된 유료 프로그램이 없습니다 (비용 탭에서 먼저 등록)</option>`;
+    return;
+  }
+
+  selectEl.innerHTML = paidProgramMasterList.map(p => {
+    const isSel = p.name === selectedName ? 'selected' : '';
+    return `<option value="${p.name}" ${isSel}>${p.name} (기본: ₩${(p.defaultTeacherFee || 0).toLocaleString()}원)</option>`;
+  }).join('');
+}
+
+// 📌 4-12. 그룹 프로그램 수정 모달창 닫기
 function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
 
-// 📌 4-11. 그룹 수정 모달 내부 매칭 가능한 제공인력 리스트 렌더링
+// 📌 4-13. 그룹 수정 모달 내부 매칭 가능한 제공인력 리스트 렌더링
 function renderModalMatchingGroups() {
   const container = document.getElementById('modalMatchingGroupsContainer');
   const dayName = DAY_NAMES[currentDayIdx];
@@ -451,23 +496,32 @@ function renderModalMatchingGroups() {
   }).join('');
 }
 
-// 📌 4-12. 모달 내 제공인력 배정 체크박스 토글
+// 📌 4-14. 모달 내 제공인력 배정 체크박스 토글
 function toggleModalMatchingGroup(sName) {
   tempGroupStaffNames = tempGroupStaffNames.includes(sName) ? tempGroupStaffNames.filter(n => n !== sName) : [...tempGroupStaffNames, sName];
   renderModalMatchingGroups();
 }
 
-// 📌 4-13. 수정된 그룹 프로그램 정보 및 배정 제공인력 저장
+// 📌 4-15. 수정된 그룹 프로그램 정보 및 배정 제공인력 저장 (유료/무료 구분 반영)
 function saveGroupModal() {
   if (editingSlotIdx === null || editingGroupIdx === null) return;
 
   const group = weeklySchedules[currentWeekOffset]?.[currentDayIdx]?.slots?.[editingSlotIdx]?.groups?.[editingGroupIdx];
   if (!group) return;
 
-  group.name = document.getElementById('modalProgName').value.trim();
+  const isPaid = document.querySelector('input[name="modalIsPaidRadio"]:checked')?.value === 'paid';
+  
+  if (isPaid) {
+    const progSelect = document.getElementById('modalProgSelect');
+    group.name = progSelect ? progSelect.value : '';
+    group.isPaid = true;
+  } else {
+    group.name = document.getElementById('modalProgName').value.trim();
+    group.isPaid = false;
+  }
+
   group.loc = document.getElementById('modalProgLoc').value.trim();
   group.locType = document.querySelector('input[name="modalLocType"]:checked')?.value || '내부';
-  group.isPaid = document.getElementById('modalIsPaid').checked;
   group.matchedStaffNames = [...tempGroupStaffNames];
 
   saveAll();
@@ -476,7 +530,7 @@ function saveGroupModal() {
   renderCostSection();
 }
 
-// 📌 4-14. 주차 선택 복사 모달 열기
+// 📌 4-16. 주차 선택 복사 모달 열기
 function openCopyWeekModal() {
   const selectEl = document.getElementById('copySourceWeekSelect');
   if (!selectEl) return;
@@ -504,13 +558,13 @@ function openCopyWeekModal() {
   if (modal) modal.classList.remove('hidden');
 }
 
-// 📌 4-15. 주차 선택 복사 모달 닫기
+// 📌 4-17. 주차 선택 복사 모달 닫기
 function closeCopyWeekModal() {
   const modal = document.getElementById('copyWeekModal');
   if (modal) modal.classList.add('hidden');
 }
 
-// 📌 4-16. 선택한 주차의 시간표를 현재 주차로 복사 실행
+// 📌 4-18. 선택한 주차의 시간표를 현재 주차로 복사 실행
 function executeCopyWeekSchedule() {
   const selectEl = document.getElementById('copySourceWeekSelect');
   if (!selectEl) return;
@@ -536,11 +590,11 @@ function executeCopyWeekSchedule() {
   alert('선택한 주차의 일정이 성공적으로 복사되었습니다.');
 }
 
-// 📌 4-17. 이용인별 월간 시간표 모달 전역 상태 변수
+// 📌 4-19. 이용인별 월간 시간표 모달 전역 상태 변수
 let ttYear = costYear || new Date().getFullYear();
 let ttMonth = costMonth || (new Date().getMonth() + 1);
 
-// 📌 4-18. 이용인별 월간 달력형 시간표 모달창 열기
+// 📌 4-20. 이용인별 월간 달력형 시간표 모달창 열기
 function openUserTimetableModal() {
   const userSelect = document.getElementById('ttUserSelect');
   if (!userSelect) return;
@@ -569,7 +623,7 @@ function openUserTimetableModal() {
   renderUserTimetableCalendar();
 }
 
-// 📌 4-19. 월간 시간표 달력 연월 변경
+// 📌 4-21. 월간 시간표 달력 연월 변경
 function changeTimetableMonth(delta) {
   ttMonth += delta;
   if (ttMonth < 1) {
@@ -599,7 +653,7 @@ function changeTimetableMonth(delta) {
   renderUserTimetableCalendar();
 }
 
-// 📌 4-20. 이용인별 월간 달력형 시간표 렌더링 (휴원 및 종료일 반영)
+// 📌 4-22. 이용인별 월간 달력형 시간표 렌더링 (휴원 및 종료일 반영)
 function renderUserTimetableCalendar() {
   const uName = document.getElementById('ttUserSelect')?.value;
   document.getElementById('ttMonthTitle').innerText = `${ttYear}년 ${ttMonth}월`;
@@ -653,7 +707,6 @@ function renderUserTimetableCalendar() {
     const isOff = dayData?.isOffDay || false;
     const offNote = dayData?.offNote || '';
 
-    // 휴원 또는 종료 여부 판별
     let isUserEnded = false;
     let isUserOnLeave = false;
     if (uObj) {
@@ -744,20 +797,20 @@ function renderUserTimetableCalendar() {
   }
 }
 
-// 📌 4-21. 이용인별 월간 시간표 모달창 닫기
+// 📌 4-23. 이용인별 월간 시간표 모달창 닫기
 function closeUserTimetableModal() {
   document.getElementById('userTimetableModal').classList.add('hidden');
 }
 
 // =========================================================================
-// 📌 4-22 ~ 4-27. 휴일 관리 모달 연동 전역 변수 및 컨트롤러 함수들
+// 📌 4-24 ~ 4-30. 휴일 관리 모달 연동 전역 변수 및 컨트롤러 함수들
 // =========================================================================
 
-// 📌 4-22. 휴일 달력 모달 전역 상태 변수
+// 📌 4-24. 휴일 달력 모달 전역 상태 변수
 let holYear = _now.getFullYear();
 let holMonth = _now.getMonth() + 1;
 
-// 📌 4-23. 휴일 관리 모달창 열기
+// 📌 4-25. 휴일 관리 모달창 열기
 function openHolidayManageModal() {
   holYear = _now.getFullYear();
   holMonth = _now.getMonth() + 1;
@@ -765,12 +818,12 @@ function openHolidayManageModal() {
   document.getElementById('holidayManageModal').classList.remove('hidden');
 }
 
-// 📌 4-24. 휴일 관리 모달창 닫기
+// 📌 4-26. 휴일 관리 모달창 닫기
 function closeHolidayManageModal() {
   document.getElementById('holidayManageModal').classList.add('hidden');
 }
 
-// 📌 4-25. 휴일 달력 월 변경
+// 📌 4-27. 휴일 달력 월 변경
 function changeHolidayMonth(dir) {
   holMonth += dir;
   if (holMonth < 1) { holMonth = 12; holYear--; }
@@ -778,7 +831,7 @@ function changeHolidayMonth(dir) {
   renderHolidayCalendar();
 }
 
-// 📌 4-26. 월~금 5일 휴일 관리 달력 렌더링
+// 📌 4-28. 월~금 5일 휴일 관리 달력 렌더링
 function renderHolidayCalendar() {
   document.getElementById('holidayMonthTitle').innerText = `${holYear}년 ${holMonth}월`;
   const container = document.getElementById('holidayCalendarGrid');
@@ -861,7 +914,7 @@ function renderHolidayCalendar() {
   }
 }
 
-// 📌 4-27. 특정 날짜의 휴무 체크 여부 토글 및 주차 데이터 자동 초기화/동기화
+// 📌 4-29. 특정 날짜의 휴무 체크 여부 토글 및 주차 데이터 자동 초기화/동기화
 function toggleHolidayDate(dateStr, checked) {
   let targetWeekKey = null;
   let targetDayIdx = -1;
@@ -896,7 +949,7 @@ function toggleHolidayDate(dateStr, checked) {
   }
 }
 
-// 📌 4-28. 특정 날짜의 휴일 사유 텍스트 업데이트 및 저장
+// 📌 4-30. 특정 날짜의 휴일 사유 텍스트 업데이트 및 저장
 function updateHolidayNote(dateStr, noteText) {
   Object.keys(weeklySchedules).forEach(wKey => {
     const wInfo = getWeekInfo(Number(wKey));
@@ -908,4 +961,3 @@ function updateHolidayNote(dateStr, noteText) {
   saveAll();
   renderProgramSchedule();
 }
-
