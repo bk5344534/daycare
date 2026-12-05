@@ -193,7 +193,7 @@ function renderStaffList() {
         <p class="text-base text-slate-600">
           <i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'} ${s.resignDate ? ` | 퇴사: ${s.resignDate}` : ''}
         </p>
-        <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <strong class="font-black text-slate-900">${monthMatched.join(', ') || '없음'}</strong></p>
+        <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <strong class="font-black ${monthMatched.length > 0 ? 'text-slate-900' : 'text-rose-600'}">${monthMatched.join(', ') || '없음'}</strong></p>
         
         <div class="p-3.5 ${isResigned ? 'bg-slate-100/80 border-slate-200' : 'bg-emerald-50/70 border-emerald-100'} border rounded-xl text-base">
           <div class="flex justify-between font-extrabold ${isResigned ? 'text-slate-700' : 'text-emerald-900'}">
