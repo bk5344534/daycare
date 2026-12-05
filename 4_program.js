@@ -411,14 +411,15 @@ function toggleModalProgInputType() {
   if (isPaid) {
     if (freeBox) freeBox.classList.add('hidden');
     if (paidBox) paidBox.classList.remove('hidden');
-    renderPaidProgramMasterSelectOptions();
+    const currentSelectedVal = document.getElementById('modalProgSelect')?.value || '';
+    renderPaidProgramMasterSelectOptions(currentSelectedVal);
   } else {
     if (paidBox) paidBox.classList.add('hidden');
     if (freeBox) freeBox.classList.remove('hidden');
   }
 }
 
-// 📌 4-11. 유료 프로그램 선택 드롭다운 (해당 월 '이용중' 프로그램만 필터링 노출)
+// 📌 4-11. 유료 프로그램 선택 드롭다운 (해당 월 '이용중' 프로그램만 필터링 노출 - 가나다순 정렬)
 function renderPaidProgramMasterSelectOptions(selectedName = '') {
   const selectEl = document.getElementById('modalProgSelect');
   if (!selectEl) return;
@@ -446,7 +447,12 @@ function renderPaidProgramMasterSelectOptions(selectedName = '') {
     return;
   }
 
-  selectEl.innerHTML = activeMasterList.map(p => {
+  // 📌 이용 중인 유료 프로그램 목록을 프로그램명 기준 가나다순 정렬
+  const sortedMasterList = [...activeMasterList].sort((a, b) => {
+    return (a.name || '').localeCompare(b.name || '', 'ko-KR');
+  });
+
+  selectEl.innerHTML = '<option value="">-- 유료프로그램 선택 --</option>' + sortedMasterList.map(p => {
     const isSel = p.name === selectedName ? 'selected' : '';
     return `<option value="${p.name}" ${isSel}>${p.name}</option>`;
   }).join('');
