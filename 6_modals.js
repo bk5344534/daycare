@@ -247,13 +247,13 @@ function renderMonthlyMatchUI() {
         btnStyle = "bg-blue-600 text-white border-blue-600 shadow-2xs font-black";
       }
 
-      return `
-        <button onclick="${takenByOther ? '' : `toggleMonthlyMatchUser('${s.id}', '${u.name}')`}" 
-                ${takenByOther ? 'disabled' : ''} 
-                class="px-3 py-1 rounded-full text-xs border transition-all ${btnStyle}">
-          ${isSel ? '✓ ' : ''}${u.name}
-        </button>
-      `;
+    return `
+      <button onclick="${takenByOther ? '' : `toggleMonthlyMatchUser('${s.id}', '${u.name}')`}" 
+              ${takenByOther ? 'disabled' : ''} 
+              class="px-3 py-1 rounded-full text-xs border transition-all ${btnStyle}">
+        ${u.name} 
+      </button>
+    `;
     }).join('');
 
     return `
