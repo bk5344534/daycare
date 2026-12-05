@@ -23,54 +23,74 @@ let editingExtraCostId = null;          // 📌 수정 중인 기타 지출 항�
 
 // 📌 5-1-A. 특정 연월(yyyy-mm) 기준 유료 프로그램의 단가 설정 가져오기 (없을 경우 과거 데이터 상속)
 function getPaidProgramConfigForMonth(pName, year, month) {
-  const currentKey = `${pName}_${year}-${String(month).padStart(2, '0')}`;
+  const targetYM = `${year}-${String(month).padStart(2, '0')}`;
   
-  // 1. 현재 선택 연월의 설정이 바로 존재하면 반환
-  if (typeof paidProgramConfigs !== 'undefined' && paidProgramConfigs[currentKey]) {
-    return paidProgramConfigs[currentKey];
+  if (typeof paidProgramConfigs === 'undefined' || !paidProgramConfigs) {
+    paidProgramConfigs = {};
   }
 
-  // 2. 단일 키(기존 데이터 호환)가 있으면 반환
-  if (typeof paidProgramConfigs !== 'undefined' && paidProgramConfigs[pName]) {
-    return paidProgramConfigs[pName];
+  // 1. 현재 선택 연월 키(pName_yyyy-mm)가 정확히 존재하면 반환
+  const directKey = `${pName}_${targetYM}`;
+  if (paidProgramConfigs[directKey]) {
+    return { ...paidProgramConfigs[directKey] };
   }
 
-  // 3. 이전 달(과거) 데이터 중 가장 최근 설정 검색 (자동 상속)
-  const currentTargetStr = `${year}-${String(month).padStart(2, '0')}`;
-  if (typeof paidProgramConfigs !== 'undefined' && paidProgramConfigs) {
-    const pastKeys = Object.keys(paidProgramConfigs)
-      .filter(k => k.startsWith(`${pName}_`))
-      .map(k => k.replace(`${pName}_`, ''))
-      .filter(ym => ym <= currentTargetStr)
-      .sort();
+  // 2. 이력 키 중 (pName_yyyy-mm) 형태에서 targetYM 이하인 가장 최근 과거 설정 자동 상속
+  const pastKeys = Object.keys(paidProgramConfigs)
+    .filter(k => k.startsWith(`${pName}_`))
+    .map(k => k.replace(`${pName}_`, ''))
+    .filter(ym => ym <= targetYM)
+    .sort();
 
-    if (pastKeys.length > 0) {
-      const latestPastKey = `${pName}_${pastKeys[pastKeys.length - 1]}`;
-      return { ...paidProgramConfigs[latestPastKey] };
-    }
+  if (pastKeys.length > 0) {
+    const latestPastKey = `${pName}_${pastKeys[pastKeys.length - 1]}`;
+    return { ...paidProgramConfigs[latestPastKey] };
   }
 
-  // 4. 설정 이력이 없을 경우 마스터 기본값 반환
-  const master = paidProgramMasterList.find(p => p.name === pName);
+  // 3. 단일 키(구버전 데이터 호환)가 있을 경우 반환
+  if (paidProgramConfigs[pName]) {
+    return { ...paidProgramConfigs[pName] };
+  }
+
+  // 4. 이력이 전혀 없는 신규 프로그램일 경우 마스터 기본 설정값 반환
+  const master = (typeof paidProgramMasterList !== 'undefined') 
+    ? paidProgramMasterList.find(p => p.name === pName) 
+    : null;
+
   if (master) {
     return {
       payMethod: master.defaultPayMethod || '계좌이체',
       type: master.defaultType || 'type1',
-      teacherFee: master.defaultTeacherFee || 0,
-      matFee: master.defaultMatFee || 0,
-      perPersonFee: master.defaultPerPersonFee || 0,
-      attendees: master.defaultAttendees || 0
+      teacherFee: master.defaultTeacherFee ?? 90000,
+      matFee: master.defaultMatFee ?? 0,
+      perPersonFee: master.defaultPerPersonFee ?? 0,
+      attendees: master.defaultAttendees ?? 6
     };
   }
 
-  return { payMethod: '계좌이체', type: 'type1', teacherFee: 90000, matFee: 5000, perPersonFee: 20000, attendees: 6 };
+  return { payMethod: '계좌이체', type: 'type1', teacherFee: 90000, matFee: 0, perPersonFee: 0, attendees: 6 };
 }
 
 // 📌 5-1-B. 특정 연월(yyyy-mm) 기준 유료 프로그램의 단가 설정 저장하기
 function setPaidProgramConfigForMonth(pName, year, month, configObj) {
-  if (typeof paidProgramConfigs === 'undefined') paidProgramConfigs = {};
-  const key = `${pName}_${year}-${String(month).padStart(2, '0')}`;
-  paidProgramConfigs[key] = configObj;
+  if (typeof paidProgramConfigs === 'undefined' || !paidProgramConfigs) {
+    paidProgramConfigs = {};
+  }
+  
+  // yyyy-mm 포맷 안전 추출 또는 결합
+  let targetYM = '';
+  if (typeof year === 'string' && year.includes('-')) {
+    targetYM = year; // "2026-06" 형태로 직접 넘어온 경우
+    configObj = month;
+  } else {
+    targetYM = `${year}-${String(month).padStart(2, '0')}`;
+  }
+
+  const key = `${pName}_${targetYM}`;
+  paidProgramConfigs[key] = {
+    ...configObj,
+    startYM: targetYM
+  };
 }
 
 // 📌 5-1-C. 비용 관리 월 이동 컨트롤러 (이전달 / 다음달)
