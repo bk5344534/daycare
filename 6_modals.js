@@ -3,7 +3,7 @@
 // =========================================================================
 // 💡 모듈 역할:
 // 1. 특정 이용자의 주간(월~금) 개인 참여 일정 추출 및 모달 표시 (휴원/종료 상태 연동)
-// 2. 월별 종사자 - 이용인 매칭 관리 모달 UI 렌더링 및 저장 (퇴사자/휴원자 자동 제외 및 타 종사자 중복 선택 차단)
+// 2. 월별 종사자 - 이용인 매칭 관리 모달 UI 렌더링 및 저장 (휴원/종료자 제외 및 타 종사자 중복 선택 시 연한 회색 비활성화)
 // 3. 이전 달 매칭 정보 복사 기능 (활성 대상만 안전 복사)
 // =========================================================================
 
@@ -167,7 +167,6 @@ function copyPreviousMonthMatches() {
 
   if (confirm(`'${prevYMKey}'의 매칭 정보를 '${currentYMKey}'으로 복사해 오시겠습니까?\n(퇴사한 종사자 및 휴원/종료 이용인은 자동으로 제외됩니다.)`)) {
     staff.forEach(s => {
-      // 지정 월 기준 이미 퇴사한 경우 빈 배열
       if (s.resignDate && new Date(s.resignDate) < monthFirstDate) {
         tempMonthlyMatchState[s.id] = [];
         return;
@@ -175,7 +174,6 @@ function copyPreviousMonthMatches() {
 
       const prevMatches = getStaffMatchedUsersForMonth(s, prevYMKey);
       
-      // 복사 시점 지정 월 1일 기준 이용중인 이용자만 복사
       const validMatches = prevMatches.filter(uName => {
         const uObj = users.find(u => u.name === uName);
         if (!uObj) return false;
@@ -190,7 +188,7 @@ function copyPreviousMonthMatches() {
   }
 }
 
-// 📌 7-6. 월별 매칭 모달 UI 렌더링 (퇴사자 제외, 휴원/종료 및 다른 선생님 선택 중복 방지)
+// 📌 7-6. 월별 매칭 모달 UI 렌더링 (이용중인 이용자만 표시, 타 제공인력 매칭 시 연한 회색 및 미선택 시 검정 시각화)
 function renderMonthlyMatchUI() {
   const currentYMKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
   const [y, m] = currentYMKey.split('-').map(Number);
@@ -210,8 +208,15 @@ function renderMonthlyMatchUI() {
     return;
   }
 
-  // 📌 현재 선택 중인 연월에서 이미 타 종사자에게 배정된 이용자 수집 (중복 매칭 방지)
-  const takenUsersMap = {}; // key: uName, value: staffId
+  // 📌 지정 연월 1일 기준 '이용중' 상태이고 종료일이 지나지 않은 이용인만 대상 필터링 (휴원/종료자 완벽 제외)
+  const activeUsersForMonth = users.filter(u => {
+    if (u.status === '휴원') return false;
+    if (u.endDate && new Date(u.endDate) < monthFirstDate) return false;
+    return true;
+  });
+
+  // 📌 현재 매칭 모달 내에서 타 종사자에게 이미 배정된 이용자 수집 (중복 매칭 방지용)
+  const takenUsersMap = {};
   Object.keys(tempMonthlyMatchState).forEach(sId => {
     (tempMonthlyMatchState[sId] || []).forEach(uName => {
       takenUsersMap[uName] = sId;
@@ -228,39 +233,25 @@ function renderMonthlyMatchUI() {
     else if (count === 3) badgeClass = "bg-amber-100 text-amber-800 font-bold";
     else if (count === 0) badgeClass = "bg-slate-100 text-slate-500 font-medium";
 
-    const userChipsHtml = users.map(u => {
+    const userChipsHtml = activeUsersForMonth.map(u => {
       const isSel = assignedUsers.includes(u.name);
-      
-      // 이용자 해당 월 상태 판별
-      const isEnded = u.endDate && new Date(u.endDate) < monthFirstDate;
-      const isOnLeave = u.status === '휴원';
-      
-      // 타 선생님에게 이미 매칭되어 있는지 여부
       const takenByOther = takenUsersMap[u.name] && takenUsersMap[u.name] !== s.id;
-      
-      const isDisabled = isEnded || isOnLeave || takenByOther;
 
-      let btnStyle = "bg-white text-slate-700 border-slate-200 hover:border-blue-300";
-      let statusTag = "";
+      let btnStyle = "bg-white text-slate-900 border-slate-300 font-black hover:border-blue-400"; // 미선택: 검정에 가까운 또렷한 텍스트
 
-      if (isEnded) {
-        btnStyle = "bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed";
-        statusTag = " [종료]";
-      } else if (isOnLeave) {
-        btnStyle = "bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed";
-        statusTag = " [휴원]";
-      } else if (takenByOther) {
-        btnStyle = "bg-slate-200 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed";
-        statusTag = " [선택됨]";
+      if (takenByOther) {
+        // 타 제공인력이 선택한 경우: [선택됨] 글자 없이 진한 회색 텍스트 & 연한 배경으로 비활성화
+        btnStyle = "bg-slate-100 text-slate-400 border-slate-200 font-bold opacity-60 cursor-not-allowed";
       } else if (isSel) {
-        btnStyle = "bg-blue-600 text-white border-blue-600 shadow-2xs";
+        // 본인이 선택한 경우: 파란색 배경 강조
+        btnStyle = "bg-blue-600 text-white border-blue-600 shadow-2xs font-black";
       }
 
       return `
-        <button onclick="${isDisabled ? '' : `toggleMonthlyMatchUser('${s.id}', '${u.name}')`}" 
-                ${isDisabled ? 'disabled' : ''} 
-                class="px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${btnStyle}">
-          ${isSel ? '✓ ' : ''}${u.name}${statusTag}
+        <button onclick="${takenByOther ? '' : `toggleMonthlyMatchUser('${s.id}', '${u.name}')`}" 
+                ${takenByOther ? 'disabled' : ''} 
+                class="px-3 py-1 rounded-full text-xs border transition-all ${btnStyle}">
+          ${isSel ? '✓ ' : ''}${u.name}
         </button>
       `;
     }).join('');
@@ -271,8 +262,8 @@ function renderMonthlyMatchUI() {
           <h4 class="font-black text-sm text-slate-900">${s.name} 선생님</h4>
           <span class="${badgeClass} text-xs px-2.5 py-0.5 rounded-full">${count === 0 ? '미배정' : `${count}인그룹`}</span>
         </div>
-        <div class="flex flex-wrap gap-1 bg-slate-50 p-2 rounded-xl border border-slate-100">
-          ${userChipsHtml}
+        <div class="flex flex-wrap gap-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+          ${userChipsHtml || '<span class="text-xs text-slate-400 font-bold py-1">선택 가능한 이용인이 없습니다.</span>'}
         </div>
       </div>
     `;
@@ -302,7 +293,6 @@ function saveMonthlyMatchModal() {
     if (!s.monthlyMatches) s.monthlyMatches = {};
     s.monthlyMatches[ymKey] = tempMonthlyMatchState[s.id] || [];
     
-    // 현재 선택 월이 이번달인 경우 기존 matchedUsers 호환 필드도 동시 업데이트
     const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
     if (ymKey === currentYM) {
       s.matchedUsers = [...s.monthlyMatches[ymKey]];
