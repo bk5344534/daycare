@@ -890,9 +890,9 @@
     </div>
   </div>
 
-<!-- 📌 MODAL 16: 유료 프로그램 마스터 통합 관리 모달 (상태 필터 추가 반영) -->
+<!-- 📌 MODAL 16: 유료 프로그램 마스터 통합 관리 모달 (전용앱 화면 깨짐 수정) -->
 <div id="paidProgramMasterModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-3 sm:p-4">
-  <div class="bg-white rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-slate-100 h-[85vh] flex flex-col my-auto">
+  <div class="bg-white rounded-3xl max-w-lg sm:max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col overflow-hidden my-auto">
     
     <!-- 1. 고정 헤더 영역 -->
     <div class="flex justify-between items-center pb-3 border-b border-slate-100 shrink-0">
@@ -902,24 +902,29 @@
       <button onclick="closePaidProgramMasterModal()" class="text-slate-400 hover:text-slate-600 font-bold text-2xl leading-none">&times;</button>
     </div>
 
-    <!-- 2. 필터 버튼 탭 & 신규 프로그램 등록 버튼 -->
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 my-3 shrink-0">
-      <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold w-full sm:w-auto">
-        <button id="btnMasterFilterAll" onclick="setMasterProgFilter('all')" class="px-3.5 py-1.5 rounded-lg bg-white shadow-2xs text-blue-700 font-black">전체</button>
-        <button id="btnMasterFilterActive" onclick="setMasterProgFilter('active')" class="px-3.5 py-1.5 rounded-lg text-emerald-700 hover:text-emerald-900 font-bold">이용중</button>
-        <button id="btnMasterFilterEnded" onclick="setMasterProgFilter('ended')" class="px-3.5 py-1.5 rounded-lg text-rose-700 hover:text-rose-900 font-bold">종료</button>
+    <!-- 2. 중앙 스크롤 영역 (필터 버튼 + 신규 등록 + 목록) -->
+    <div class="flex-1 overflow-y-auto py-3 space-y-3 pr-1">
+      
+      <!-- 필터 탭 및 신규 등록 버튼 -->
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+        <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold w-full sm:w-auto">
+          <button id="btnMasterFilterAll" onclick="setMasterProgFilter('all')" class="px-3.5 py-1.5 rounded-lg bg-white shadow-2xs text-blue-700 font-black">전체</button>
+          <button id="btnMasterFilterActive" onclick="setMasterProgFilter('active')" class="px-3.5 py-1.5 rounded-lg text-emerald-700 hover:text-emerald-900 font-bold">이용중</button>
+          <button id="btnMasterFilterEnded" onclick="setMasterProgFilter('ended')" class="px-3.5 py-1.5 rounded-lg text-rose-700 hover:text-rose-900 font-bold">종료</button>
+        </div>
+        <button onclick="openEditMasterProgModal()" class="w-full sm:w-auto px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-xs sm:text-sm shadow-xs flex items-center justify-center gap-1 shrink-0">
+          + 신규 프로그램 등록
+        </button>
       </div>
-      <button onclick="openEditMasterProgModal()" class="w-full sm:w-auto px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-xs sm:text-sm shadow-xs flex items-center justify-center gap-1 shrink-0">
-        + 신규 프로그램 등록
-      </button>
+
+      <!-- 유료 프로그램 목록 동적 렌더링 컨테이너 -->
+      <div id="paidProgramMasterContainer" class="space-y-2.5"></div>
+
     </div>
 
-    <!-- 3. 내부 스크롤 목록 컨테이너 -->
-    <div id="paidProgramMasterContainer" class="space-y-2.5 overflow-y-auto flex-1 pr-1 py-1 min-h-0"></div>
-
-    <!-- 4. 고정 하단 푸터 -->
-    <div class="pt-3 border-t border-slate-100 text-right shrink-0">
-      <button onclick="closePaidProgramMasterModal()" class="w-full sm:w-auto px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black rounded-xl text-xs sm:text-sm">닫기</button>
+    <!-- 3. 고정 하단 푸터 영역 -->
+    <div class="pt-3 border-t border-slate-100 text-right shrink-0 bg-white">
+      <button onclick="closePaidProgramMasterModal()" class="w-full sm:w-auto px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black rounded-xl text-xs sm:text-sm">닫기</button>
     </div>
   </div>
 </div>
