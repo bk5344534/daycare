@@ -526,53 +526,68 @@
     </div>
   </div>
 
-  <!-- 📌 MODAL 5: PROGRAM EDIT (타임슬롯별 그룹 프로그램 수정 팝업) -->
-  <div id="editModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[85vh] min-h-[550px] flex flex-col">
-      <div class="flex justify-between items-center border-b border-slate-100 pb-4 shrink-0">
-        <h3 id="modalSlotTitle" class="text-lg font-black text-slate-900">그룹 프로그램 수정</h3>
-        <button onclick="closeModal()" class="text-slate-400 text-lg"><i class="fa-solid fa-xmark"></i></button>
-      </div>
+<!-- 📌 MODAL 5: PROGRAM EDIT (타임슬롯별 그룹 프로그램 수정 팝업 - 무료/유료 라디오 및 드롭다운 반영) -->
+<div id="editModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[85vh] min-h-[550px] flex flex-col">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-4 shrink-0">
+      <h3 id="modalSlotTitle" class="text-lg font-black text-slate-900">그룹 프로그램 수정</h3>
+      <button onclick="closeModal()" class="text-slate-400 text-lg hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+    </div>
 
-      <div class="space-y-4 text-xs sm:text-sm flex-1 overflow-y-auto py-4 pr-1">
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">프로그램명</label>
-          <input type="text" id="modalProgName" placeholder="예: 인지재활 미술치료" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">장소</label>
-            <input type="text" id="modalProgLoc" placeholder="예: 2층 프로그램실" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">장소 구분</label>
-            <div class="flex gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200">
-              <label class="flex items-center gap-1 cursor-pointer font-bold"><input type="radio" name="modalLocType" value="내부" checked class="accent-blue-600"> 내부</label>
-              <label class="flex items-center gap-1 cursor-pointer font-bold"><input type="radio" name="modalLocType" value="외부" class="accent-blue-600"> 외부</label>
-              <label class="flex items-center gap-1 cursor-pointer font-bold"><input type="radio" name="modalLocType" value="협력" class="accent-blue-600"> 협력</label>
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <label class="flex items-center gap-2 p-3.5 bg-amber-50 border border-amber-200 rounded-xl cursor-pointer font-black text-amber-900">
-            <input type="checkbox" id="modalIsPaid" class="w-4 h-4 accent-amber-600">
-            비용 발생 프로그램 (강사비, 재료비, 체험비 등)
+    <div class="space-y-4 text-xs sm:text-sm flex-1 overflow-y-auto py-4 pr-1">
+      <!-- 📌 [신규 반영] 유료/무료 구분 라디오 버튼 및 동적 프로그램명 입력 영역 -->
+      <div>
+        <label class="block font-bold text-slate-700 mb-1.5">프로그램 구분 및 명칭 *</label>
+        <div class="flex items-center gap-4 p-2.5 bg-slate-50 rounded-xl border border-slate-200 mb-2">
+          <label class="flex items-center gap-1.5 font-bold cursor-pointer text-slate-800">
+            <input type="radio" name="modalIsPaidRadio" value="free" onchange="toggleModalProgInputType()" checked class="w-4 h-4 accent-blue-600"> 
+            <span>무료 프로그램</span>
+          </label>
+          <label class="flex items-center gap-1.5 font-bold cursor-pointer text-slate-800">
+            <input type="radio" name="modalIsPaidRadio" value="paid" onchange="toggleModalProgInputType()" class="w-4 h-4 accent-amber-600"> 
+            <span class="text-amber-900">유료 프로그램 (마스터 연동)</span>
           </label>
         </div>
 
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">담당 매칭 그룹(제공인력) 선택</label>
-          <div id="modalMatchingGroupsContainer" class="space-y-2 max-h-56 overflow-y-auto p-3 bg-slate-50 rounded-2xl border border-slate-200"></div>
+        <!-- 무료 전용: 자유 텍스트 입력창 -->
+        <div id="modalProgFreeBox">
+          <input type="text" id="modalProgName" placeholder="예: 인지재활 미술치료, 자율 신체활동" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm focus:border-blue-500">
+        </div>
+
+        <!-- 유료 전용: 마스터 선택 드롭다운 -->
+        <div id="modalProgPaidBox" class="hidden">
+          <select id="modalProgSelect" onchange="onSelectPaidProgramMaster()" class="w-full p-3 border border-amber-300 rounded-xl outline-none font-black text-sm bg-amber-50/50 text-amber-900 focus:border-amber-500">
+          </select>
         </div>
       </div>
 
-      <div class="flex gap-2.5 pt-4 border-t border-slate-100 shrink-0">
-        <button onclick="saveGroupModal()" class="flex-1 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md">저장 완료</button>
-        <button onclick="closeModal()" class="px-5 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl">취소</button>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">장소</label>
+          <input type="text" id="modalProgLoc" placeholder="예: 2층 프로그램실" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">장소 구분</label>
+          <div class="flex gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+            <label class="flex items-center gap-1 cursor-pointer font-bold"><input type="radio" name="modalLocType" value="내부" checked class="accent-blue-600"> 내부</label>
+            <label class="flex items-center gap-1 cursor-pointer font-bold"><input type="radio" name="modalLocType" value="외부" class="accent-blue-600"> 외부</label>
+            <label class="flex items-center gap-1 cursor-pointer font-bold"><input type="radio" name="modalLocType" value="협력" class="accent-blue-600"> 협력</label>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">담당 매칭 그룹(제공인력) 선택</label>
+        <div id="modalMatchingGroupsContainer" class="space-y-2 max-h-56 overflow-y-auto p-3 bg-slate-50 rounded-2xl border border-slate-200"></div>
       </div>
     </div>
+
+    <div class="flex gap-2.5 pt-4 border-t border-slate-100 shrink-0">
+      <button onclick="saveGroupModal()" class="flex-1 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md">저장 완료</button>
+      <button onclick="closeModal()" class="px-5 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl">취소</button>
+    </div>
   </div>
+</div>
 
   <!-- 📌 MODAL 6: PAID PROGRAM COST CONFIG (유료 프로그램 지출단가 및 지급방식 설정 팝업) -->
   <div id="paidProgCostModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
