@@ -46,7 +46,7 @@ function calcCurrentCycleLeaveStats(hireDateStr, resignDateStr = null) {
   const expY = cycleEnd.getFullYear();
   const expM = String(cycleEnd.getMonth() + 1).padStart(2, '0');
   const expD = String(cycleEnd.getDate()).padStart(2, '0');
-  const expireStr = resignDateStr ? `퇴사일: ${resignDateStr}` : `${expY}-${expM}-${expD}`;
+  const expireStr = resignDateStr ? `퇴사일: ${resignDateStr}` : `사용기한 : ~${expY}-${expM}-${expD}까지`;
 
   return { cycleTotal, cycleStart, cycleEnd, expireStr, hireYear: hY, hireMonth: hM, hireDay: hD };
 }
