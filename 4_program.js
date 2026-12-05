@@ -428,9 +428,9 @@ function renderPaidProgramMasterSelectOptions(selectedName = '') {
     return;
   }
 
-  selectEl.innerHTML = paidProgramMasterList.map(p => {
+    selectEl.innerHTML = paidProgramMasterList.map(p => {
     const isSel = p.name === selectedName ? 'selected' : '';
-    return `<option value="${p.name}" ${isSel}>${p.name} (기본: ₩${(p.defaultTeacherFee || 0).toLocaleString()}원)</option>`;
+    return `<option value="${p.name}" ${isSel}>${p.name}</option>`;
   }).join('');
 }
 
