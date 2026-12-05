@@ -570,7 +570,7 @@ async function deletePaidProgramMaster(id) {
   }
 }
 
-// 📌 5-18-A. 특정 유료 프로그램의 월별 단가 변경 이력(History) 타임라인 모달 열기
+// 📌 5-18-A. 특정 유료 프로그램의 월별 단가 변경 이력(History) 타임라인 모달 열기 (삭제 버튼 추가)
 function openPaidProgramHistoryModal(pName) {
   currentProgramHistoryTarget = pName;
   const titleEl = document.getElementById('historyProgTitle');
@@ -603,7 +603,7 @@ function openPaidProgramHistoryModal(pName) {
       }
 
       return `
-        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center">
+        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center gap-2">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-black text-blue-600 text-sm sm:text-base">${ym}</span>
@@ -612,6 +612,9 @@ function openPaidProgramHistoryModal(pName) {
             </div>
             <p class="text-xs sm:text-sm text-slate-600 font-bold mt-1">${amountDesc}</p>
           </div>
+          <button onclick="deletePaidProgramHistoryKey('${k}')" title="이력 삭제" class="w-8 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-black flex items-center justify-center shrink-0 transition-colors">
+            ✕
+          </button>
         </div>
       `;
     }).join('');
@@ -623,4 +626,21 @@ function openPaidProgramHistoryModal(pName) {
 // 📌 5-18-B. 월별 단가 변경 이력 모달 닫기
 function closePaidProgramHistoryModal() {
   document.getElementById('paidProgHistoryModal').classList.add('hidden');
+}
+
+// 📌 5-18-C. 특정 월별 단가 이력 삭제 (삭제 시 그 이전 달 단가 자동 상속)
+async function deletePaidProgramHistoryKey(key) {
+  const isOk = await showCustomConfirm('해당 연월의 단가 이력을 삭제하시겠습니까?\n삭제 시 이전 달의 단가가 자동으로 적용되어 계산됩니다.');
+  if (isOk) {
+    if (paidProgramConfigs && paidProgramConfigs[key]) {
+      delete paidProgramConfigs[key];
+      saveAll();
+      
+      // 모달 내부 목록 및 배경 비용 집계 즉시 갱신
+      if (currentProgramHistoryTarget) {
+        openPaidProgramHistoryModal(currentProgramHistoryTarget);
+      }
+      renderCostSection();
+    }
+  }
 }
