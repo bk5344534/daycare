@@ -10,10 +10,6 @@
 // 6. 기타 잡비/운영비/추가 지출 항목 등록, 수정, 삭제 (CRUD)
 // =========================================================================
 
-// 📌 5-0. 전역 데이터 초기화 (유료 프로그램 마스터 목록 및 선택 변수)
-if (typeof paidProgramMasterList === 'undefined') {
-  var paidProgramMasterList = [];
-}
 
 let currentProgramHistoryTarget = null; // 📌 단가 이력 조회 대상 프로그램명
 let editingMasterProgId = null;         // 📌 마스터 수정 중인 프로그램 ID
