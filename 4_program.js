@@ -314,11 +314,11 @@ function renderProgramSchedule() {
       let locBadgeClass = "bg-slate-200 text-slate-700";
       const locType = group.locType || '내부';
       if (locType === '외부') {
-        cardBgClass = "bg-emerald-50/80 border-emerald-200";
-        locBadgeClass = "bg-emerald-200/80 text-emerald-800";
+        cardBgClass = "bg-emerald-50/80 border-emerald-300";
+        locBadgeClass = "bg-emerald-200/80 text-emerald-900";
       } else if (locType === '협력') {
-        cardBgClass = "bg-rose-50/80 border-rose-200";
-        locBadgeClass = "bg-rose-200/80 text-rose-800";
+        cardBgClass = "bg-rose-50/80 border-rose-300";
+        locBadgeClass = "bg-rose-200/80 text-rose-900";
       }
 
       const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-xs sm:text-sm ml-1">(비용발생)</span>' : '';
