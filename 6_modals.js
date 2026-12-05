@@ -3,7 +3,7 @@
 // =========================================================================
 // 💡 모듈 역할:
 // 1. 특정 이용자의 주간(월~금) 개인 참여 일정 추출 및 모달 표시 (휴원/종료 상태 연동)
-// 2. 월별 종사자 - 이용인 매칭 관리 모달 UI 렌더링 및 저장 (퇴사자/휴원자 자동 제외)
+// 2. 월별 종사자 - 이용인 매칭 관리 모달 UI 렌더링 및 저장 (퇴사자/휴원자 자동 제외 및 타 종사자 중복 선택 차단)
 // 3. 이전 달 매칭 정보 복사 기능 (활성 대상만 안전 복사)
 // =========================================================================
 
@@ -190,7 +190,7 @@ function copyPreviousMonthMatches() {
   }
 }
 
-// 📌 7-6. 월별 매칭 모달 UI 렌더링 (퇴사자 제외 및 휴원/종료 상태 이용인 비활성화 태그 처리)
+// 📌 7-6. 월별 매칭 모달 UI 렌더링 (퇴사자 제외, 휴원/종료 및 다른 선생님 선택 중복 방지)
 function renderMonthlyMatchUI() {
   const currentYMKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
   const [y, m] = currentYMKey.split('-').map(Number);
@@ -210,6 +210,14 @@ function renderMonthlyMatchUI() {
     return;
   }
 
+  // 📌 현재 선택 중인 연월에서 이미 타 종사자에게 배정된 이용자 수집 (중복 매칭 방지)
+  const takenUsersMap = {}; // key: uName, value: staffId
+  Object.keys(tempMonthlyMatchState).forEach(sId => {
+    (tempMonthlyMatchState[sId] || []).forEach(uName => {
+      takenUsersMap[uName] = sId;
+    });
+  });
+
   container.innerHTML = activeStaffForMonth.map(s => {
     const assignedUsers = tempMonthlyMatchState[s.id] || [];
     const count = assignedUsers.length;
@@ -226,14 +234,24 @@ function renderMonthlyMatchUI() {
       // 이용자 해당 월 상태 판별
       const isEnded = u.endDate && new Date(u.endDate) < monthFirstDate;
       const isOnLeave = u.status === '휴원';
-      const isDisabled = isEnded || isOnLeave;
+      
+      // 타 선생님에게 이미 매칭되어 있는지 여부
+      const takenByOther = takenUsersMap[u.name] && takenUsersMap[u.name] !== s.id;
+      
+      const isDisabled = isEnded || isOnLeave || takenByOther;
 
       let btnStyle = "bg-white text-slate-700 border-slate-200 hover:border-blue-300";
       let statusTag = "";
 
-      if (isDisabled) {
+      if (isEnded) {
         btnStyle = "bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed";
-        statusTag = isEnded ? " [종료]" : " [휴원]";
+        statusTag = " [종료]";
+      } else if (isOnLeave) {
+        btnStyle = "bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed";
+        statusTag = " [휴원]";
+      } else if (takenByOther) {
+        btnStyle = "bg-slate-200 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed";
+        statusTag = " [선택됨]";
       } else if (isSel) {
         btnStyle = "bg-blue-600 text-white border-blue-600 shadow-2xs";
       }
