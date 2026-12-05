@@ -99,7 +99,7 @@ function changeCostMonth(delta) {
   renderCostSection();
 }
 
-// 📌 5-2. 선택 월별 유료 프로그램 및 기타 지출 자동 집계 렌더링
+// 📌 5-2. 선택 월별 유료 프로그램 및 기타 지출 자동 집계 렌더링 (인원 컬럼 추가 및 단가상세 명수 삭제)
 function renderCostSection() {
   const titleEl = document.getElementById('costMonthTitle');
   if (titleEl) titleEl.innerText = `${costYear}년 ${costMonth}월 지출 관리`;
@@ -150,21 +150,41 @@ function renderCostSection() {
     const count = paidProgCounts[pName];
     const cfg = getPaidProgramConfigForMonth(pName, costYear, costMonth);
     const payMethod = cfg.payMethod || '계좌이체';
+    const attendees = cfg.attendees ?? 6;
 
     let costTotal = 0;
     let typeDesc = '1. 강사비 정액형';
     let detailDesc = `회당 강사비 ${(cfg.teacherFee || 0).toLocaleString()}원`;
+    let attendeesInputHtml = `<span class="text-slate-400 font-bold">-</span>`;
 
     if (cfg.type === 'type1') {
       costTotal = (cfg.teacherFee || 0) * count;
     } else if (cfg.type === 'type2') {
       typeDesc = '2. 강사비+재료비형';
-      detailDesc = `강사비 ${(cfg.teacherFee || 0).toLocaleString()}원 / 재료비 ${(cfg.matFee || 0).toLocaleString()}원 (${cfg.attendees || 0}명)`;
-      costTotal = ((cfg.teacherFee || 0) + ((cfg.matFee || 0) * (cfg.attendees || 0))) * count;
+      detailDesc = `강사비 ${(cfg.teacherFee || 0).toLocaleString()}원 / 재료비 ${(cfg.matFee || 0).toLocaleString()}원`;
+      costTotal = ((cfg.teacherFee || 0) + ((cfg.matFee || 0) * attendees)) * count;
+      
+      attendeesInputHtml = `
+        <div class="flex items-center justify-center gap-1">
+          <input type="number" min="1" value="${attendees}" 
+                 onchange="updatePaidProgramAttendees('${pName}', this.value)"
+                 class="w-16 p-1.5 text-center font-black text-blue-700 bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-200">
+          <span class="text-xs font-bold text-slate-500">명</span>
+        </div>
+      `;
     } else if (cfg.type === 'type3') {
       typeDesc = '3. 인당 체험비형';
-      detailDesc = `1인당 체험비 ${(cfg.perPersonFee || 0).toLocaleString()}원 (${cfg.attendees || 0}명)`;
-      costTotal = ((cfg.perPersonFee || 0) * (cfg.attendees || 0)) * count;
+      detailDesc = `1인당 체험비 ${(cfg.perPersonFee || 0).toLocaleString()}원`;
+      costTotal = ((cfg.perPersonFee || 0) * attendees) * count;
+
+      attendeesInputHtml = `
+        <div class="flex items-center justify-center gap-1">
+          <input type="number" min="1" value="${attendees}" 
+                 onchange="updatePaidProgramAttendees('${pName}', this.value)"
+                 class="w-16 p-1.5 text-center font-black text-amber-700 bg-white border border-amber-300 rounded-lg outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-200">
+          <span class="text-xs font-bold text-slate-500">명</span>
+        </div>
+      `;
     }
 
     paidTotalSum += costTotal;
@@ -175,6 +195,7 @@ function renderCostSection() {
         <td class="p-3.5 sm:p-4 font-black text-blue-600 text-sm sm:text-base whitespace-nowrap">${count} 회</td>
         <td class="p-3.5 sm:p-4 font-bold text-slate-700 text-xs sm:text-sm whitespace-nowrap">${typeDesc}</td>
         <td class="p-3.5 sm:p-4 text-slate-600 text-xs sm:text-sm whitespace-nowrap">${detailDesc}</td>
+        <td class="p-3.5 sm:p-4 text-center whitespace-nowrap">${attendeesInputHtml}</td>
         <td class="p-3.5 sm:p-4 font-black text-rose-600 text-sm sm:text-base whitespace-nowrap">₩ ${costTotal.toLocaleString()}</td>
         <td class="p-3.5 sm:p-4 text-center whitespace-nowrap">
           <button onclick="openPaidProgramHistoryModal('${pName}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs sm:text-sm border border-slate-200 shadow-2xs">
@@ -198,13 +219,13 @@ function renderCostSection() {
 
   if (bankTbody) {
     bankTbody.innerHTML = bankCount === 0 
-      ? `<tr><td colspan="6" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [계좌이체] 유료 프로그램이 없습니다.</td></tr>` 
+      ? `<tr><td colspan="7" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [계좌이체] 유료 프로그램이 없습니다.</td></tr>` 
       : bankHtml;
   }
 
   if (cardTbody) {
     cardTbody.innerHTML = cardCount === 0 
-      ? `<tr><td colspan="6" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [카드 지출] 유료 프로그램이 없습니다.</td></tr>` 
+      ? `<tr><td colspan="7" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [카드 지출] 유료 프로그램이 없습니다.</td></tr>` 
       : cardHtml;
   }
 
@@ -245,6 +266,17 @@ function renderCostSection() {
   if (totalSumEl) {
     totalSumEl.innerText = `${(paidTotalSum + extraTotalSum).toLocaleString()} 원`;
   }
+}
+
+// 📌 5-2-B. 테이블에서 인원 변경 시 해당 연월 설정에 즉시 저장 및 지출 재계산
+function updatePaidProgramAttendees(pName, val) {
+  const newNum = Math.max(1, parseInt(val, 10) || 1);
+  const cfg = getPaidProgramConfigForMonth(pName, costYear, costMonth);
+  cfg.attendees = newNum;
+  
+  setPaidProgramConfigForMonth(pName, costYear, costMonth, cfg);
+  saveAll();
+  renderCostSection();
 }
 
 // 📌 5-8. 기타 지출 신규 등록 모달 열기
