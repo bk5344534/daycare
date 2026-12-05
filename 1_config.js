@@ -27,10 +27,11 @@ let isDataLoadedFromFirebase = false;
 let systemPin = localStorage.getItem('center_pin_code') || '1234';
 let adminPass = localStorage.getItem('center_admin_pass') || '2356';
 
-// 📌 1-3. 주요 핵심 전역 데이터 배열 및 객체 초기화
+// 📌 1-3. 주요 핵심 전역 데이터 배열 및 객체 초기화 (paidProgramMasterList 추가)
 let users = JSON.parse(localStorage.getItem('center_users')) || [];
 let staff = JSON.parse(localStorage.getItem('center_staff')) || [];
 let vacationLogs = JSON.parse(localStorage.getItem('center_vacations')) || [];
+let paidProgramMasterList = JSON.parse(localStorage.getItem('center_paid_master')) || []; // 👈 추가
 let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs')) || {};
 let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
 let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
@@ -48,6 +49,7 @@ try {
         if (data.users) users = data.users;
         if (data.staff) staff = data.staff;
         if (data.vacationLogs) vacationLogs = data.vacationLogs;
+        if (data.paidProgramMasterList) paidProgramMasterList = data.paidProgramMasterList; // 👈 추가
         if (data.paidProgramConfigs) paidProgramConfigs = data.paidProgramConfigs;
         if (data.extraCosts) extraCosts = data.extraCosts;
         if (data.weeklySchedules) weeklySchedules = data.weeklySchedules;
@@ -57,6 +59,7 @@ try {
         localStorage.setItem('center_users', JSON.stringify(users));
         localStorage.setItem('center_staff', JSON.stringify(staff));
         localStorage.setItem('center_vacations', JSON.stringify(vacationLogs));
+        localStorage.setItem('center_paid_master', JSON.stringify(paidProgramMasterList)); // 👈 추가
         localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
         localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
         localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
@@ -178,11 +181,12 @@ function updateSyncBadgeUI() {
   }
 }
 
-// 📌 1-15. 로컬스토리지 및 파이어베이스 데이터 전체 저장
+// 📌 1-15. 로컬스토리지 및 파이어베이스 데이터 전체 저장 (paidProgramMasterList 동기화 포함)
 function saveAll() {
   localStorage.setItem('center_users', JSON.stringify(users));
   localStorage.setItem('center_staff', JSON.stringify(staff));
   localStorage.setItem('center_vacations', JSON.stringify(vacationLogs));
+  localStorage.setItem('center_paid_master', JSON.stringify(paidProgramMasterList)); // 👈 추가
   localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
   localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
   localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
@@ -190,7 +194,15 @@ function saveAll() {
 
   if (firebaseDb) {
     firebaseDb.ref('daycare_center_data').set({
-      users, staff, vacationLogs, paidProgramConfigs, extraCosts, weeklySchedules, systemPin, adminPass,
+      users, 
+      staff, 
+      vacationLogs, 
+      paidProgramMasterList, // 👈 추가
+      paidProgramConfigs, 
+      extraCosts, 
+      weeklySchedules, 
+      systemPin, 
+      adminPass,
       lastUpdated: Date.now()
     });
   }
