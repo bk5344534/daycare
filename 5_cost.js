@@ -383,13 +383,13 @@ function closePaidProgramMasterModal() {
   if (modal) modal.classList.add('hidden');
 }
 
-// 📌 5-15-C. 마스터 프로그램 목록 카드 렌더링 (지급방식 -> 비용구분 -> 프로그램명 정렬 적용)
+// 📌 5-15-C. 마스터 프로그램 목록 카드 렌더링 (WebView 좁은 화면/줄바꿈 깨짐 방지 대응)
 function renderPaidProgramMasterList() {
   const container = document.getElementById('paidProgramMasterContainer');
   if (!container) return;
 
   if (paidProgramMasterList.length === 0) {
-    container.innerHTML = `<div class="p-8 text-center text-slate-400 font-bold">등록된 유료 프로그램이 없습니다. 신규 프로그램을 등록해 보세요.</div>`;
+    container.innerHTML = `<div class="p-8 text-center text-slate-400 font-bold text-xs sm:text-sm">등록된 유료 프로그램이 없습니다. 신규 프로그램을 등록해 보세요.</div>`;
     return;
   }
 
@@ -412,39 +412,39 @@ function renderPaidProgramMasterList() {
 
   container.innerHTML = sortedMasterList.map(p => {
     const costType = p.defaultType || 'type1';
-    let typeBadge = '<span class="px-2 py-0.5 bg-slate-100 text-slate-700 text-xs font-bold rounded">1.강사비 정액형</span>';
+    let typeBadge = '<span class="px-2 py-0.5 bg-slate-100 text-slate-700 text-[11px] font-bold rounded shrink-0">1.강사비 정액형</span>';
     let feeDetailText = `기본 강사비: ₩ ${(p.defaultTeacherFee || 0).toLocaleString()}원`;
 
     if (costType === 'type2') {
-      typeBadge = '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-xs font-bold rounded">2.강사비+재료비형</span>';
+      typeBadge = '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[11px] font-bold rounded shrink-0">2.강사비+재료비형</span>';
       feeDetailText = `강사비: ₩ ${(p.defaultTeacherFee || 0).toLocaleString()}원 / 인당 재료비: ₩ ${(p.defaultMatFee || 0).toLocaleString()}원`;
     } else if (costType === 'type3') {
-      typeBadge = '<span class="px-2 py-0.5 bg-amber-100 text-amber-800 text-xs font-bold rounded">3.인당 체험비형</span>';
+      typeBadge = '<span class="px-2 py-0.5 bg-amber-100 text-amber-800 text-[11px] font-bold rounded shrink-0">3.인당 체험비형</span>';
       feeDetailText = `1인당 체험비: ₩ ${(p.defaultPerPersonFee || 0).toLocaleString()}원`;
     }
 
     return `
-      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between sm:items-center gap-3">
-        <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <h4 class="font-black text-slate-900 text-base sm:text-lg">${p.name}</h4>
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${p.defaultPayMethod === '카드' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">
+      <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col md:flex-row justify-between md:items-center gap-3">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <h4 class="font-black text-slate-900 text-sm sm:text-base truncate">${p.name}</h4>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${p.defaultPayMethod === '카드' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">
               ${p.defaultPayMethod || '계좌이체'}
             </span>
             ${typeBadge}
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 mt-1 font-bold">
+          <p class="text-xs text-slate-500 mt-1 font-bold break-keep">
             ${feeDetailText}
           </p>
         </div>
-        <div class="flex items-center gap-2">
-          <button onclick="openPaidProgramHistoryModal('${p.name}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs sm:text-sm rounded-xl border border-slate-200">
+        <div class="flex items-center gap-1.5 self-end md:self-auto shrink-0">
+          <button onclick="openPaidProgramHistoryModal('${p.name}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl border border-slate-200">
             📜 이력
           </button>
-          <button onclick="openEditMasterProgModal('${p.id}')" class="px-3 py-1.5 bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 font-bold rounded-xl text-xs sm:text-sm">
+          <button onclick="openEditMasterProgModal('${p.id}')" class="px-2.5 py-1.5 bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 font-bold text-xs rounded-xl">
             수정
           </button>
-          <button onclick="deletePaidProgramMaster('${p.id}')" class="px-3 py-1.5 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 font-bold rounded-xl text-xs sm:text-sm">
+          <button onclick="deletePaidProgramMaster('${p.id}')" class="px-2.5 py-1.5 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 font-bold text-xs rounded-xl">
             삭제
           </button>
         </div>
