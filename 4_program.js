@@ -418,17 +418,35 @@ function toggleModalProgInputType() {
   }
 }
 
-// 📌 4-11. 유료 프로그램 마스터 목록 드롭다운 옵션 렌더링
+// 📌 4-11. 유료 프로그램 선택 드롭다운 (해당 월 '이용중' 프로그램만 필터링 노출)
 function renderPaidProgramMasterSelectOptions(selectedName = '') {
   const selectEl = document.getElementById('modalProgSelect');
   if (!selectEl) return;
 
   if (typeof paidProgramMasterList === 'undefined' || paidProgramMasterList.length === 0) {
-    selectEl.innerHTML = `<option value="">등록된 유료 프로그램이 없습니다 (비용 탭에서 먼저 등록)</option>`;
+    selectEl.innerHTML = `<option value="">등록된 유료 프로그램이 없습니다.</option>`;
     return;
   }
 
-    selectEl.innerHTML = paidProgramMasterList.map(p => {
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const currentYM = currentDateStr.substring(0, 7);
+  const [y, m] = currentYM.split('-').map(Number);
+
+  // 📌 해당 연월 기준 '이용중' 상태인 유료 프로그램만 추출
+  const activeMasterList = paidProgramMasterList.filter(p => {
+    if (typeof getPaidProgramStatusForMonth === 'function') {
+      return getPaidProgramStatusForMonth(p.name, y, m) === '이용중';
+    }
+    return true;
+  });
+
+  if (activeMasterList.length === 0) {
+    selectEl.innerHTML = `<option value="">(${y}년 ${m}월 이용 중인 유료 프로그램 없음)</option>`;
+    return;
+  }
+
+  selectEl.innerHTML = activeMasterList.map(p => {
     const isSel = p.name === selectedName ? 'selected' : '';
     return `<option value="${p.name}" ${isSel}>${p.name}</option>`;
   }).join('');
