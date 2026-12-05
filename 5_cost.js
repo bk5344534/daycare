@@ -13,7 +13,7 @@
 // 📌 5-0. 전역 데이터 초기화 (유료 프로그램 마스터 목록 및 선택 변수)
 if (typeof paidProgramMasterList === 'undefined') {
   var paidProgramMasterList = [
-    { id: 'pp_1', name: '캘리그라피', defaultPayMethod: '계좌이체', defaultType: 'type2', defaultTeacherFee: 80000, defaultMatFee: 5000, defaultPerPersonFee: 0, defaultAttendees: 6 },
+    { id: 'pp_1', name: '캘리그라피', defaultPayMethod: '계좌이체', defaultType: 'type2', defaultTeacherFee: 90000, defaultMatFee: 5000, defaultPerPersonFee: 0, defaultAttendees: 6 },
     { id: 'pp_2', name: '원예치료', defaultPayMethod: '카드', defaultType: 'type1', defaultTeacherFee: 90000, defaultMatFee: 0, defaultPerPersonFee: 0, defaultAttendees: 0 }
   ];
 }
@@ -534,7 +534,7 @@ function openEditMasterProgModal(id = null) {
     name: '', 
     defaultPayMethod: '계좌이체', 
     defaultType: 'type1',
-    defaultTeacherFee: 80000, 
+    defaultTeacherFee: 90000, 
     defaultMatFee: 5000,
     defaultPerPersonFee: 20000,
     defaultAttendees: 6
