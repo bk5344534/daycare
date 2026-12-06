@@ -192,6 +192,13 @@ function initMainSwiper() {
       slideChange: function () {
         const tabNames = ['users', 'staff', 'program', 'cost'];
         const activeTabName = tabNames[this.activeIndex];
+        
+        // 📌 [신규 추가] 탭 변경 시 현재 슬라이드의 세로 스크롤을 최상단으로 리셋
+        const activeSlide = this.slides[this.activeIndex];
+        if (activeSlide) {
+          activeSlide.scrollTop = 0;
+        }
+
         updateMainTabUIOnly(activeTabName);
       }
     }
@@ -267,6 +274,12 @@ function switchMainTab(tabName) {
   // 1. Swiper 인스턴스가 존재하면 해당 슬라이드로 이동
   if (mainSwiper && targetIndex !== undefined) {
     mainSwiper.slideTo(targetIndex);
+    
+    // 📌 [신규 추가] 버튼 클릭 이동 시 해당 슬라이드 스크롤 최상단 리셋
+    const targetSlide = mainSwiper.slides[targetIndex];
+    if (targetSlide) {
+      targetSlide.scrollTop = 0;
+    }
   }
 
   // 2. 상단 네비게이션 버튼 파란 바탕/흰 글씨 스타일 업데이트
