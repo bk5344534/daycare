@@ -238,7 +238,7 @@ function renderCostSection() {
 
     // 📌 2. 모바일 전용 카드 HTML
     const cardHtml = `
-      <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
+      <div class="w-full bg-white p-4 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
         <div class="flex justify-between items-start border-b border-slate-100 pb-2.5">
           <div>
             <div class="flex items-center gap-1.5 mb-1">
@@ -288,13 +288,12 @@ function renderCostSection() {
   const bankTbody = document.getElementById('paidBankTableBody');
   const cardTbody = document.getElementById('paidCardTableBody');
 
-// 📌 계좌이체 집계 렌더링 (모바일 100% 카드 + PC 테이블)
+  // 📌 계좌이체 집계 렌더링
   if (bankTbody) {
     if (bankCount === 0) {
       bankTbody.innerHTML = `<tr><td colspan="7" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [계좌이체] 유료 프로그램이 없습니다.</td></tr>`;
     } else {
       bankTbody.innerHTML = `
-        <!-- 모바일 전용 뷰: 7개 셀을 합치고(colspan=7) 100% 너비 카드로 출력 -->
         <tr class="block sm:hidden border-none">
           <td colspan="7" class="p-0 border-none bg-transparent w-full">
             <div class="space-y-3 p-1 w-full">
@@ -302,38 +301,17 @@ function renderCostSection() {
             </div>
           </td>
         </tr>
-        <!-- PC 전용 뷰: 기존 표 행 출력 -->
-        <tr class="hidden sm:table-row-group border-none">
-          <td colspan="7" class="p-0 border-none">
-            <div class="overflow-x-auto swiper-no-swiping">
-              <table class="w-full text-left text-sm sm:text-base border-collapse min-w-[650px]">
-                <thead>
-                  <tr class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
-                    <th class="p-3.5">프로그램명</th>
-                    <th class="p-3.5">월 진행 횟수</th>
-                    <th class="p-3.5">비용 방식</th>
-                    <th class="p-3.5">단가 설정 상세</th>
-                    <th class="p-3.5 text-center">인원</th>
-                    <th class="p-3.5">월 총 금액</th>
-                    <th class="p-3.5 text-center">단가 변경</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">${bankRowHtml}</tbody>
-              </table>
-            </div>
-          </td>
-        </tr>
+        ${bankRowHtml}
       `;
     }
   }
 
-  // 📌 카드 지출 집계 렌더링 (모바일 100% 카드 + PC 테이블)
+  // 📌 카드 지출 집계 렌더링
   if (cardTbody) {
     if (cardCount === 0) {
       cardTbody.innerHTML = `<tr><td colspan="7" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [카드 지출] 유료 프로그램이 없습니다.</td></tr>`;
     } else {
       cardTbody.innerHTML = `
-        <!-- 모바일 전용 뷰: 7개 셀을 합치고(colspan=7) 100% 너비 카드로 출력 -->
         <tr class="block sm:hidden border-none">
           <td colspan="7" class="p-0 border-none bg-transparent w-full">
             <div class="space-y-3 p-1 w-full">
@@ -341,30 +319,11 @@ function renderCostSection() {
             </div>
           </td>
         </tr>
-        <!-- PC 전용 뷰: 기존 표 행 출력 -->
-        <tr class="hidden sm:table-row-group border-none">
-          <td colspan="7" class="p-0 border-none">
-            <div class="overflow-x-auto swiper-no-swiping">
-              <table class="w-full text-left text-sm sm:text-base border-collapse min-w-[650px]">
-                <thead>
-                  <tr class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
-                    <th class="p-3.5">프로그램명</th>
-                    <th class="p-3.5">월 진행 횟수</th>
-                    <th class="p-3.5">비용 방식</th>
-                    <th class="p-3.5">단가 설정 상세</th>
-                    <th class="p-3.5 text-center">인원</th>
-                    <th class="p-3.5">월 총 금액</th>
-                    <th class="p-3.5 text-center">단가 변경</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">${cardRowHtml}</tbody>
-              </table>
-            </div>
-          </td>
-        </tr>
+        ${cardRowHtml}
       `;
     }
   }
+
   const currentMonthExtraCosts = extraCosts.filter(c => {
     if (!c.date) return true;
     const [y, m] = c.date.split('-').map(Number);
@@ -400,7 +359,6 @@ function renderCostSection() {
         `;
 
         extraCardHtml += `
-          <!-- 📌 w-full 클래스를 추가하여 모바일 화면에서 카드가 가로 100% 차도록 수정 -->
           <div class="w-full bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5 shadow-2xs">
             <div class="flex justify-between items-center border-b border-slate-100 pb-2">
               <h4 class="font-black text-slate-900 text-base">${c.item}</h4>
@@ -420,9 +378,7 @@ function renderCostSection() {
         `;
       });
 
-      // 📌 extraTbody(tbody 태그) 내부를 tr/td(colspan=5)로 감싸서 모바일 카드가 꽉 차도록 수정
       extraTbody.innerHTML = `
-        <!-- 모바일 전용 뷰: 5개 셀을 합치고(colspan=5) 100% 너비 카드로 출력 -->
         <tr class="block sm:hidden border-none">
           <td colspan="5" class="p-0 border-none bg-transparent w-full">
             <div class="space-y-3 p-1 w-full">
@@ -430,26 +386,10 @@ function renderCostSection() {
             </div>
           </td>
         </tr>
-        <!-- PC 전용 뷰: 기존 표 구조 출력 -->
-        <tr class="hidden sm:table-row-group border-none">
-          <td colspan="5" class="p-0 border-none">
-            <div class="overflow-x-auto swiper-no-swiping">
-              <table class="w-full text-left text-sm sm:text-base border-collapse min-w-[550px]">
-                <thead>
-                  <tr class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
-                    <th class="p-3.5">항목/내역</th>
-                    <th class="p-3.5">단가</th>
-                    <th class="p-3.5">수량/인원</th>
-                    <th class="p-3.5">총 금액</th>
-                    <th class="p-3.5 text-center">수정</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">${extraRowHtml}</tbody>
-              </table>
-            </div>
-          </td>
-        </tr>
+        ${extraRowHtml}
       `;
+    }
+  }
 
   const totalSumEl = document.getElementById('costTotalSum');
   if (totalSumEl) {
