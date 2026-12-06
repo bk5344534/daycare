@@ -279,7 +279,7 @@ function renderProgramSchedule() {
         </div>
       </div>
       <!-- 모바일에서도 2열(가로 2개씩)로 배치되도록 grid-cols-2로 수정 -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5">
     `;
 
     slotData.groups.forEach((group, gIdx) => {
