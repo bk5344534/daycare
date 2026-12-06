@@ -219,9 +219,9 @@ function renderCostSection() {
 
     paidTotalSum += costTotal;
 
-    // 📌 1. PC/태블릿 전용 테이블 Row HTML
+    // 📌 1. PC/태블릿 전용 테이블 Row HTML (hidden sm:table-row 추가로 모바일에서는 행 숨김)
     const rowHtml = `
-      <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
+      <tr class="hidden sm:table-row hover:bg-slate-50 transition-colors border-b border-slate-100">
         <td class="p-3.5 sm:p-4 font-black text-slate-900 text-sm sm:text-base whitespace-nowrap">${pName}</td>
         <td class="p-3.5 sm:p-4 font-black text-blue-600 text-sm sm:text-base whitespace-nowrap">${count} 회</td>
         <td class="p-3.5 sm:p-4 font-bold text-slate-700 text-xs sm:text-sm whitespace-nowrap">${typeDesc}</td>
@@ -236,7 +236,7 @@ function renderCostSection() {
       </tr>
     `;
 
-    // 📌 2. 모바일 전용 카드 HTML
+    // 📌 2. 모바일 전용 카드 HTML (w-full 추가로 좌우 100% 채움)
     const cardHtml = `
       <div class="w-full bg-white p-4 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
         <div class="flex justify-between items-start border-b border-slate-100 pb-2.5">
@@ -345,7 +345,7 @@ function renderCostSection() {
         extraTotalSum += sum;
 
         extraRowHtml += `
-          <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
+          <tr class="hidden sm:table-row hover:bg-slate-50 transition-colors border-b border-slate-100">
             <td class="p-3.5 sm:p-4 text-slate-900 font-black text-sm sm:text-base whitespace-nowrap">${c.item}</td>
             <td class="p-3.5 sm:p-4 font-bold text-xs sm:text-sm whitespace-nowrap">₩ ${(c.price || 0).toLocaleString()}</td>
             <td class="p-3.5 sm:p-4 font-bold text-xs sm:text-sm whitespace-nowrap">${c.qty}</td>
