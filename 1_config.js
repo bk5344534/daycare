@@ -80,13 +80,24 @@ try {
 // 📌 1-5. PIN 입력창 4자리 자동 감지 후 검증 실행
 function checkPinAuto(e) { if (document.getElementById('pinInput').value.length === 4) verifyPin(); }
 
-// 📌 1-6. 입력한 PIN 번호 일치 여부 검증 및 앱 잠금 해제
+// 📌 1-6. 입력한 PIN 번호 일치 여부 검증 및 앱 잠금 해제 (안드로이드 생체 지문 등록 연동 추가)
 function verifyPin() {
   const input = document.getElementById('pinInput').value;
   if (input === systemPin) {
     document.getElementById('pinLockScreen').classList.add('hidden');
     document.getElementById('appContent').classList.remove('hidden');
     document.getElementById('pinErrorMsg').classList.add('hidden');
+
+    // 📌 [신규 추가] 전용 앱(WebView) 접속 시 1회 PIN 검증 성공 후 지문 미등록 상태면 지문 등록 팝업 트리거
+    if (window.Android && typeof window.Android.registerBiometric === 'function') {
+      try {
+        if (typeof window.Android.isBiometricEnabled === 'function' && !window.Android.isBiometricEnabled()) {
+          window.Android.registerBiometric();
+        }
+      } catch (err) {
+        console.log("Biometric Bridge Error:", err);
+      }
+    }
   } else {
     document.getElementById('pinErrorMsg').classList.remove('hidden');
   }
@@ -262,7 +273,6 @@ function applyStaffLeaveAdjustments() {
     '김선희': -12, // 11일 차감 + 1일 당겨씀 = 12일 차감
     '정현진': -11, // 11일 차감
     '문경원': -10  // 11일 차감 - 1일 밀려씀 = 10일 차감
-
   };
 
   staff.forEach(s => {
