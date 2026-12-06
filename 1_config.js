@@ -1,11 +1,11 @@
 // =========================================================================
-// [1번 모듈] 환경 설정, 글로벌 데이터 상태 & 파이어베이스 동기화
+// [1번 모듈] 환경 설정, 글로벌 데이터 상태 & 파이어베이스 동기화 (Swiper.js 연동 반영)
 // =========================================================================
 // 💡 모듈 역할:
 // 1. Firebase 데이터베이스 연동 및 데이터 실시간 저장/로드
 // 2. LocalStorage 데이터 동기화 및 핀 번호/관리자 암호 보안 관리
 // 3. 앱 전역 데이터 배열(users, staff, schedules 등) 초기 세팅
-// 4. 화면 전환(Tab) 및 연동 배지 UI 업데이트
+// 4. Swiper.js 슬라이드 연동, 화면 전환(Tab) 및 연동 배지 UI 업데이트
 // =========================================================================
 
 // 📌 1-1. Firebase 데이터베이스 설정 정보
@@ -23,6 +23,9 @@ let firebaseDb = null;
 let isFirebaseConnected = false;
 let isDataLoadedFromFirebase = false;
 
+// 📌 Swiper.js 메인 전역 인스턴스
+let mainSwiper = null;
+
 // 📌 1-2. 시스템 PIN 및 관리자 암호 로컬스토리지 로드
 let systemPin = localStorage.getItem('center_pin_code') || '1234';
 let adminPass = localStorage.getItem('center_admin_pass') || '2356';
@@ -31,7 +34,7 @@ let adminPass = localStorage.getItem('center_admin_pass') || '2356';
 let users = JSON.parse(localStorage.getItem('center_users')) || [];
 let staff = JSON.parse(localStorage.getItem('center_staff')) || [];
 let vacationLogs = JSON.parse(localStorage.getItem('center_vacations')) || [];
-let paidProgramMasterList = JSON.parse(localStorage.getItem('center_paid_master')) || []; // 👈 추가
+let paidProgramMasterList = JSON.parse(localStorage.getItem('center_paid_master')) || [];
 let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs')) || {};
 let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
 let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
@@ -49,7 +52,7 @@ try {
         if (data.users) users = data.users;
         if (data.staff) staff = data.staff;
         if (data.vacationLogs) vacationLogs = data.vacationLogs;
-        if (data.paidProgramMasterList) paidProgramMasterList = data.paidProgramMasterList; // 👈 추가
+        if (data.paidProgramMasterList) paidProgramMasterList = data.paidProgramMasterList;
         if (data.paidProgramConfigs) paidProgramConfigs = data.paidProgramConfigs;
         if (data.extraCosts) extraCosts = data.extraCosts;
         if (data.weeklySchedules) weeklySchedules = data.weeklySchedules;
@@ -59,7 +62,7 @@ try {
         localStorage.setItem('center_users', JSON.stringify(users));
         localStorage.setItem('center_staff', JSON.stringify(staff));
         localStorage.setItem('center_vacations', JSON.stringify(vacationLogs));
-        localStorage.setItem('center_paid_master', JSON.stringify(paidProgramMasterList)); // 👈 추가
+        localStorage.setItem('center_paid_master', JSON.stringify(paidProgramMasterList));
         localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
         localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
         localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
@@ -84,11 +87,9 @@ function checkPinAuto(e) { if (document.getElementById('pinInput').value.length 
 function verifyPin() {
   const input = document.getElementById('pinInput').value;
   if (input === systemPin) {
-    document.getElementById('pinLockScreen').classList.add('hidden');
-    document.getElementById('appContent').classList.remove('hidden');
-    document.getElementById('pinErrorMsg').classList.add('hidden');
+    unlockWebPin();
 
-    // 📌 [신규 추가] 전용 앱(WebView) 접속 시 1회 PIN 검증 성공 후 지문 미등록 상태면 지문 등록 팝업 트리거
+    // 📌 전용 앱(WebView) 접속 시 1회 PIN 검증 성공 후 지문 미등록 상태면 지문 등록 팝업 트리거
     if (window.Android && typeof window.Android.registerBiometric === 'function') {
       try {
         if (typeof window.Android.isBiometricEnabled === 'function' && !window.Android.isBiometricEnabled()) {
@@ -100,6 +101,24 @@ function verifyPin() {
     }
   } else {
     document.getElementById('pinErrorMsg').classList.remove('hidden');
+  }
+}
+
+// 📌 1-6-B. 외부(안드로이드 앱 지문인증 등)에서 PIN 잠금 즉시 해제 호출용 전역 함수
+function unlockWebPin() {
+  const lockEl = document.getElementById('pinLockScreen');
+  const contentEl = document.getElementById('appContent');
+  const errorEl = document.getElementById('pinErrorMsg');
+  
+  if (lockEl) lockEl.classList.add('hidden');
+  if (contentEl) contentEl.classList.remove('hidden');
+  if (errorEl) errorEl.classList.add('hidden');
+
+  // 잠금 해제 시 Swiper 레이아웃 재계산
+  if (mainSwiper) {
+    setTimeout(() => {
+      mainSwiper.update();
+    }, 100);
   }
 }
 
@@ -133,7 +152,7 @@ function saveNewPin() {
   closeChangePinModal();
 }
 
-// 📌 [수정] 이용인 필터 상태: 'active'(이용중 기본), 'onLeave'(휴원), 'ended'(종료), 'all'(전체)
+// 📌 이용인 필터 상태: 'active'(이용중 기본), 'onLeave'(휴원), 'ended'(종료), 'all'(전체)
 let userFilter = 'active';
 
 const _now = new Date();
@@ -159,10 +178,31 @@ const TIME_SLOTS = [
 ];
 const DAY_NAMES = ['월', '화', '수', '목', '금'];
 
-// 📌 1-12. DOM 로드 완료 시 초기 화면 렌더링 호출
+// 📌 [신규] Swiper 슬라이더 초기화 함수 (손가락 드래그 ↔ 상단 탭 버튼 완벽 연동)
+function initMainSwiper() {
+  if (mainSwiper) return;
+  if (typeof Swiper === 'undefined') return;
+
+  mainSwiper = new Swiper('.mainSwiper', {
+    initialSlide: 2, // 기본 시작 탭: 2번 슬라이드 (프로그램 탭)
+    speed: 300,
+    threshold: 10,
+    touchAngle: 45,  // 세로 스크롤과 터치 간섭 방지
+    on: {
+      slideChange: function () {
+        const tabNames = ['users', 'staff', 'program', 'cost'];
+        const activeTabName = tabNames[this.activeIndex];
+        updateMainTabUIOnly(activeTabName);
+      }
+    }
+  });
+}
+
+// 📌 1-12. DOM 로드 완료 시 초기 화면 렌더링 및 Swiper 연동 호출
 window.addEventListener('DOMContentLoaded', () => {
+  initMainSwiper();
   updateSyncBadgeUI();
-  switchMainTab('program'); // 로그인/접속 시 프로그램 탭 선택 및 파란 박스 적용
+  switchMainTab('program'); // 초기 프로그램 탭 선택
   if (!isFirebaseConnected) {
     initScheduleForWeek(currentWeekOffset);
     renderAllScreens();
@@ -197,7 +237,7 @@ function saveAll() {
   localStorage.setItem('center_users', JSON.stringify(users));
   localStorage.setItem('center_staff', JSON.stringify(staff));
   localStorage.setItem('center_vacations', JSON.stringify(vacationLogs));
-  localStorage.setItem('center_paid_master', JSON.stringify(paidProgramMasterList)); // 👈 추가
+  localStorage.setItem('center_paid_master', JSON.stringify(paidProgramMasterList));
   localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
   localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
   localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
@@ -208,7 +248,7 @@ function saveAll() {
       users, 
       staff, 
       vacationLogs, 
-      paidProgramMasterList, // 👈 추가
+      paidProgramMasterList,
       paidProgramConfigs, 
       extraCosts, 
       weeklySchedules, 
@@ -219,22 +259,27 @@ function saveAll() {
   }
 }
 
-// 📌 1-16. 메인 네비게이션 탭 전환 처리 (선택 탭 파란색 박스 강조)
+// 📌 1-16. 메인 네비게이션 탭 전환 처리 (Swiper 슬라이드 및 파란색 강조 동기화)
 function switchMainTab(tabName) {
-  // 1. 모든 섹션 숨김 처리
-  document.querySelectorAll('.main-section').forEach(el => el.classList.add('hidden'));
-  
-  // 2. 모든 네비게이션 버튼 스타일 초기화 (파란 박스 제거)
+  const tabMap = { 'users': 0, 'staff': 1, 'program': 2, 'cost': 3 };
+  const targetIndex = tabMap[tabName];
+
+  // 1. Swiper 인스턴스가 존재하면 해당 슬라이드로 이동
+  if (mainSwiper && targetIndex !== undefined) {
+    mainSwiper.slideTo(targetIndex);
+  }
+
+  // 2. 상단 네비게이션 버튼 파란색 박스(active-tab) 스타일 업데이트
+  updateMainTabUIOnly(tabName);
+}
+
+// 📌 [신규] 상단 탭 버튼 강조 스타일만 갱신하는 헬퍼 함수
+function updateMainTabUIOnly(tabName) {
   document.querySelectorAll('nav button').forEach(btn => {
     btn.classList.remove('active-tab');
     btn.classList.add('text-slate-600');
   });
 
-  // 3. 선택한 섹션 표시
-  const targetSection = document.getElementById(`section-${tabName}`);
-  if (targetSection) targetSection.classList.remove('hidden');
-
-  // 4. 선택한 버튼 파란색 박스(active-tab) 활성화
   const activeBtn = document.getElementById(`mainTab-${tabName}`);
   if (activeBtn) {
     activeBtn.classList.add('active-tab');
@@ -282,7 +327,7 @@ function applyStaffLeaveAdjustments() {
   });
 }
 
-// 📌 [신규 추가] 이용인 모달 내 상태 변경 시 종료일 및 휴원 폼 동적 노출/숨김
+// 📌 이용인 모달 내 상태 변경 시 종료일 및 휴원 폼 동적 노출/숨김
 function toggleUserModalStatusUI() {
   const status = document.getElementById('uStatus')?.value;
   const leaveBox = document.getElementById('uLeaveBox');
