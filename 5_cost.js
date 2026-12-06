@@ -122,7 +122,7 @@ function changeCostMonth(delta) {
   renderCostSection();
 }
 
-// 📌 5-2. 선택 월별 유료 프로그램 및 기타 지출 자동 집계 렌더링 (인원 컬럼 추가 및 단가상세 명수 삭제)
+// 📌 5-2. 선택 월별 유료 프로그램 및 기타 지출 자동 집계 렌더링 (모바일 카드형 & PC 테이블 반응형 적용)
 function renderCostSection() {
   const titleEl = document.getElementById('costMonthTitle');
   if (titleEl) titleEl.innerText = `${costYear}년 ${costMonth}월 지출 관리`;
@@ -167,8 +167,11 @@ function renderCostSection() {
     return a.localeCompare(b, 'ko');
   });
 
-  let bankHtml = '';
-  let cardHtml = '';
+  let bankRowHtml = '';
+  let bankCardHtml = '';
+  let cardRowHtml = '';
+  let cardCardHtml = '';
+
   let bankCount = 0;
   let cardCount = 0;
   let paidTotalSum = 0;
@@ -216,6 +219,7 @@ function renderCostSection() {
 
     paidTotalSum += costTotal;
 
+    // 📌 1. PC/태블릿 전용 테이블 Row HTML
     const rowHtml = `
       <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
         <td class="p-3.5 sm:p-4 font-black text-slate-900 text-sm sm:text-base whitespace-nowrap">${pName}</td>
@@ -232,11 +236,51 @@ function renderCostSection() {
       </tr>
     `;
 
+    // 📌 2. 모바일 전용 카드 HTML
+    const cardHtml = `
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
+        <div class="flex justify-between items-start border-b border-slate-100 pb-2.5">
+          <div>
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="px-2 py-0.5 text-[10px] font-black rounded ${payMethod === '카드' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">${payMethod}</span>
+              <span class="px-2 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 rounded">${typeDesc}</span>
+            </div>
+            <h4 class="font-black text-slate-900 text-base">${pName}</h4>
+          </div>
+          <button onclick="openPaidProgramHistoryModal('${pName}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs border border-slate-200 shrink-0">
+            📜 단가 이력
+          </button>
+        </div>
+
+        <div class="space-y-1.5 text-xs text-slate-600 font-bold">
+          <div class="flex justify-between">
+            <span>월 진행 횟수:</span>
+            <span class="text-blue-600 font-black">${count}회</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span>인원 설정:</span>
+            <div>${attendeesInputHtml}</div>
+          </div>
+          <div class="flex justify-between">
+            <span>단가 상세:</span>
+            <span class="text-slate-800 font-semibold">${detailDesc}</span>
+          </div>
+        </div>
+
+        <div class="flex justify-between items-center pt-2.5 border-t border-slate-100">
+          <span class="text-xs font-black text-slate-500">월 예상 금액</span>
+          <span class="text-base font-black text-rose-600">₩ ${costTotal.toLocaleString()}</span>
+        </div>
+      </div>
+    `;
+
     if (payMethod === '카드') {
-      cardHtml += rowHtml;
+      cardRowHtml += rowHtml;
+      cardCardHtml += cardHtml;
       cardCount++;
     } else {
-      bankHtml += rowHtml;
+      bankRowHtml += rowHtml;
+      bankCardHtml += cardHtml;
       bankCount++;
     }
   });
@@ -244,16 +288,62 @@ function renderCostSection() {
   const bankTbody = document.getElementById('paidBankTableBody');
   const cardTbody = document.getElementById('paidCardTableBody');
 
+  // 계좌이체 집계 렌더링 (모바일 카드 + PC 테이블)
   if (bankTbody) {
-    bankTbody.innerHTML = bankCount === 0 
-      ? `<tr><td colspan="7" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [계좌이체] 유료 프로그램이 없습니다.</td></tr>` 
-      : bankHtml;
+    if (bankCount === 0) {
+      bankTbody.innerHTML = `<tr><td colspan="7" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [계좌이체] 유료 프로그램이 없습니다.</td></tr>`;
+    } else {
+      bankTbody.innerHTML = `
+        <div class="block sm:hidden space-y-3 p-1">
+          ${bankCardHtml}
+        </div>
+        <div class="hidden sm:block overflow-x-auto swiper-no-swiping">
+          <table class="w-full text-left text-sm sm:text-base border-collapse min-w-[650px]">
+            <thead>
+              <tr class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
+                <th class="p-3.5">프로그램명</th>
+                <th class="p-3.5">월 진행 횟수</th>
+                <th class="p-3.5">비용 방식</th>
+                <th class="p-3.5">단가 설정 상세</th>
+                <th class="p-3.5 text-center">인원</th>
+                <th class="p-3.5">월 총 금액</th>
+                <th class="p-3.5 text-center">단가 변경</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">${bankRowHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
   }
 
+  // 카드 지출 집계 렌더링 (모바일 카드 + PC 테이블)
   if (cardTbody) {
-    cardTbody.innerHTML = cardCount === 0 
-      ? `<tr><td colspan="7" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [카드 지출] 유료 프로그램이 없습니다.</td></tr>` 
-      : cardHtml;
+    if (cardCount === 0) {
+      cardTbody.innerHTML = `<tr><td colspan="7" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [카드 지출] 유료 프로그램이 없습니다.</td></tr>`;
+    } else {
+      cardTbody.innerHTML = `
+        <div class="block sm:hidden space-y-3 p-1">
+          ${cardCardHtml}
+        </div>
+        <div class="hidden sm:block overflow-x-auto swiper-no-swiping">
+          <table class="w-full text-left text-sm sm:text-base border-collapse min-w-[650px]">
+            <thead>
+              <tr class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
+                <th class="p-3.5">프로그램명</th>
+                <th class="p-3.5">월 진행 횟수</th>
+                <th class="p-3.5">비용 방식</th>
+                <th class="p-3.5">단가 설정 상세</th>
+                <th class="p-3.5 text-center">인원</th>
+                <th class="p-3.5">월 총 금액</th>
+                <th class="p-3.5 text-center">단가 변경</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">${cardRowHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
   }
 
   const currentMonthExtraCosts = extraCosts.filter(c => {
@@ -269,10 +359,14 @@ function renderCostSection() {
     if (currentMonthExtraCosts.length === 0) {
       extraTbody.innerHTML = `<tr><td colspan="5" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 기타 추가 지출 내역이 없습니다.</td></tr>`;
     } else {
-      extraTbody.innerHTML = currentMonthExtraCosts.map(c => {
+      let extraRowHtml = '';
+      let extraCardHtml = '';
+
+      currentMonthExtraCosts.forEach(c => {
         const sum = (c.price || 0) * (c.qty || 0);
         extraTotalSum += sum;
-        return `
+
+        extraRowHtml += `
           <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
             <td class="p-3.5 sm:p-4 text-slate-900 font-black text-sm sm:text-base whitespace-nowrap">${c.item}</td>
             <td class="p-3.5 sm:p-4 font-bold text-xs sm:text-sm whitespace-nowrap">₩ ${(c.price || 0).toLocaleString()}</td>
@@ -285,7 +379,46 @@ function renderCostSection() {
             </td>
           </tr>
         `;
-      }).join('');
+
+        extraCardHtml += `
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5 shadow-2xs">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+              <h4 class="font-black text-slate-900 text-base">${c.item}</h4>
+              <button onclick="openEditExtraCostModal('${c.id}')" class="px-3 py-1 bg-blue-50 border border-blue-200 text-blue-700 font-bold text-xs rounded-lg">
+                수정
+              </button>
+            </div>
+            <div class="flex justify-between text-xs text-slate-600 font-bold">
+              <span>단가: ₩ ${(c.price || 0).toLocaleString()}</span>
+              <span>수량: ${c.qty}</span>
+            </div>
+            <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+              <span class="text-xs font-black text-slate-500">총 금액</span>
+              <span class="text-base font-black text-rose-600">₩ ${sum.toLocaleString()}</span>
+            </div>
+          </div>
+        `;
+      });
+
+      extraTbody.innerHTML = `
+        <div class="block sm:hidden space-y-3 p-1">
+          ${extraCardHtml}
+        </div>
+        <div class="hidden sm:block overflow-x-auto swiper-no-swiping">
+          <table class="w-full text-left text-sm sm:text-base border-collapse min-w-[550px]">
+            <thead>
+              <tr class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
+                <th class="p-3.5">항목/내역</th>
+                <th class="p-3.5">단가</th>
+                <th class="p-3.5">수량/인원</th>
+                <th class="p-3.5">총 금액</th>
+                <th class="p-3.5 text-center">수정</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">${extraRowHtml}</tbody>
+          </table>
+        </div>
+      `;
     }
   }
 
