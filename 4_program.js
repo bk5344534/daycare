@@ -313,7 +313,7 @@ function renderProgramSchedule() {
         // 📌 해당 날짜 종사자의 휴가 여부 판별
         const isStaffOnLeave = isStaffOnVacationOnDate(sName, currentDateStr);
         const staffDisplay = isStaffOnLeave
-          ? `<span class="text-slate-400 font-bold line-through">${sName}</span><span class="text-rose-600 font-black ml-1 text-xs sm:text-sm">(휴)</span>`
+          ? `<span class="text-slate-400 font-bold line-through">${sName}</span><span class="text-rose-600 font-black ml-1 text-sm sm:text-sm">(휴)</span>`
           : `<span class="text-slate-500 font-medium text-sm sm:text-base">/ ${sName}</span>`;
 
         assignedGroupsHtml += `
