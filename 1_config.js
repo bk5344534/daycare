@@ -178,7 +178,7 @@ const TIME_SLOTS = [
 ];
 const DAY_NAMES = ['월', '화', '수', '목', '금'];
 
-// 📌 [신규] Swiper 슬라이더 초기화 함수 (손가락 드래그 ↔ 상단 탭 버튼 완벽 연동)
+// 📌 Swiper 슬라이더 초기화 함수 (손가락 드래그 ↔ 상단 탭 버튼 완벽 연동)
 function initMainSwiper() {
   if (mainSwiper) return;
   if (typeof Swiper === 'undefined') return;
@@ -202,7 +202,7 @@ function initMainSwiper() {
 window.addEventListener('DOMContentLoaded', () => {
   initMainSwiper();
   updateSyncBadgeUI();
-  switchMainTab('program'); // 초기 프로그램 탭 선택
+  switchMainTab('program'); // 초기 프로그램 탭 선택 (파란 바탕 흰 글씨 적용)
   if (!isFirebaseConnected) {
     initScheduleForWeek(currentWeekOffset);
     renderAllScreens();
@@ -259,7 +259,7 @@ function saveAll() {
   }
 }
 
-// 📌 1-16. 메인 네비게이션 탭 전환 처리 (Swiper 슬라이드 및 파란색 강조 동기화)
+// 📌 1-16. 메인 네비게이션 탭 전환 처리 (Swiper 슬라이드 및 파란 바탕/흰 글씨 동기화)
 function switchMainTab(tabName) {
   const tabMap = { 'users': 0, 'staff': 1, 'program': 2, 'cost': 3 };
   const targetIndex = tabMap[tabName];
@@ -269,21 +269,21 @@ function switchMainTab(tabName) {
     mainSwiper.slideTo(targetIndex);
   }
 
-  // 2. 상단 네비게이션 버튼 파란색 박스(active-tab) 스타일 업데이트
+  // 2. 상단 네비게이션 버튼 파란 바탕/흰 글씨 스타일 업데이트
   updateMainTabUIOnly(tabName);
 }
 
-// 📌 [신규] 상단 탭 버튼 강조 스타일만 갱신하는 헬퍼 함수
+// 📌 [수정] 선택된 탭을 '파란 바탕 + 흰 글씨'로 강조하는 UI 갱신 헬퍼 함수
 function updateMainTabUIOnly(tabName) {
+  // 1. 모든 탭 버튼을 기본 비활성 스타일(회색 글씨 + 배경 없음)로 리셋
   document.querySelectorAll('nav button').forEach(btn => {
-    btn.classList.remove('active-tab');
-    btn.classList.add('text-slate-600');
+    btn.className = "w-full md:w-auto px-1 md:px-5 py-2.5 sm:py-3 text-sm sm:text-lg font-bold rounded-xl transition-all text-slate-600 hover:text-blue-700 flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap";
   });
 
+  // 2. 선택된 탭 버튼에 '파란 바탕 + 흰 글씨 + 볼드 + 그림자' 활성 스타일 부여
   const activeBtn = document.getElementById(`mainTab-${tabName}`);
   if (activeBtn) {
-    activeBtn.classList.add('active-tab');
-    activeBtn.classList.remove('text-slate-600');
+    activeBtn.className = "w-full md:w-auto px-1 md:px-5 py-2.5 sm:py-3 text-sm sm:text-lg font-black rounded-xl transition-all bg-blue-600 text-white shadow-md border border-blue-600 flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap";
   }
 }
 
