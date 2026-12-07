@@ -8,7 +8,7 @@
 // 4. 주차 선택 복사 기능 (과거 3주 ~ 미래 3주)
 // 5. 이용인 개인별 월간 달력 시간표 모달 렌더링 (휴원 기간 범위 및 종료 상태 반영)
 // 6. 📌 월~금 5일 휴일 관리 달력 모달 연동 (체크박스 오작동 방지 및 휴무 사유 등록)
-// 7. 📌 휴가 등록된 제공인력 회색 이름 및 빨간색 (휴) 상태 동적 표기 연동
+// 7. 📌 휴가 등록된 제공인력만 빨간색 (휴) 상태 동적 표기 연동 (이용인은 정상 노출)
 // =========================================================================
 
 // 📌 4-0. 특정 날짜(YYYY-MM-DD)에 특정 제공인력이 휴가 중인지 감지하는 헬퍼 함수
@@ -192,7 +192,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
-// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (휴가 간 종사자 회색 스타일 및 빨간 (휴) 태그 강조 적용)
+// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (이용인은 정상 표시 + 휴가 교사만 (휴) 강조 표기)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -314,31 +314,23 @@ function renderProgramSchedule() {
         groupUsersCount += activeAttendingUsers.length;
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
         
-        // 📌 해당 날짜 종사자의 휴가 여부 감지 및 연한 회색/빨간 (휴) 스타일링 적용
+        // 📌 해당 날짜 종사자의 휴가 여부 감지
         const isOnVacation = isStaffOnVacationOnDate(sName, currentDateStr);
 
-        if (isOnVacation) {
-          assignedGroupsHtml += `
-            <div class="text-base bg-slate-100/90 p-1.5 sm:p-2 rounded-xl border border-slate-200 mb-1 flex items-center justify-between shadow-2xs opacity-80">
-              <div class="flex items-center gap-1.5 truncate">
-                <i class="fa-regular fa-square text-slate-400 font-bold text-xs"></i>
-                <strong class="font-bold text-slate-400 line-through text-base sm:text-lg">${userText}</strong> 
-                <span class="text-slate-400 font-bold text-sm sm:text-base line-through">/ ${sName}</span>
-              </div>
-              <span class="bg-rose-500 text-white font-black text-xs px-2 py-0.5 rounded-md flex-shrink-0 shadow-2xs">휴</span>
+        // 💡 이용인은 항상 정상 검정색 텍스트로 노출되며, 휴가 중인 제공인력만 취소선 및 (휴) 태그 부착
+        const staffDisplay = isOnVacation
+          ? `<span class="text-slate-400 font-bold line-through">/ ${sName}</span><span class="text-rose-600 font-black ml-1 text-sm">(휴)</span>`
+          : `<span class="text-slate-500 font-medium text-sm sm:text-base">/ ${sName}</span>`;
+
+        assignedGroupsHtml += `
+          <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-2 shadow-2xs">
+            <i class="fa-regular fa-square text-blue-500 font-bold text-xs"></i>
+            <div class="flex-1 truncate">
+              <strong class="font-black text-slate-900 text-base sm:text-lg">${userText}</strong> 
+              ${staffDisplay}
             </div>
-          `;
-        } else {
-          assignedGroupsHtml += `
-            <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-2 shadow-2xs">
-              <i class="fa-regular fa-square text-blue-500 font-bold text-xs"></i>
-              <div class="flex-1 truncate">
-                <strong class="font-black text-slate-900 text-base sm:text-lg">${userText}</strong> 
-                <span class="text-slate-500 font-medium text-sm sm:text-base">/ ${sName}</span>
-              </div>
-            </div>
-          `;
-        }
+          </div>
+        `;
       });
 
       const groupTotalSum = groupUsersCount + groupStaffCount;
@@ -491,7 +483,7 @@ function renderPaidProgramMasterSelectOptions(selectedName = '') {
 // 📌 4-12. 그룹 프로그램 수정 모달창 닫기
 function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
 
-// 📌 4-13. 그룹 수정 모달 내부 매칭 가능한 제공인력 리스트 렌더링 (휴가 간 종사자 회색 바탕 및 (휴) 배지 처리)
+// 📌 4-13. 그룹 수정 모달 내부 매칭 가능한 제공인력 리스트 렌더링 (이용인은 또렷하게 + 교사 옆에 (휴) 배지 부착)
 function renderModalMatchingGroups() {
   const container = document.getElementById('modalMatchingGroupsContainer');
   const dayName = DAY_NAMES[currentDayIdx];
@@ -528,15 +520,11 @@ function renderModalMatchingGroups() {
     const usersText = attendingUsers.length > 0 ? attendingUsers.join(', ') : '없음';
 
     let itemBgClass = "bg-white border-slate-200 hover:border-blue-300";
-    let textStyle = "text-slate-900";
     
     if (isDisabled) {
       itemBgClass = "bg-slate-200/60 border-slate-300 opacity-60 cursor-not-allowed";
-      textStyle = "text-slate-500 line-through";
     } else if (isOnLeave) {
-      // 📌 휴가 중인 제공인력: 연한 회색 바탕 + 회색 취소선 텍스트 강조
-      itemBgClass = isChecked ? "bg-rose-50/70 border-rose-300" : "bg-slate-100 border-slate-200 opacity-75";
-      textStyle = "text-slate-400 font-bold line-through";
+      itemBgClass = isChecked ? "bg-rose-50/70 border-rose-300" : "bg-slate-50 border-slate-200";
     } else if (isChecked) {
       itemBgClass = "bg-blue-50/70 border-blue-300 shadow-2xs";
     }
@@ -546,7 +534,7 @@ function renderModalMatchingGroups() {
         <input type="checkbox" onchange="toggleModalMatchingGroup('${s.name}')" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} class="w-4 h-4 accent-blue-600">
         <div class="flex-1 flex items-center justify-between text-xs sm:text-sm overflow-hidden">
           <div class="truncate">
-            <strong class="font-black ${textStyle}">${usersText}</strong>
+            <strong class="font-black text-slate-900 text-base sm:text-lg">${usersText}</strong>
             <span class="${isOnLeave ? 'text-slate-400 line-through font-bold' : 'text-slate-500 font-bold'}"> / ${s.name}</span>
           </div>
           <div class="flex items-center gap-1 flex-shrink-0 ml-2">
