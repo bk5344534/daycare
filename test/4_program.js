@@ -17,8 +17,8 @@ function isStaffOnVacationOnDate(staffName, targetDateStr) {
 
   return vacationLogs.some(log => {
     if (log.staffName !== staffName) return false;
-    const start = log.startDate;
-    const end = log.endDate || log.startDate;
+    const start = log.startDate || log.date;
+    const end = log.endDate || log.date || log.startDate;
     return targetDateStr >= start && targetDateStr <= end;
   });
 }
@@ -163,7 +163,7 @@ function selectDay(idx) {
   renderProgramSchedule();
 }
 
-// 📌 4-7. 이용인의 이용시간, 시작일, 종료일, 휴원 기간 범위 기준 특정 타임슬롯 출석 여부 판별 (휴원 기간 범위 보정 완료)
+// 📌 4-7. 이용인의 이용시간, 시작일, 종료일, 휴원 기간 범위 기준 특정 타임슬롯 출석 여부 판별
 function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   if (!u || u.status === '종료') return false;
 
@@ -171,16 +171,14 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
     if (u.startDate && currentDateStr < u.startDate) return false;
     if (u.endDate && currentDateStr > u.endDate) return false;
 
-    // 💡 [수정 포인트] 단순 u.status === '휴원' 일률 제외가 아닌, 해당 날짜가 휴원 기간 범위 내에 있을 때만 제외!
     const lStart = u.leaveStart || u.leaveInfo?.start;
     const lEnd = u.leaveEnd || u.leaveInfo?.end;
 
     if (lStart && lEnd) {
       if (currentDateStr >= lStart && currentDateStr <= lEnd) {
-        return false; // 해당 날짜가 휴원 기간일 때만 출석 제외
+        return false;
       }
     } else if (u.status === '휴원' && !lStart) {
-      // 휴원 기간 날짜 없이 단순 상태만 휴원인 경우에만 예외적 처리
       return false;
     }
   }
@@ -194,7 +192,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
-// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (휴가 간 종사자 회색 이름 및 빨간 (휴) 표기 연동)
+// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (휴가 간 종사자 회색 스타일 및 빨간 (휴) 태그 강조 적용)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -316,21 +314,31 @@ function renderProgramSchedule() {
         groupUsersCount += activeAttendingUsers.length;
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
         
-        // 📌 해당 날짜 종사자의 휴가 여부 판별
-        const isStaffOnLeave = isStaffOnVacationOnDate(sName, currentDateStr);
-        const staffDisplay = isStaffOnLeave
-          ? `<span class="text-slate-400 font-bold line-through">${sName}</span><span class="text-rose-600 font-black ml-1 text-sm sm:text-sm">(휴)</span>`
-          : `<span class="text-slate-500 font-medium text-sm sm:text-base">/ ${sName}</span>`;
+        // 📌 해당 날짜 종사자의 휴가 여부 감지 및 연한 회색/빨간 (휴) 스타일링 적용
+        const isOnVacation = isStaffOnVacationOnDate(sName, currentDateStr);
 
-        assignedGroupsHtml += `
-          <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-2 shadow-2xs">
-            <i class="fa-regular fa-square text-blue-500 font-bold text-xs"></i>
-            <div class="flex-1 truncate">
-              <strong class="font-black text-slate-900 text-base sm:text-lg">${userText}</strong> 
-              ${staffDisplay}
+        if (isOnVacation) {
+          assignedGroupsHtml += `
+            <div class="text-base bg-slate-100/90 p-1.5 sm:p-2 rounded-xl border border-slate-200 mb-1 flex items-center justify-between shadow-2xs opacity-80">
+              <div class="flex items-center gap-1.5 truncate">
+                <i class="fa-regular fa-square text-slate-400 font-bold text-xs"></i>
+                <strong class="font-bold text-slate-400 line-through text-base sm:text-lg">${userText}</strong> 
+                <span class="text-slate-400 font-bold text-sm sm:text-base line-through">/ ${sName}</span>
+              </div>
+              <span class="bg-rose-500 text-white font-black text-xs px-2 py-0.5 rounded-md flex-shrink-0 shadow-2xs">휴</span>
             </div>
-          </div>
-        `;
+          `;
+        } else {
+          assignedGroupsHtml += `
+            <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-2 shadow-2xs">
+              <i class="fa-regular fa-square text-blue-500 font-bold text-xs"></i>
+              <div class="flex-1 truncate">
+                <strong class="font-black text-slate-900 text-base sm:text-lg">${userText}</strong> 
+                <span class="text-slate-500 font-medium text-sm sm:text-base">/ ${sName}</span>
+              </div>
+            </div>
+          `;
+        }
       });
 
       const groupTotalSum = groupUsersCount + groupStaffCount;
@@ -389,7 +397,7 @@ function renderProgramSchedule() {
 let editingSlotIdx = null, editingGroupIdx = null;
 let tempGroupStaffNames = [];
 
-// 📌 4-9. 특정 그룹의 프로그램 내용 및 담당 종사자 배정 수정 모달창 열기 (유료/무료 구분 세팅)
+// 📌 4-9. 특정 그룹의 프로그램 내용 및 담당 종사자 배정 수정 모달창 열기
 function openEditGroupModal(slotIdx, gIdx) {
   editingSlotIdx = slotIdx;
   editingGroupIdx = gIdx;
@@ -401,7 +409,6 @@ function openEditGroupModal(slotIdx, gIdx) {
 
   document.getElementById('modalSlotTitle').innerText = `그룹 ${group.id} 프로그램 수정`;
   
-  // 📌 무료/유료 라디오 선택 상태 설정 및 UI 전환
   const isPaid = !!group.isPaid;
   const radios = document.getElementsByName('modalIsPaidRadio');
   radios.forEach(r => {
@@ -459,7 +466,6 @@ function renderPaidProgramMasterSelectOptions(selectedName = '') {
   const currentYM = currentDateStr.substring(0, 7);
   const [y, m] = currentYM.split('-').map(Number);
 
-  // 📌 해당 연월 기준 '이용중' 상태인 유료 프로그램만 추출
   const activeMasterList = paidProgramMasterList.filter(p => {
     if (typeof getPaidProgramStatusForMonth === 'function') {
       return getPaidProgramStatusForMonth(p.name, y, m) === '이용중';
@@ -472,7 +478,6 @@ function renderPaidProgramMasterSelectOptions(selectedName = '') {
     return;
   }
 
-  // 📌 이용 중인 유료 프로그램 목록을 프로그램명 기준 가나다순 정렬
   const sortedMasterList = [...activeMasterList].sort((a, b) => {
     return (a.name || '').localeCompare(b.name || '', 'ko-KR');
   });
@@ -486,7 +491,7 @@ function renderPaidProgramMasterSelectOptions(selectedName = '') {
 // 📌 4-12. 그룹 프로그램 수정 모달창 닫기
 function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
 
-// 📌 4-13. 그룹 수정 모달 내부 매칭 가능한 제공인력 리스트 렌더링 (휴가 간 종사자 회색 및 (휴) 배지 표기 추가)
+// 📌 4-13. 그룹 수정 모달 내부 매칭 가능한 제공인력 리스트 렌더링 (휴가 간 종사자 회색 바탕 및 (휴) 배지 처리)
 function renderModalMatchingGroups() {
   const container = document.getElementById('modalMatchingGroupsContainer');
   const dayName = DAY_NAMES[currentDayIdx];
@@ -524,13 +529,14 @@ function renderModalMatchingGroups() {
 
     let itemBgClass = "bg-white border-slate-200 hover:border-blue-300";
     let textStyle = "text-slate-900";
+    
     if (isDisabled) {
       itemBgClass = "bg-slate-200/60 border-slate-300 opacity-60 cursor-not-allowed";
       textStyle = "text-slate-500 line-through";
     } else if (isOnLeave) {
-      // 📌 휴가 중인 제공인력: 회색 바탕 + 회색 텍스트 강조
-      itemBgClass = isChecked ? "bg-rose-50/70 border-rose-300" : "bg-slate-100 border-slate-200";
-      textStyle = "text-slate-400 font-bold";
+      // 📌 휴가 중인 제공인력: 연한 회색 바탕 + 회색 취소선 텍스트 강조
+      itemBgClass = isChecked ? "bg-rose-50/70 border-rose-300" : "bg-slate-100 border-slate-200 opacity-75";
+      textStyle = "text-slate-400 font-bold line-through";
     } else if (isChecked) {
       itemBgClass = "bg-blue-50/70 border-blue-300 shadow-2xs";
     }
@@ -541,10 +547,10 @@ function renderModalMatchingGroups() {
         <div class="flex-1 flex items-center justify-between text-xs sm:text-sm overflow-hidden">
           <div class="truncate">
             <strong class="font-black ${textStyle}">${usersText}</strong>
-            <span class="${isOnLeave ? 'text-slate-400 line-through' : 'text-slate-500 font-bold'}"> / ${s.name}</span>
+            <span class="${isOnLeave ? 'text-slate-400 line-through font-bold' : 'text-slate-500 font-bold'}"> / ${s.name}</span>
           </div>
           <div class="flex items-center gap-1 flex-shrink-0 ml-2">
-            ${isOnLeave ? '<span class="text-xs font-black text-rose-600 bg-rose-100 px-2 py-0.5 rounded border border-rose-200">(휴)</span>' : ''}
+            ${isOnLeave ? '<span class="text-xs font-black text-white bg-rose-500 px-2 py-0.5 rounded shadow-2xs">휴</span>' : ''}
             ${isDisabled ? '<span class="text-xs font-extrabold text-slate-500 bg-slate-300/80 px-2 py-0.5 rounded">다른 그룹 선택됨</span>' : ''}
           </div>
         </div>
@@ -559,7 +565,7 @@ function toggleModalMatchingGroup(sName) {
   renderModalMatchingGroups();
 }
 
-// 📌 4-15. 수정된 그룹 프로그램 정보 및 배정 제공인력 저장 (유료/무료 구분 반영)
+// 📌 4-15. 수정된 그룹 프로그램 정보 및 배정 제공인력 저장
 function saveGroupModal() {
   if (editingSlotIdx === null || editingGroupIdx === null) return;
 
@@ -710,7 +716,7 @@ function changeTimetableMonth(delta) {
   renderUserTimetableCalendar();
 }
 
-// 📌 4-22. 이용인별 월간 달력형 시간표 렌더링 (휴원 기간 및 종료일 반영 보정 완료)
+// 📌 4-22. 이용인별 월간 달력형 시간표 렌더링
 function renderUserTimetableCalendar() {
   const uName = document.getElementById('ttUserSelect')?.value;
   document.getElementById('ttMonthTitle').innerText = `${ttYear}년 ${ttMonth}월`;
@@ -769,7 +775,6 @@ function renderUserTimetableCalendar() {
     if (uObj) {
       if (uObj.endDate && dateStr > uObj.endDate) isUserEnded = true;
 
-      // 💡 [수정 포인트] 해당 날짜가 휴원 기간 범위 내에 있을 때만 휴원 카드 처리
       const lStart = uObj.leaveStart || uObj.leaveInfo?.start;
       const lEnd = uObj.leaveEnd || uObj.leaveInfo?.end;
       if (lStart && lEnd) {
