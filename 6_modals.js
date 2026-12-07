@@ -216,18 +216,34 @@ function renderMonthlyMatchUI() {
     return;
   }
 
-  // 📌 지정 연월 기준 실제 이용 대상자만 필터링 (미래 시작일/휴원/종료자 완벽 제외)
+// 📌 지정 연월 기준 실제 이용 대상자만 필터링 (미래 시작일/해당 월 휴원/종료자 완벽 처리)
   const activeUsersForMonth = users.filter(u => {
-    // 💡 [핵심 보정] 이용 시작일(startDate 또는 uStartDate)이 매칭 조회 월의 마지막 날보다 뒤(미래)면 제외!
+    // 1. 이용 시작일이 매칭 조회 월의 마지막 날보다 뒤(미래)면 제외
     const uStart = u.startDate || u.uStartDate;
     if (uStart && new Date(uStart) > monthLastDate) return false;
 
-    // 종료일이 설정되어 있고 조회 월 1일보다 이전이면 제외
+    // 2. 이용 종료일이 설정되어 있고 조회 월 1일보다 이전이면 제외
     const uEnd = u.endDate || u.uEndDate;
     if (uEnd && new Date(uEnd) < monthFirstDate) return false;
 
-    // 휴원 상태 제외
-    if (u.status === '휴원') return false;
+    // 3. 💡 [휴원 처리 보정] 단순 status === '휴원' 체크가 아닌, "해당 월이 휴원 기간 내에 포함되는지" 비교
+    const lStart = u.leaveStart || u.leaveInfo?.start;
+    const lEnd = u.leaveEnd || u.leaveInfo?.end;
+
+    if (lStart && lEnd) {
+      const leaveStartDate = new Date(lStart);
+      const leaveEndDate = new Date(lEnd);
+      leaveEndDate.setHours(23, 59, 59);
+
+      // 조회 중인 월의 전체 기간(1일 ~ 마지막날)이 휴원 기간과 겹치는지 검사
+      // (조회 월 1일이 휴원 종료일 이전이고, 조회 월 마지막날이 휴원 시작일 이후인 경우 = 휴원 중인 달)
+      if (monthFirstDate <= leaveEndDate && monthLastDate >= leaveStartDate) {
+        return false; // 해당 월이 휴원 기간에 포함되면 해당 월 매칭에서만 제외!
+      }
+    } else if (u.status === '휴원' && !lStart) {
+      // 휴원 기간 날짜 설정 없이 단순 상태만 휴원인 경우에만 예외적으로 제외
+      return false;
+    }
 
     return true;
   });
