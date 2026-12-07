@@ -73,8 +73,15 @@ try {
 
       isDataLoadedFromFirebase = true;
       updateSyncBadgeUI();
+      
+      // 💡 [핵심 보정] 데이터 동기화 완료 후 주차 초기화 및 전체 화면 즉시 재렌더링
       initScheduleForWeek(currentWeekOffset);
       renderAllScreens();
+
+      // 💡 프로그램 탭 요일 렌더링 강제 재호출
+      if (typeof selectDay === 'function') {
+        selectDay(currentDayIdx);
+      }
     });
   }
 } catch (err) {
