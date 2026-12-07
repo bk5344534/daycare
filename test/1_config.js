@@ -1,8 +1,8 @@
 // =========================================================================
-// [1번 모듈] 환경 설정, 글로벌 데이터 상태 & 파이어베이스 동기화 (Swiper.js 연동 반영)
+// [1번 모듈] 환경 설정, 글로벌 데이터 상태 & 파이어베이스 동기화 (Swiper.js 연동 반영) - 테스트/시뮬레이션 모드
 // =========================================================================
 // 💡 모듈 역할:
-// 1. Firebase 데이터베이스 연동 및 데이터 실시간 저장/로드
+// 1. Firebase 데이터베이스 연동 및 데이터 실시간 저장/로드 (테스트 DB 전용)
 // 2. LocalStorage 데이터 동기화 및 핀 번호/관리자 암호 보안 관리
 // 3. 앱 전역 데이터 배열(users, staff, schedules 등) 초기 세팅
 // 4. Swiper.js 슬라이드 연동, 화면 전환(Tab) 및 연동 배지 UI 업데이트
@@ -39,14 +39,15 @@ let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs'))
 let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
 let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
 
-// 📌 1-4. Firebase 실시간 데이터베이스 초기화 및 자동 리스너(on) 연결
+// 📌 1-4. Firebase 실시간 데이터베이스 초기화 및 자동 리스너(on) 연결 (🧪 테스트 전용 노드로 변경)
 try {
   if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
     firebase.initializeApp(firebaseConfig);
     firebaseDb = firebase.database();
     isFirebaseConnected = true;
 
-    firebaseDb.ref('daycare_center_data').on('value', (snapshot) => {
+    // 💡 테스트 서버 전용 노드 "daycare_center_data_test" 로 변경
+    firebaseDb.ref('daycare_center_data_test').on('value', (snapshot) => {
       const data = snapshot.val();
       if (data) {
         if (data.users) users = data.users;
@@ -232,14 +233,14 @@ function updateSyncBadgeUI() {
   const text = document.getElementById('syncBadgeText');
   if (isFirebaseConnected) {
     badge.className = "bg-emerald-400 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
-    text.innerText = "🟢 연동";
+    text.innerText = "🟢 연동 (테스트)";
   } else {
     badge.className = "bg-amber-300 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
     text.innerText = "🟡 로컬";
   }
 }
 
-// 📌 1-15. 로컬스토리지 및 파이어베이스 데이터 전체 저장 (paidProgramMasterList 동기화 포함)
+// 📌 1-15. 로컬스토리지 및 파이어베이스 데이터 전체 저장 (🧪 테스트 전용 노드로 변경)
 function saveAll() {
   localStorage.setItem('center_users', JSON.stringify(users));
   localStorage.setItem('center_staff', JSON.stringify(staff));
@@ -251,7 +252,8 @@ function saveAll() {
   localStorage.setItem('center_admin_pass', adminPass);
 
   if (firebaseDb) {
-    firebaseDb.ref('daycare_center_data').set({
+    // 💡 테스트 서버 전용 노드 "daycare_center_data_test" 로 변경
+    firebaseDb.ref('daycare_center_data_test').set({
       users, 
       staff, 
       vacationLogs, 
