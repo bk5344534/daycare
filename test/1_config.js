@@ -74,13 +74,16 @@ try {
       isDataLoadedFromFirebase = true;
       updateSyncBadgeUI();
       
-      // 💡 [핵심 보정] 데이터 동기화 완료 후 주차 초기화 및 전체 화면 즉시 재렌더링
-      initScheduleForWeek(currentWeekOffset);
+      // 💡 데이터 로드 완료 시 주차 계산 및 화면 렌더링
+      if (typeof initScheduleForWeek === 'function') {
+        initScheduleForWeek(currentWeekOffset);
+      }
       renderAllScreens();
 
-      // 💡 프로그램 탭 요일 렌더링 강제 재호출
-      if (typeof selectDay === 'function') {
-        selectDay(currentDayIdx);
+      // PIN 화면이 이미 열린 상태(해제된 상태)라면 Swiper 갱신
+      const contentEl = document.getElementById('appContent');
+      if (contentEl && !contentEl.classList.contains('hidden')) {
+        if (mainSwiper) mainSwiper.update();
       }
     });
   }
@@ -112,7 +115,7 @@ function verifyPin() {
   }
 }
 
-// 📌 1-6-B. 외부(안드로이드 앱 지문인증 등)에서 PIN 잠금 즉시 해제 호출용 전역 함수
+// 📌 1-6-B. 외부(안드로이드 앱 지문인증 등)에서 PIN 잠금 즉시 해제 호출용 전역 함수 (수정 완료)
 function unlockWebPin() {
   const lockEl = document.getElementById('pinLockScreen');
   const contentEl = document.getElementById('appContent');
@@ -122,12 +125,14 @@ function unlockWebPin() {
   if (contentEl) contentEl.classList.remove('hidden');
   if (errorEl) errorEl.classList.add('hidden');
 
-  // 잠금 해제 시 Swiper 레이아웃 재계산
-  if (mainSwiper) {
-    setTimeout(() => {
+  // 💡 [핵심 보정] 잠금 해제 시 화면이 드러나므로 DOM 재계산 및 화면 일괄 렌더링 강제 수행
+  setTimeout(() => {
+    initMainSwiper();
+    if (mainSwiper) {
       mainSwiper.update();
-    }, 100);
-  }
+    }
+    renderAllScreens();
+  }, 50);
 }
 
 // 📌 1-7. 앱 즉시 잠금 처리
@@ -188,49 +193,54 @@ const DAY_NAMES = ['월', '화', '수', '목', '금'];
 
 // 📌 Swiper 슬라이더 초기화 함수 (손가락 드래그 ↔ 상단 탭 버튼 완벽 연동)
 function initMainSwiper() {
-  if (mainSwiper) return;
   if (typeof Swiper === 'undefined') return;
 
-  mainSwiper = new Swiper('.mainSwiper', {
-    initialSlide: 2, // 기본 시작 탭: 2번 슬라이드 (프로그램 탭)
-    speed: 300,
-    threshold: 10,
-    touchAngle: 45,  // 세로 스크롤과 터치 간섭 방지
-    on: {
-      slideChange: function () {
-        const tabNames = ['users', 'staff', 'program', 'cost'];
-        const activeTabName = tabNames[this.activeIndex];
-        
-        // 📌 [신규 추가] 탭 변경 시 현재 슬라이드의 세로 스크롤을 최상단으로 리셋
-        const activeSlide = this.slides[this.activeIndex];
-        if (activeSlide) {
-          activeSlide.scrollTop = 0;
-        }
+  const container = document.querySelector('.mainSwiper');
+  if (!container) return;
 
-        updateMainTabUIOnly(activeTabName);
+  if (!mainSwiper) {
+    mainSwiper = new Swiper('.mainSwiper', {
+      initialSlide: 2, // 기본 시작 탭: 2번 슬라이드 (프로그램 탭)
+      speed: 300,
+      threshold: 10,
+      touchAngle: 45,  // 세로 스크롤과 터치 간섭 방지
+      on: {
+        slideChange: function () {
+          const tabNames = ['users', 'staff', 'program', 'cost'];
+          const activeTabName = tabNames[this.activeIndex];
+          
+          const activeSlide = this.slides[this.activeIndex];
+          if (activeSlide) {
+            activeSlide.scrollTop = 0;
+          }
+
+          updateMainTabUIOnly(activeTabName);
+        }
       }
-    }
-  });
+    });
+  } else {
+    mainSwiper.update();
+  }
 }
 
 // 📌 1-12. DOM 로드 완료 시 초기 화면 렌더링 및 Swiper 연동 호출
 window.addEventListener('DOMContentLoaded', () => {
-  initMainSwiper();
   updateSyncBadgeUI();
-  switchMainTab('program'); // 초기 프로그램 탭 선택 (파란 바탕 흰 글씨 적용)
   if (!isFirebaseConnected) {
-    initScheduleForWeek(currentWeekOffset);
+    if (typeof initScheduleForWeek === 'function') {
+      initScheduleForWeek(currentWeekOffset);
+    }
     renderAllScreens();
   }
 });
 
 // 📌 1-13. 애플리케이션 내 모든 탭 화면 일괄 렌더링
 function renderAllScreens() {
-  renderUsersList();
-  renderStaffList();
-  renderVacationCalendar();
-  renderProgramSchedule();
-  renderCostSection();
+  if (typeof renderUsersList === 'function') renderUsersList();
+  if (typeof renderStaffList === 'function') renderStaffList();
+  if (typeof renderVacationCalendar === 'function') renderVacationCalendar();
+  if (typeof renderProgramSchedule === 'function') renderProgramSchedule();
+  if (typeof renderCostSection === 'function') renderCostSection();
   if (typeof selectDay === 'function') selectDay(currentDayIdx);
 }
 
@@ -238,6 +248,7 @@ function renderAllScreens() {
 function updateSyncBadgeUI() {
   const badge = document.getElementById('syncBadge');
   const text = document.getElementById('syncBadgeText');
+  if (!badge || !text) return;
   if (isFirebaseConnected) {
     badge.className = "bg-emerald-400 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
     text.innerText = "🟢 연동 (테스트)";
@@ -259,7 +270,6 @@ function saveAll() {
   localStorage.setItem('center_admin_pass', adminPass);
 
   if (firebaseDb) {
-    // 💡 테스트 서버 전용 노드 "daycare_center_data_test" 로 변경
     firebaseDb.ref('daycare_center_data_test').set({
       users, 
       staff, 
@@ -280,29 +290,24 @@ function switchMainTab(tabName) {
   const tabMap = { 'users': 0, 'staff': 1, 'program': 2, 'cost': 3 };
   const targetIndex = tabMap[tabName];
 
-  // 1. Swiper 인스턴스가 존재하면 해당 슬라이드로 이동
   if (mainSwiper && targetIndex !== undefined) {
     mainSwiper.slideTo(targetIndex);
     
-    // 📌 [신규 추가] 버튼 클릭 이동 시 해당 슬라이드 스크롤 최상단 리셋
     const targetSlide = mainSwiper.slides[targetIndex];
     if (targetSlide) {
       targetSlide.scrollTop = 0;
     }
   }
 
-  // 2. 상단 네비게이션 버튼 파란 바탕/흰 글씨 스타일 업데이트
   updateMainTabUIOnly(tabName);
 }
 
 // 📌 [수정] 선택된 탭을 '파란 바탕 + 흰 글씨'로 강조하는 UI 갱신 헬퍼 함수
 function updateMainTabUIOnly(tabName) {
-  // 1. 모든 탭 버튼을 기본 비활성 스타일(회색 글씨 + 배경 없음)로 리셋
   document.querySelectorAll('nav button').forEach(btn => {
     btn.className = "w-full md:w-auto px-1 md:px-5 py-2.5 sm:py-3 text-sm sm:text-lg font-bold rounded-xl transition-all text-slate-600 hover:text-blue-700 flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap";
   });
 
-  // 2. 선택된 탭 버튼에 '파란 바탕 + 흰 글씨 + 볼드 + 그림자' 활성 스타일 부여
   const activeBtn = document.getElementById(`mainTab-${tabName}`);
   if (activeBtn) {
     activeBtn.className = "w-full md:w-auto px-1 md:px-5 py-2.5 sm:py-3 text-sm sm:text-lg font-black rounded-xl transition-all bg-blue-600 text-white shadow-md border border-blue-600 flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap";
@@ -333,13 +338,13 @@ function applyStaffLeaveAdjustments() {
   if (!staff || staff.length === 0) return;
 
   const adjustMap = {
-    '이선희': -57, // 11+15+15+16=57일 차감
-    '최효종': -57, // 11+15+15+16=57일 차감
-    '박민지': -41, // 11+15+15=41일 차감
-    '양은희': -26, // 11+15=26일 차감
-    '김선희': -12, // 11일 차감 + 1일 당겨씀 = 12일 차감
-    '정현진': -11, // 11일 차감
-    '문경원': -10  // 11일 차감 - 1일 밀려씀 = 10일 차감
+    '이선희': -57, 
+    '최효종': -57, 
+    '박민지': -41, 
+    '양은희': -26, 
+    '김선희': -12, 
+    '정현진': -11, 
+    '문경원': -10  
   };
 
   staff.forEach(s => {
