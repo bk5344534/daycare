@@ -1,1 +1,650 @@
+  <!-- ========================================================================= -->
+  <!-- [📌 4. 시스템 팝업 모달 목록 (MODAL 1 ~ MODAL 18)] -->
+  <!-- ========================================================================= -->
 
+  <!-- 📌 MODAL 1: USER EDIT/REGISTER (이용인 신규 등록 / 정보 수정 / 삭제 팝업) -->
+  <div id="userModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[90vh] min-h-[560px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-4 shrink-0">
+        <h3 id="userModalTitle" class="text-lg font-black text-slate-900">이용인 등록</h3>
+        <button onclick="closeUserModal()" class="text-slate-400 hover:text-slate-600 text-lg"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="space-y-4 text-xs sm:text-sm flex-1 overflow-y-auto py-4 pr-1">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">이름 *</label>
+          <input type="text" id="uName" placeholder="예: 홍길동" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">생년월일</label>
+            <input type="text" id="uBirth" placeholder="YYYY-MM-DD" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">이용 시작일 *</label>
+            <input type="text" id="uStartDate" placeholder="YYYY-MM-DD" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+          </div>
+        </div>
+        
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">상태 (이용중 / 휴원 / 종료)</label>
+            <select id="uStatus" onchange="toggleUserModalStatusUI()" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold bg-white text-sm">
+              <option value="이용중">이용중</option>
+              <option value="휴원">휴원</option>
+              <option value="종료">종료</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">종료일 (이용 종료 시에만 입력)</label>
+            <input type="text" id="uEndDate" placeholder="YYYY-MM-DD (종료일)" class="w-full p-3 border border-rose-200 rounded-xl outline-none font-bold text-sm bg-rose-50/30 focus:bg-white focus:border-rose-500">
+          </div>
+        </div>
+
+        <div id="uLeaveBox" class="hidden bg-amber-50/70 p-3.5 rounded-2xl border border-amber-200 space-y-2">
+          <span class="font-black text-amber-900 block"><i class="fa-solid fa-bed text-amber-600"></i> 휴원 기간 설정</span>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-amber-800 mb-1">휴원 시작일</label>
+              <input type="text" id="uLeaveStart" placeholder="YYYY-MM-DD" class="w-full p-2.5 border border-amber-300 rounded-xl outline-none font-bold text-xs bg-white">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-amber-800 mb-1">복귀 예정일(휴원 종료일)</label>
+              <input type="text" id="uLeaveEnd" placeholder="YYYY-MM-DD" class="w-full p-2.5 border border-amber-300 rounded-xl outline-none font-bold text-xs bg-white">
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-amber-800 mb-1">휴원 사유</label>
+            <input type="text" id="uLeaveReason" placeholder="예: 병원 입원, 개인 사정 등" class="w-full p-2.5 border border-amber-300 rounded-xl outline-none font-bold text-xs bg-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">이용 시간 유형</label>
+          <select id="uHoursType" onchange="toggleCustomScheduleUI()" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold bg-white text-sm">
+            <option value="09~17">09:00 ~ 17:00 (전일)</option>
+            <option value="09~15">09:00 ~ 15:00 (오전~오후1)</option>
+            <option value="12~18">12:00 ~ 18:00 (오후1~오후2)</option>
+            <option value="12~17">12:00 ~ 17:00 (오후1~오후2)</option>
+            <option value="기타">기타 (요일별 선택)</option>
+          </select>
+        </div>
+
+        <div id="customScheduleBox" class="hidden bg-amber-50/70 p-3.5 rounded-2xl border border-amber-200 space-y-2">
+          <span class="font-black text-amber-900 block">요일별 참석 슬롯 지정</span>
+          <div id="customDaysContainer" class="space-y-1.5"></div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">송영 서비스</label>
+          <div class="flex gap-4 p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="radio" name="uTransport" value="이용" checked class="accent-blue-600"> 이용</label>
+            <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="radio" name="uTransport" value="미이용" class="accent-blue-600"> 미이용</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5 pt-4 border-t border-slate-100 shrink-0">
+        <button onclick="saveUserModal()" class="flex-1 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md">저장</button>
+        <button id="btnDeleteUser" onclick="deleteUserModal()" class="hidden px-5 py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-sm rounded-xl shadow-md">삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 2: STAFF EDIT/REGISTER (제공인력 신규 등록 / 정보 수정 / 삭제 팝업) -->
+  <div id="staffModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[90vh] min-h-[520px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-4 shrink-0">
+        <h3 id="staffModalTitle" class="text-lg font-black text-slate-900">제공인력 등록</h3>
+        <button onclick="closeStaffModal()" class="text-slate-400 hover:text-slate-600 text-lg"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="space-y-4 text-xs sm:text-sm flex-1 overflow-y-auto py-4 pr-1">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">이름 *</label>
+          <input type="text" id="sName" placeholder="예: 김선생" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">연락처</label>
+            <input type="text" id="sPhone" placeholder="010-0000-0000" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">입사일</label>
+            <input type="text" id="sHireDate" placeholder="YYYY-MM-DD" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">퇴사일 (재직 중일 경우 빈칸)</label>
+          <input type="text" id="sResignDate" placeholder="YYYY-MM-DD (퇴사 시에만 입력)" class="w-full p-3 border border-rose-200 rounded-xl outline-none font-bold text-sm bg-rose-50/30 focus:bg-white focus:border-rose-500">
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">담당 이용인 선택 (최대 3명)</label>
+          <div id="staffUserMatchContainer" class="flex flex-wrap gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 max-h-44 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5 pt-4 border-t border-slate-100 shrink-0">
+        <button onclick="saveStaffModal()" class="flex-1 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md">저장</button>
+        <button id="btnDeleteStaff" onclick="deleteStaffModal()" class="hidden px-5 py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-sm rounded-xl shadow-md">삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 3: VACATION REGISTER (종사자 연차 / 휴가 등록 팝업) -->
+  <div id="vacationRegisterModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 max-h-[90vh] min-h-[420px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3 shrink-0">
+        <h3 id="vacTargetStaffName" class="text-base font-black text-slate-900">휴가 등록</h3>
+        <button onclick="closeVacationModal()" class="text-slate-400 text-sm"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3.5 text-xs sm:text-sm flex-1 overflow-y-auto py-3">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">날짜</label>
+          <input type="date" id="vacDate" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-slate-800 cursor-pointer focus:border-emerald-500 text-sm">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">휴가 구분</label>
+          <div class="flex gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer"><input type="radio" name="vacType" value="연차" checked class="accent-emerald-600"> 연차</label>
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer"><input type="radio" name="vacType" value="공가" class="accent-emerald-600"> 공가/기타</label>
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">사유/메모</label>
+          <input type="text" id="vacNote" placeholder="개인사유 등" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+        </div>
+      </div>
+      <button onclick="saveVacationModal()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm rounded-xl shadow-md shrink-0">등록 완료</button>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 4: VACATION HISTORY (종사자 휴가 사용 내역 확인/취소 팝업) -->
+  <div id="vacationHistoryModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[85vh] min-h-[480px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3 shrink-0">
+        <h3 class="text-base font-black text-slate-900">휴가 사용 상세 내역</h3>
+        <button onclick="closeVacationHistoryModal()" class="text-slate-400 text-base"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="vacHistorySummary" class="text-xs sm:text-sm font-bold text-slate-600 bg-emerald-50 p-3.5 rounded-xl border border-emerald-200 my-2 shrink-0"></div>
+      <div class="flex-1 overflow-y-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 font-bold sticky top-0 z-10 text-slate-700">
+              <th class="p-3">날짜</th>
+              <th class="p-3">구분</th>
+              <th class="p-3">메모</th>
+              <th class="p-3 text-center">취소</th>
+            </tr>
+          </thead>
+          <tbody id="vacHistoryTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 5: PROGRAM EDIT (타임슬롯별 그룹 프로그램 수정 팝업 - 무료/유료 라디오 및 드롭다운 반영) -->
+  <div id="editModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[85vh] min-h-[550px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-4 shrink-0">
+        <h3 id="modalSlotTitle" class="text-lg font-black text-slate-900">그룹 프로그램 수정</h3>
+        <button onclick="closeModal()" class="text-slate-400 text-lg hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="space-y-4 text-xs sm:text-sm flex-1 overflow-y-auto py-4 pr-1">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1.5">프로그램 구분 및 명칭 *</label>
+          <div class="flex items-center gap-4 p-2.5 bg-slate-50 rounded-xl border border-slate-200 mb-2">
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer text-slate-800">
+              <input type="radio" name="modalIsPaidRadio" value="free" onchange="toggleModalProgInputType()" checked class="w-4 h-4 accent-blue-600"> 
+              <span>무료 프로그램</span>
+            </label>
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer text-slate-800">
+              <input type="radio" name="modalIsPaidRadio" value="paid" onchange="toggleModalProgInputType()" class="w-4 h-4 accent-amber-600"> 
+              <span class="text-amber-900">유료 프로그램 (마스터 연동)</span>
+            </label>
+          </div>
+
+          <div id="modalProgFreeBox">
+            <input type="text" id="modalProgName" placeholder="예: 인지재활 미술치료, 자율 신체활동" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm focus:border-blue-500">
+          </div>
+
+          <div id="modalProgPaidBox" class="hidden">
+            <select id="modalProgSelect" onchange="onSelectPaidProgramMaster()" class="w-full p-3 border border-amber-300 rounded-xl outline-none font-black text-sm bg-amber-50/50 text-amber-900 focus:border-amber-500">
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">장소</label>
+            <input type="text" id="modalProgLoc" placeholder="예: 2층 프로그램실" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">장소 구분</label>
+            <div class="flex gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+              <label class="flex items-center gap-1 cursor-pointer font-bold"><input type="radio" name="modalLocType" value="내부" checked class="accent-blue-600"> 내부</label>
+              <label class="flex items-center gap-1 cursor-pointer font-bold"><input type="radio" name="modalLocType" value="외부" class="accent-blue-600"> 외부</label>
+              <label class="flex items-center gap-1 cursor-pointer font-bold"><input type="radio" name="modalLocType" value="협력" class="accent-blue-600"> 협력</label>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">담당 매칭 그룹(제공인력) 선택</label>
+          <div id="modalMatchingGroupsContainer" class="space-y-2 max-h-56 overflow-y-auto p-3 bg-slate-50 rounded-2xl border border-slate-200"></div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5 pt-4 border-t border-slate-100 shrink-0">
+        <button onclick="saveGroupModal()" class="flex-1 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md">저장 완료</button>
+        <button onclick="closeModal()" class="px-5 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 6: PAID PROGRAM COST CONFIG (유료 프로그램 지출단가 및 지급방식 설정 팝업) -->
+  <div id="paidProgCostModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[85vh] min-h-[520px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-4 shrink-0">
+        <h3 id="paidCostProgTitle" class="text-base sm:text-lg font-black text-slate-900">유료 프로그램 비용 설정</h3>
+        <button onclick="closePaidCostModal()" class="text-slate-400 text-lg"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <p id="paidCostMonthCountMsg" class="text-xs sm:text-sm font-bold text-blue-600 bg-blue-50 p-3 rounded-xl border border-blue-200 mt-3 shrink-0"></p>
+
+      <div class="space-y-4 text-xs sm:text-sm flex-1 overflow-y-auto py-3 pr-1">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">지급 방식</label>
+          <div class="flex gap-4 p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer text-slate-800">
+              <input type="radio" name="payMethod" value="계좌이체" checked class="w-4 h-4 accent-blue-600"> 계좌이체
+            </label>
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer text-slate-800">
+              <input type="radio" name="payMethod" value="카드" class="w-4 h-4 accent-blue-600"> 카드 결제
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">비용 계산 방식</label>
+          <div class="space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer"><input type="radio" name="costType" value="type1" onchange="renderCostInputs()" checked class="accent-blue-600"> 1. 강사비 정액형 (회당 정액)</label>
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer"><input type="radio" name="costType" value="type2" onchange="renderCostInputs()" class="accent-blue-600"> 2. 강사비 + 재료비형</label>
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer"><input type="radio" name="costType" value="type3" onchange="renderCostInputs()" class="accent-blue-600"> 3. 인당 체험비형</label>
+          </div>
+        </div>
+
+        <div id="costInputsContainer" class="space-y-2.5"></div>
+
+        <div class="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs sm:text-sm flex justify-between items-center">
+          <span class="font-bold text-rose-900">월 예상 금액</span>
+          <strong id="predictedMonthlyCost" class="text-base sm:text-lg font-black text-rose-600">0 원</strong>
+        </div>
+      </div>
+
+      <button onclick="savePaidCostModal()" class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md shrink-0">설정 저장</button>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 7: EDIT/DELETE EXTRA COST MODAL (기타 지출 추가/수정/삭제 팝업) -->
+  <div id="editExtraCostModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 max-h-[85vh] min-h-[400px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3 shrink-0">
+        <h3 class="text-base font-black text-slate-900"><i class="fa-solid fa-pen-to-square text-amber-500"></i> 기타 지출 수정/삭제</h3>
+        <button onclick="closeEditExtraCostModal()" class="text-slate-400 text-sm"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3.5 text-xs sm:text-sm flex-1 overflow-y-auto py-3">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">항목/내역</label>
+          <input type="text" id="editExtraItem" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">단가 (원 - 5,000원 단위)</label>
+          <input type="number" id="editExtraPrice" step="5000" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">수량/인원</label>
+          <input type="number" id="editExtraQty" min="1" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+        </div>
+      </div>
+      <div class="flex gap-2.5 pt-4 border-t border-slate-100 shrink-0">
+        <button onclick="saveEditExtraCostModal()" class="flex-1 py-3.5 bg-amber-500 hover:bg-amber-600 text-white font-black text-xs sm:text-sm rounded-xl shadow-md">수정 완료</button>
+        <button onclick="deleteExtraCostFromModal()" class="flex-1 py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-md">삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 8: USER WEEKLY SCHEDULE (특정 주차 이용자 개별 시간표 확인 팝업) -->
+  <div id="userScheduleModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[85vh] min-h-[450px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3 shrink-0">
+        <h3 class="text-base font-black text-slate-900">이용자별 주간 시간표 확인</h3>
+        <button onclick="closeUserScheduleModal()" class="text-slate-400 text-sm"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="py-3 shrink-0">
+        <label class="block text-xs font-bold text-slate-700 mb-1">이용인 선택</label>
+        <select id="scheduleUserSelect" onchange="renderIndividualSchedule()" class="w-full p-3 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold outline-none bg-white"></select>
+      </div>
+      <div id="userWeeklyScheduleContent" class="space-y-2.5 flex-1 overflow-y-auto py-2 min-h-[220px]"></div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 9: PIN CHANGE MODAL (관리자 PIN 암호 변경 팝업) -->
+  <div id="changePinModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 max-h-[85vh] min-h-[380px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3 shrink-0">
+        <h3 class="text-base font-black text-slate-900">PIN 번호 변경</h3>
+        <button onclick="closeChangePinModal()" class="text-slate-400 text-sm"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3.5 text-xs sm:text-sm flex-1 overflow-y-auto py-3">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">관리자 암호</label>
+          <input type="password" id="adminPassInput" placeholder="초기암호: 2356" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">새 PIN 번호 (4자리)</label>
+          <input type="password" id="newPinInput" maxlength="4" placeholder="••••" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-center tracking-widest text-base">
+        </div>
+      </div>
+      <button onclick="saveNewPin()" class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md shrink-0">변경 완료</button>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 10: MONTHLY MATCHING MANAGEMENT MODAL -->
+  <div id="monthlyMatchModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-lg sm:max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-slate-100 my-auto" style="height: 75vh !important; display: flex !important; flex-direction: column !important; overflow: hidden !important;">
+      
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3" style="flex-shrink: 0 !important;">
+        <div>
+          <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-calendar-days text-emerald-600"></i> 월별 이용인-제공인력 매칭 관리
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-400 font-bold mt-0.5">월별로 변동되는 제공인력별 담당 이용인 매칭 정보를 관리합니다.</p>
+        </div>
+        <button onclick="closeMonthlyMatchModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">&times;</button>
+      </div>
+
+      <div class="py-3 space-y-3 pr-1" style="flex: 1 1 0% !important; min-height: 0 !important; overflow-y: auto !important;">
+        <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-center" style="flex-shrink: 0 !important;">
+          <div class="flex items-center justify-center gap-2">
+            <button onclick="changeMatchMonth(-1)" class="w-8 h-8 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg flex items-center justify-center font-bold text-slate-700"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+            <span id="matchMonthTitle" class="text-sm sm:text-base font-black text-slate-900 px-2">2026년 12월 매칭</span>
+            <button onclick="changeMatchMonth(1)" class="w-8 h-8 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg flex items-center justify-center font-bold text-slate-700"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+          </div>
+
+          <button onclick="copyPreviousMonthMatches()" class="w-full sm:w-auto px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-2xs flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-copy"></i> 이전 달 매칭 복사해 오기
+          </button>
+        </div>
+
+        <div id="monthlyMatchStaffContainer" class="space-y-3"></div>
+      </div>
+
+      <div class="flex gap-2.5 pt-3 border-t border-slate-100 bg-white" style="flex-shrink: 0 !important;">
+        <button onclick="saveMonthlyMatchModal()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md">매칭 설정 저장</button>
+        <button onclick="closeMonthlyMatchModal()" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl">취소</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 11: USER MONTHLY TIMETABLE CALENDAR MODAL -->
+  <div id="userTimetableModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-5xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 h-[88vh] min-h-[620px] flex flex-col">
+      <div class="flex flex-wrap items-center justify-between border-b border-slate-100 pb-4 gap-2 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center font-bold">
+            <i class="fa-solid fa-calendar-days text-lg"></i>
+          </div>
+          <h3 class="text-lg sm:text-xl font-black text-slate-900">이용인별 월간 시간표</h3>
+        </div>
+        
+        <div class="flex items-center gap-2">
+          <select id="ttUserSelect" onchange="renderUserTimetableCalendar()" class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-sm text-slate-800 focus:outline-none">
+          </select>
+          <button onclick="closeUserTimetableModal()" class="w-9 h-9 text-slate-400 hover:text-slate-600 rounded-lg flex items-center justify-center"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between bg-slate-50 p-3 rounded-2xl border border-slate-200 my-3 shrink-0">
+        <button onclick="changeTimetableMonth(-1)" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl font-bold text-xs sm:text-sm text-slate-700 shadow-2xs">
+          <i class="fa-solid fa-chevron-left"></i> 이전달
+        </button>
+        <h4 id="ttMonthTitle" class="font-black text-base sm:text-xl text-slate-900">2026년 12월</h4>
+        <button onclick="changeTimetableMonth(1)" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl font-bold text-xs sm:text-sm text-slate-700 shadow-2xs">
+          다음달 <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-5 gap-2 text-center font-black text-xs sm:text-sm bg-blue-50/70 p-2.5 rounded-xl text-blue-900 border border-blue-100 mb-2 shrink-0">
+        <div>월</div><div>화</div><div>수</div><div>목</div><div>금</div>
+      </div>
+
+      <div class="overflow-y-auto flex-1 min-h-[350px] pr-1">
+        <div id="userTimetableCalendarGrid" class="grid grid-cols-5 gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 12: COPY WEEK SCHEDULE MODAL -->
+  <div id="copyWeekModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 max-h-[85vh] min-h-[400px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3 shrink-0">
+        <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-copy text-blue-600"></i> 주차 일정 복사
+        </h3>
+        <button onclick="closeCopyWeekModal()" class="text-slate-400 text-sm hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="space-y-4 py-4 flex-1 overflow-y-auto">
+        <p class="text-xs sm:text-sm font-bold text-slate-600 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          복사해 올 원본 주차를 선택하세요.<br>
+          <span class="text-rose-500 font-semibold">* 현재 보고 계신 주차의 전체 일정(월~금)이 선택한 주차의 일정으로 교체됩니다.</span>
+        </p>
+
+        <div class="space-y-1.5">
+          <label class="block text-xs font-black text-slate-700">복사 대상(원본) 주차 선택</label>
+          <select id="copySourceWeekSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs sm:text-sm font-extrabold text-slate-800 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all">
+          </select>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5 pt-4 border-t border-slate-100 shrink-0">
+        <button onclick="executeCopyWeekSchedule()" class="flex-1 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow-md">복사 실행</button>
+        <button onclick="closeCopyWeekModal()" class="px-5 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 13: HOLIDAY MANAGEMENT MODAL -->
+  <div id="holidayManageModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl p-6 sm:p-7 w-full max-w-4xl shadow-2xl border border-slate-100 h-[85vh] min-h-[580px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-4 shrink-0">
+        <div>
+          <h3 class="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-calendar-minus text-rose-500"></i> 📅 센터 휴일 등록 및 관리
+          </h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="changeHolidayMonth(-1)" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 font-bold text-xs sm:text-sm"><i class="fa-solid fa-chevron-left"></i></button>
+          <span id="holidayMonthTitle" class="font-black text-slate-800 text-base px-2">2027년 1월</span>
+          <button onclick="changeHolidayMonth(1)" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 font-bold text-xs sm:text-sm"><i class="fa-solid fa-chevron-right"></i></button>
+          <button onclick="closeHolidayManageModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold ml-3">&times;</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto py-4">
+        <div class="grid grid-cols-5 gap-2 text-center font-black text-slate-400 text-xs sm:text-sm mb-2">
+          <div>월</div><div>화</div><div>수</div><div>목</div><div>금</div>
+        </div>
+        <div id="holidayCalendarGrid" class="grid grid-cols-5 gap-2.5">
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-4 border-t border-slate-100 shrink-0">
+        <button onclick="closeHolidayManageModal()" class="px-6 py-3 bg-slate-800 hover:bg-slate-900 text-white font-black rounded-xl text-sm shadow-xs">
+          확인 / 닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 14: CUSTOM CONFIRM MODAL -->
+  <div id="customConfirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-2xl border border-slate-100 flex flex-col justify-between text-center min-h-[220px]">
+      <div class="space-y-3 py-2">
+        <div class="w-12 h-12 bg-rose-50 text-rose-500 rounded-2xl mx-auto flex items-center justify-center text-xl shadow-2xs">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h3 id="customConfirmMessage" class="text-sm font-black text-slate-800 whitespace-pre-line">정말 처리하시겠습니까?</h3>
+      </div>
+      <div class="flex gap-2.5 pt-3 border-t border-slate-100 shrink-0">
+        <button onclick="closeCustomConfirm(false)" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">취소</button>
+        <button id="customConfirmOkBtn" onclick="closeCustomConfirm(true)" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 15: ADD EXTRA COST MODAL -->
+  <div id="addExtraCostModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-2xl border border-slate-100 max-h-[85vh] min-h-[380px] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3 shrink-0">
+        <h3 class="text-sm font-black text-slate-900">기타 지출 항목 추가</h3>
+        <button onclick="closeAddExtraCostModal()" class="text-slate-400 text-sm">&times;</button>
+      </div>
+      <div class="space-y-3.5 text-xs sm:text-sm flex-1 overflow-y-auto py-3">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">항목명</label>
+          <input type="text" id="newExtraItem" placeholder="예: 간식비, 문구류" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">단가 (원)</label>
+          <input type="number" id="newExtraPrice" value="20000" step="1000" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">수량</label>
+          <input type="number" id="newExtraQty" value="1" min="1" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm">
+        </div>
+      </div>
+      <div class="flex gap-2.5 pt-4 border-t border-slate-100 shrink-0">
+        <button onclick="closeAddExtraCostModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">취소</button>
+        <button onclick="saveAddExtraCostModal()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs">등록 완료</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 16: 유료 프로그램 마스터 통합 관리 모달 -->
+  <div id="paidProgramMasterModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[999] hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-lg sm:max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-slate-100 my-auto" style="height: 75vh !important; display: flex !important; flex-direction: column !important; overflow: hidden !important;">
+      
+      <div class="flex justify-between items-center pb-3 border-b border-slate-100" style="flex-shrink: 0 !important;">
+        <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-1.5">
+          <i class="fa-solid fa-list-check text-blue-600"></i> 유료 프로그램 통합 관리
+        </h3>
+        <button onclick="closePaidProgramMasterModal()" class="text-slate-400 hover:text-slate-600 font-bold text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="py-3 space-y-3 pr-1" style="flex: 1 1 0% !important; min-height: 0 !important; overflow-y: auto !important;">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2" style="flex-shrink: 0 !important;">
+          <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold w-full sm:w-auto">
+            <button id="btnMasterFilterAll" onclick="setMasterProgFilter('all')" class="px-3.5 py-1.5 rounded-lg bg-white shadow-2xs text-blue-700 font-black">전체</button>
+            <button id="btnMasterFilterActive" onclick="setMasterProgFilter('active')" class="px-3.5 py-1.5 rounded-lg text-emerald-700 hover:text-emerald-900 font-bold">이용중</button>
+            <button id="btnMasterFilterEnded" onclick="setMasterProgFilter('ended')" class="px-3.5 py-1.5 rounded-lg text-rose-700 hover:text-rose-900 font-bold">종료</button>
+          </div>
+          <button onclick="openEditMasterProgModal()" class="w-full sm:w-auto px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-xs sm:text-sm shadow-xs flex items-center justify-center gap-1 shrink-0">
+            + 신규 프로그램 등록
+          </button>
+        </div>
+
+        <div id="paidProgramMasterContainer" class="space-y-2.5"></div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 text-right bg-white" style="flex-shrink: 0 !important;">
+        <button onclick="closePaidProgramMasterModal()" class="w-full sm:w-auto px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black rounded-xl text-xs sm:text-sm">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 17: 마스터 프로그램 신규 등록/수정 모달 -->
+  <div id="editMasterProgModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[85vh] flex flex-col my-auto">
+      
+      <div class="flex justify-between items-center pb-3 border-b border-slate-100 shrink-0">
+        <h3 id="masterProgTitle" class="text-base sm:text-lg font-black text-slate-900">신규 유료 프로그램 등록</h3>
+        <button onclick="closeEditMasterProgModal()" class="text-slate-400 hover:text-slate-600 font-bold text-2xl leading-none">&times;</button>
+      </div>
+      
+      <div class="space-y-3.5 py-4 text-xs sm:text-sm flex-1 overflow-y-auto pr-1">
+        <div class="p-3 bg-amber-50 rounded-2xl border border-amber-200 space-y-1">
+          <label class="block font-black text-amber-900 text-xs sm:text-sm">적용 시작 연월 *</label>
+          <input type="month" id="masterStartYM" class="w-full p-2.5 border border-amber-300 rounded-xl font-bold text-sm bg-white text-amber-950 outline-none focus:border-amber-500">
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">프로그램 상태 *</label>
+          <select id="masterProgStatus" onchange="toggleMasterStatusUI()" class="w-full p-2.5 border border-slate-200 rounded-xl font-bold text-sm outline-none bg-white">
+            <option value="이용중">이용중 (단가 설정/재시작)</option>
+            <option value="종료">종료 (해당 연월부터 이용 종료)</option>
+          </select>
+        </div>
+
+        <div id="masterProgNameBox">
+          <label class="block font-bold text-slate-700 mb-1">프로그램명 *</label>
+          <input type="text" id="masterProgName" placeholder="예: 캘리그라피, 원예치료, 도자기체험" class="w-full p-2.5 sm:p-3 border border-slate-200 rounded-xl font-bold text-sm outline-none focus:border-blue-500 bg-white">
+        </div>
+
+        <div id="masterCostDetailGroup" class="space-y-3.5">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">지급 방식</label>
+            <select id="masterPayMethod" class="w-full p-2.5 sm:p-3 border border-slate-200 rounded-xl font-bold text-sm outline-none bg-white">
+              <option value="계좌이체">계좌이체</option>
+              <option value="카드">카드</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1.5">비용 계산 방식 *</label>
+            <div class="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <label class="flex items-center gap-2 font-bold cursor-pointer text-slate-800">
+                <input type="radio" name="masterCostTypeRadio" value="type1" onchange="renderMasterCostInputsUI()" checked class="w-4 h-4 accent-blue-600 shrink-0"> 
+                <span>1. 강사비 정액형</span>
+              </label>
+              <label class="flex items-center gap-2 font-bold cursor-pointer text-slate-800">
+                <input type="radio" name="masterCostTypeRadio" value="type2" onchange="renderMasterCostInputsUI()" class="w-4 h-4 accent-blue-600 shrink-0"> 
+                <span>2. 강사비 + 재료비형</span>
+              </label>
+              <label class="flex items-center gap-2 font-bold cursor-pointer text-slate-800">
+                <input type="radio" name="masterCostTypeRadio" value="type3" onchange="renderMasterCostInputsUI()" class="w-4 h-4 accent-blue-600 shrink-0"> 
+                <span>3. 인당 체험비형</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="masterCostInputsContainer" class="p-3 bg-blue-50/50 rounded-xl border border-blue-100 space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5 pt-3 border-t border-slate-100 shrink-0">
+        <button onclick="closeEditMasterProgModal()" class="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl text-xs sm:text-sm">취소</button>
+        <button onclick="saveMasterProgModal()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-xs sm:text-sm shadow-md">저장 완료</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 18: 월별 단가 변경 이력(History) 타임라인 모달 -->
+  <div id="paidProgHistoryModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[1000] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[80vh] min-h-[400px] flex flex-col">
+      <div class="flex justify-between items-center pb-2 border-b border-slate-100 shrink-0">
+        <h3 id="historyProgTitle" class="text-base sm:text-lg font-black text-slate-900">월별 단가 변경 이력</h3>
+        <button onclick="closePaidProgramHistoryModal()" class="text-slate-400 hover:text-slate-600 font-bold text-xl">&times;</button>
+      </div>
+      <div id="paidProgHistoryTimeline" class="space-y-2 overflow-y-auto flex-1 pr-1 py-3"></div>
+      <div class="pt-2 border-t border-slate-100 text-right shrink-0">
+        <button onclick="closePaidProgramHistoryModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs sm:text-sm">닫기</button>
+      </div>
+    </div>
+  </div>
