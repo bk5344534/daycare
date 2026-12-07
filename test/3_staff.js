@@ -63,13 +63,13 @@ function calcLeaveStats(hireDateStr) {
   return { total: stats.cycleTotal, expire: stats.expireStr };
 }
 
-// 📌 3-2. 특정 종사자의 특정 월(yyyy-mm) 매칭 목록 조회 (이용 시작일 및 종료일 검증 보정)
+// 📌 3-2. 특정 종사자의 특정 월(yyyy-mm) 매칭 목록 조회 (이용 시작일, 종료일, 휴원 기간 범위 검증 반영)
 function getStaffMatchedUsersForMonth(staffObj, yearMonthStr) {
   if (!staffObj) return [];
 
   const [y, m] = yearMonthStr.split('-').map(Number);
   const monthFirstDate = new Date(y, m - 1, 1);
-  const monthLastDate = new Date(y, m, 0, 23, 59, 59); // 해당 월의 마지막 날짜
+  const monthLastDate = new Date(y, m, 0, 23, 59, 59);
 
   if (staffObj.resignDate) {
     const resignDate = new Date(staffObj.resignDate);
@@ -93,15 +93,26 @@ function getStaffMatchedUsersForMonth(staffObj, yearMonthStr) {
     const uObj = users.find(u => u.name === uName);
     if (!uObj) return false;
 
-    // 💡 이용 시작일(startDate/uStartDate)이 조회 월의 마지막 날짜보다 뒤(미래)면 제외
+    // 이용 시작일 검증
     const userStartDateStr = uObj.startDate || uObj.uStartDate;
     if (userStartDateStr && new Date(userStartDateStr) > monthLastDate) return false;
 
-    // 이용 종료일(endDate/uEndDate)이 조회 월 1일보다 이전이면 제외
+    // 이용 종료일 검증
     const userEndDateStr = uObj.endDate || uObj.uEndDate;
     if (userEndDateStr && new Date(userEndDateStr) < monthFirstDate) return false;
     
-    if (uObj.status === '휴원') return false;
+    // 💡 휴원 기간 검증
+    const lStart = uObj.leaveStart || uObj.leaveInfo?.start;
+    const lEnd = uObj.leaveEnd || uObj.leaveInfo?.end;
+    if (lStart && lEnd) {
+      const leaveStartDate = new Date(lStart);
+      const leaveEndDate = new Date(lEnd);
+      leaveEndDate.setHours(23, 59, 59);
+      if (monthFirstDate <= leaveEndDate && monthLastDate >= leaveStartDate) return false;
+    } else if (uObj.status === '휴원' && !lStart) {
+      return false;
+    }
+
     return true;
   });
 }
@@ -489,17 +500,16 @@ function renderVacationCalendar() {
   container.innerHTML = html;
 }
 
-// 📌 3-19. 월별 매칭 모달 내 퇴사자 및 종료/휴원/미래 시작 이용인 자동 제외 렌더링 헬퍼 (수정 완료)
+// 📌 3-19. 월별 매칭 모달 내 퇴사자 및 종료/휴원 범위/미래 시작 이용인 자동 제외 렌더링 헬퍼
 function renderMonthlyMatchStaffList(yearMonthStr) {
   const container = document.getElementById('monthlyMatchStaffContainer');
   if (!container) return;
 
   const [y, m] = yearMonthStr.split('-').map(Number);
   const monthFirstDate = new Date(y, m - 1, 1);
-  // 💡 해당 월의 마지막 날짜(23:59:59)를 계산하여 미래 시작 이용인 판별 기준으로 사용
   const monthLastDate = new Date(y, m, 0, 23, 59, 59);
 
-  // 1. 해당 월 1일 기준으로 퇴사하지 않은 종사자만 매칭 관리 목록에 표시
+  // 1. 해당 월 1일 기준으로 퇴사하지 않은 종사자만 표시
   const activeStaffForMonth = staff.filter(s => {
     if (!s.resignDate) return true;
     return new Date(s.resignDate) >= monthFirstDate;
@@ -507,20 +517,31 @@ function renderMonthlyMatchStaffList(yearMonthStr) {
 
   // 2. 해당 월 기준으로 실제 이용 중인 이용인만 칩 버튼으로 노출
   const activeUsersForMonth = users.filter(u => {
-    // 💡 이용 시작일(startDate 또는 uStartDate)이 현재 조회 월의 마지막 날보다 뒤(미래)면 제외
+    // 이용 시작일 검증
     const userStartDateStr = u.startDate || u.uStartDate;
     if (userStartDateStr && new Date(userStartDateStr) > monthLastDate) {
       return false;
     }
 
-    // 종료일이 설정되어 있고 조회 월 1일보다 이전이면 제외
+    // 이용 종료일 검증
     const userEndDateStr = u.endDate || u.uEndDate;
     if (userEndDateStr && new Date(userEndDateStr) < monthFirstDate) {
       return false;
     }
 
-    // 휴원 상태인 경우 제외
-    if (u.status === '휴원') return false;
+    // 💡 휴원 기간 검증
+    const lStart = u.leaveStart || u.leaveInfo?.start;
+    const lEnd = u.leaveEnd || u.leaveInfo?.end;
+    if (lStart && lEnd) {
+      const leaveStartDate = new Date(lStart);
+      const leaveEndDate = new Date(lEnd);
+      leaveEndDate.setHours(23, 59, 59);
+      if (monthFirstDate <= leaveEndDate && monthLastDate >= leaveStartDate) {
+        return false;
+      }
+    } else if (u.status === '휴원' && !lStart) {
+      return false;
+    }
 
     return true;
   });
