@@ -6,7 +6,7 @@
 // 2. 그룹(A, B, C, D) 및 타임슬롯(오전/오후1/오후2)별 프로그램/장소/교사 배정
 // 3. 유료/무료 프로그램 구분 및 유료 프로그램 마스터 목록 드롭다운 선택 연동
 // 4. 주차 선택 복사 기능 (과거 3주 ~ 미래 3주)
-// 5. 이용인 개인별 월간 달력 시간표 모달 렌더링 (휴원 및 종료 상태 반영)
+// 5. 이용인 개인별 월간 달력 시간표 모달 렌더링 (휴원 기간 범위 및 종료 상태 반영)
 // 6. 📌 월~금 5일 휴일 관리 달력 모달 연동 (체크박스 오작동 방지 및 휴무 사유 등록)
 // 7. 📌 휴가 등록된 제공인력 회색 이름 및 빨간색 (휴) 상태 동적 표기 연동
 // =========================================================================
@@ -163,19 +163,25 @@ function selectDay(idx) {
   renderProgramSchedule();
 }
 
-// 📌 4-7. 이용인의 이용시간, 시작일, 종료일, 휴원 여부 기준 특정 타임슬롯 출석 여부 판별
+// 📌 4-7. 이용인의 이용시간, 시작일, 종료일, 휴원 기간 범위 기준 특정 타임슬롯 출석 여부 판별 (휴원 기간 범위 보정 완료)
 function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   if (!u || u.status === '종료') return false;
-  if (u.status === '휴원') return false;
 
   if (currentDateStr) {
     if (u.startDate && currentDateStr < u.startDate) return false;
     if (u.endDate && currentDateStr > u.endDate) return false;
 
-    if (u.leaveInfo && u.leaveInfo.start && u.leaveInfo.end) {
-      if (currentDateStr >= u.leaveInfo.start && currentDateStr <= u.leaveInfo.end) {
-        return false;
+    // 💡 [수정 포인트] 단순 u.status === '휴원' 일률 제외가 아닌, 해당 날짜가 휴원 기간 범위 내에 있을 때만 제외!
+    const lStart = u.leaveStart || u.leaveInfo?.start;
+    const lEnd = u.leaveEnd || u.leaveInfo?.end;
+
+    if (lStart && lEnd) {
+      if (currentDateStr >= lStart && currentDateStr <= lEnd) {
+        return false; // 해당 날짜가 휴원 기간일 때만 출석 제외
       }
+    } else if (u.status === '휴원' && !lStart) {
+      // 휴원 기간 날짜 없이 단순 상태만 휴원인 경우에만 예외적 처리
+      return false;
     }
   }
 
@@ -704,7 +710,7 @@ function changeTimetableMonth(delta) {
   renderUserTimetableCalendar();
 }
 
-// 📌 4-22. 이용인별 월간 달력형 시간표 렌더링 (휴원 및 종료일 반영)
+// 📌 4-22. 이용인별 월간 달력형 시간표 렌더링 (휴원 기간 및 종료일 반영 보정 완료)
 function renderUserTimetableCalendar() {
   const uName = document.getElementById('ttUserSelect')?.value;
   document.getElementById('ttMonthTitle').innerText = `${ttYear}년 ${ttMonth}월`;
@@ -762,11 +768,14 @@ function renderUserTimetableCalendar() {
     let isUserOnLeave = false;
     if (uObj) {
       if (uObj.endDate && dateStr > uObj.endDate) isUserEnded = true;
-      if (uObj.status === '휴원') isUserOnLeave = true;
-      if (uObj.leaveInfo?.start && uObj.leaveInfo?.end) {
-        if (dateStr >= uObj.leaveInfo.start && dateStr <= uObj.leaveInfo.end) {
-          isUserOnLeave = true;
-        }
+
+      // 💡 [수정 포인트] 해당 날짜가 휴원 기간 범위 내에 있을 때만 휴원 카드 처리
+      const lStart = uObj.leaveStart || uObj.leaveInfo?.start;
+      const lEnd = uObj.leaveEnd || uObj.leaveInfo?.end;
+      if (lStart && lEnd) {
+        if (dateStr >= lStart && dateStr <= lEnd) isUserOnLeave = true;
+      } else if (uObj.status === '휴원' && !lStart) {
+        isUserOnLeave = true;
       }
     }
 
