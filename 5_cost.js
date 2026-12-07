@@ -1,14 +1,6 @@
 // =========================================================================
 // [5번 모듈] 비용 관리 & 기타 지출 (Cost & Expenses)
 // =========================================================================
-// 💡 모듈 역할:
-// 1. 유료 프로그램 마스터 목록 관리 (프로그램명 오타 방지 및 등록/수정/삭제)
-// 2. 비용 계산 방식(1.강사비 정액형 / 2.강사비+재료비형 / 3.인당 체험비형) 및 단가 설정
-// 3. 선택 연월 기준 유료 프로그램 진행 횟수 및 단가 설정 조회/상속/저장 (과거 단가 보존)
-// 4. 월별 단가 변경 이력 추적 및 조회 (History 타임라인)
-// 5. 계좌이체 지출 및 카드 지출 내역 자동 분류 및 정렬
-// 6. 기타 잡비/운영비/추가 지출 항목 등록, 수정, 삭제 (CRUD)
-// =========================================================================
 
 let currentProgramHistoryTarget = null; // 📌 단가 이력 조회 대상 프로그램명
 let editingMasterProgId = null;         // 📌 마스터 수정 중인 프로그램 ID
@@ -45,13 +37,11 @@ function getPaidProgramConfigForMonth(pName, year, month) {
     paidProgramConfigs = {};
   }
 
-  // 1. 현재 선택 연월 키(pName_yyyy-mm)가 정확히 존재하면 반환
   const directKey = `${pName}_${targetYM}`;
   if (paidProgramConfigs[directKey]) {
     return { ...paidProgramConfigs[directKey] };
   }
 
-  // 2. 이력 키 중 (pName_yyyy-mm) 형태에서 targetYM 이하인 가장 최근 과거 설정 자동 상속
   const pastKeys = Object.keys(paidProgramConfigs)
     .filter(k => k.startsWith(`${pName}_`))
     .map(k => k.replace(`${pName}_`, ''))
@@ -63,12 +53,10 @@ function getPaidProgramConfigForMonth(pName, year, month) {
     return { ...paidProgramConfigs[latestPastKey] };
   }
 
-  // 3. 단일 키(구버전 데이터 호환)가 있을 경우 반환
   if (paidProgramConfigs[pName]) {
     return { ...paidProgramConfigs[pName] };
   }
 
-  // 4. 이력이 전혀 없는 신규 프로그램일 경우 마스터 기본 설정값 반환
   const master = (typeof paidProgramMasterList !== 'undefined') 
     ? paidProgramMasterList.find(p => p.name === pName) 
     : null;
@@ -109,7 +97,7 @@ function setPaidProgramConfigForMonth(pName, year, month, configObj) {
   };
 }
 
-// 📌 5-1-C. 비용 관리 월 이동 컨트롤러 (이전달 / 다음달)
+// 📌 5-1-C. 비용 관리 월 이동 컨트롤러
 function changeCostMonth(delta) {
   costMonth += delta;
   if (costMonth < 1) {
@@ -122,7 +110,7 @@ function changeCostMonth(delta) {
   renderCostSection();
 }
 
-// 📌 5-2. 선택 월별 유료 프로그램 및 기타 지출 자동 집계 렌더링 (모바일 카드형 & PC 테이블 반응형 적용)
+// 📌 5-2. 선택 월별 유료 프로그램 및 기타 지출 자동 집계 렌더링 (모바일 100% 카드 & PC 테이블 지원)
 function renderCostSection() {
   const titleEl = document.getElementById('costMonthTitle');
   if (titleEl) titleEl.innerText = `${costYear}년 ${costMonth}월 지출 관리`;
@@ -143,7 +131,6 @@ function renderCostSection() {
         day.slots.forEach(slot => {
           slot.groups.forEach(g => {
             if (g.isPaid && g.name) {
-              // 📌 해당 연월 기준 '이용중' 상태인 경우에만 횟수 카운트
               const progStatus = getPaidProgramStatusForMonth(g.name, costYear, costMonth);
               if (progStatus === '이용중') {
                 paidProgCounts[g.name] = (paidProgCounts[g.name] || 0) + 1;
@@ -219,7 +206,7 @@ function renderCostSection() {
 
     paidTotalSum += costTotal;
 
-    // 📌 1. PC/태블릿 전용 테이블 Row HTML (hidden sm:table-row 추가로 모바일에서는 행 숨김)
+    // 1. PC 전용 Table Row (sm 이상만 노출)
     const rowHtml = `
       <tr class="hidden sm:table-row hover:bg-slate-50 transition-colors border-b border-slate-100">
         <td class="p-3.5 sm:p-4 font-black text-slate-900 text-sm sm:text-base whitespace-nowrap">${pName}</td>
@@ -236,7 +223,7 @@ function renderCostSection() {
       </tr>
     `;
 
-    // 📌 2. 모바일 전용 카드 HTML (w-full 추가로 좌우 100% 채움)
+    // 2. 모바일 전용 Card (sm 미만에서 가로 100% 적용)
     const cardHtml = `
       <div class="w-full bg-white p-4 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
         <div class="flex justify-between items-start border-b border-slate-100 pb-2.5">
@@ -288,15 +275,15 @@ function renderCostSection() {
   const bankTbody = document.getElementById('paidBankTableBody');
   const cardTbody = document.getElementById('paidCardTableBody');
 
-  // 📌 계좌이체 집계 렌더링
+  // 📌 1. 계좌이체 집계 렌더링
   if (bankTbody) {
     if (bankCount === 0) {
       bankTbody.innerHTML = `<tr><td colspan="7" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [계좌이체] 유료 프로그램이 없습니다.</td></tr>`;
     } else {
       bankTbody.innerHTML = `
-        <tr class="block sm:hidden border-none">
-          <td colspan="7" class="p-0 border-none bg-transparent w-full">
-            <div class="space-y-3 p-1 w-full">
+        <tr class="sm:hidden">
+          <td colspan="7" class="p-0 border-none bg-transparent">
+            <div class="space-y-3 w-full">
               ${bankCardHtml}
             </div>
           </td>
@@ -306,15 +293,15 @@ function renderCostSection() {
     }
   }
 
-  // 📌 카드 지출 집계 렌더링
+  // 📌 2. 카드 지출 집계 렌더링
   if (cardTbody) {
     if (cardCount === 0) {
       cardTbody.innerHTML = `<tr><td colspan="7" class="p-5 text-center text-slate-400 font-bold text-sm">${costYear}년 ${costMonth}월 [카드 지출] 유료 프로그램이 없습니다.</td></tr>`;
     } else {
       cardTbody.innerHTML = `
-        <tr class="block sm:hidden border-none">
-          <td colspan="7" class="p-0 border-none bg-transparent w-full">
-            <div class="space-y-3 p-1 w-full">
+        <tr class="sm:hidden">
+          <td colspan="7" class="p-0 border-none bg-transparent">
+            <div class="space-y-3 w-full">
               ${cardCardHtml}
             </div>
           </td>
@@ -324,6 +311,7 @@ function renderCostSection() {
     }
   }
 
+  // 📌 3. 기타 추가 지출 내역 렌더링
   const currentMonthExtraCosts = extraCosts.filter(c => {
     if (!c.date) return true;
     const [y, m] = c.date.split('-').map(Number);
@@ -379,9 +367,9 @@ function renderCostSection() {
       });
 
       extraTbody.innerHTML = `
-        <tr class="block sm:hidden border-none">
-          <td colspan="5" class="p-0 border-none bg-transparent w-full">
-            <div class="space-y-3 p-1 w-full">
+        <tr class="sm:hidden">
+          <td colspan="5" class="p-0 border-none bg-transparent">
+            <div class="space-y-3 w-full">
               ${extraCardHtml}
             </div>
           </td>
@@ -514,7 +502,7 @@ function closePaidProgramMasterModal() {
   if (modal) modal.classList.add('hidden');
 }
 
-// 📌 5-15-B-2. 마스터 프로그램 상태 필터 설정 (전체/이용중/종료)
+// 📌 5-15-B-2. 마스터 프로그램 상태 필터 설정
 function setMasterProgFilter(filterType) {
   masterProgFilter = filterType;
   updateMasterFilterBtnUI();
@@ -534,7 +522,7 @@ function updateMasterFilterBtnUI() {
   });
 }
 
-// 📌 5-15-C. 마스터 프로그램 목록 카드 렌더링 (상태 필터링 및 종료 태그 적용)
+// 📌 5-15-C. 마스터 프로그램 목록 카드 렌더링
 function renderPaidProgramMasterList() {
   const container = document.getElementById('paidProgramMasterContainer');
   if (!container) return;
@@ -630,7 +618,7 @@ function renderPaidProgramMasterList() {
   }).join('');
 }
 
-// 📌 5-16-A. 마스터 프로그램 신규 등록/수정 모달창 열기 (제목 변경 및 수정 시 프로그램명 은닉)
+// 📌 5-16-A. 마스터 프로그램 신규 등록/수정 모달창 열기
 function openEditMasterProgModal(id = null) {
   editingMasterProgId = id;
   const nowYM = `${costYear || new Date().getFullYear()}-${String(costMonth || (new Date().getMonth() + 1)).padStart(2, '0')}`;
@@ -730,7 +718,7 @@ function closeEditMasterProgModal() {
   document.getElementById('editMasterProgModal').classList.add('hidden');
 }
 
-// 📌 5-16-D. 마스터 프로그램 및 연월별 단가/상태 이력 동시 저장 (종료/재시작 연동)
+// 📌 5-16-D. 마스터 프로그램 및 연월별 단가/상태 이력 동시 저장
 function saveMasterProgModal() {
   const name = document.getElementById('masterProgName').value.trim();
   const startYM = document.getElementById('masterStartYM')?.value;
@@ -780,7 +768,6 @@ function saveMasterProgModal() {
     });
   }
 
-  // 📌 지정된 startYM(연월) 키로 지출 및 상태 이력 객체에 세팅 저장
   setPaidProgramConfigForMonth(name, startYM, configObj);
 
   saveAll();
@@ -790,17 +777,15 @@ function saveMasterProgModal() {
   if (typeof renderProgramSchedule === 'function') renderProgramSchedule();
 }
 
-// 📌 5-17. 마스터 프로그램 삭제 (연관 이력 데이터 함께 삭제)
+// 📌 5-17. 마스터 프로그램 삭제
 async function deletePaidProgramMaster(id) {
   const p = paidProgramMasterList.find(x => x.id === id);
   if (!p) return;
 
   const isOk = await showCustomConfirm(`'${p.name}' 유료 프로그램을 마스터 목록에서 삭제하시겠습니까?\n(등록된 단가 변경 이력도 함께 삭제됩니다.)`);
   if (isOk) {
-    // 1. 마스터 목록에서 제거
     paidProgramMasterList = paidProgramMasterList.filter(x => x.id !== id);
 
-    // 2. 해당 프로그램 관련 이력 키 삭제
     if (paidProgramConfigs) {
       Object.keys(paidProgramConfigs).forEach(k => {
         if (k.startsWith(`${p.name}_`)) {
@@ -815,7 +800,7 @@ async function deletePaidProgramMaster(id) {
   }
 }
 
-// 📌 5-18-A. 특정 유료 프로그램의 월별 단가 변경 이력(History) 타임라인 모달 열기 (종료/재시작 표기)
+// 📌 5-18-A. 특정 유료 프로그램의 월별 단가 변경 이력(History) 타임라인 모달 열기
 function openPaidProgramHistoryModal(pName) {
   currentProgramHistoryTarget = pName;
   const titleEl = document.getElementById('historyProgTitle');
@@ -891,7 +876,7 @@ function closePaidProgramHistoryModal() {
   document.getElementById('paidProgHistoryModal').classList.add('hidden');
 }
 
-// 📌 5-18-C. 특정 월별 단가 이력 삭제 (삭제 시 그 이전 달 단가 자동 상속)
+// 📌 5-18-C. 특정 월별 단가 이력 삭제
 async function deletePaidProgramHistoryKey(key) {
   const isOk = await showCustomConfirm('해당 연월의 단가 이력을 삭제하시겠습니까?\n삭제 시 이전 달의 단가가 자동으로 적용되어 계산됩니다.');
   if (isOk) {
@@ -899,7 +884,6 @@ async function deletePaidProgramHistoryKey(key) {
       delete paidProgramConfigs[key];
       saveAll();
       
-      // 모달 내부 목록 및 배경 비용 집계 즉시 갱신
       if (currentProgramHistoryTarget) {
         openPaidProgramHistoryModal(currentProgramHistoryTarget);
       }
