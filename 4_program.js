@@ -6,9 +6,9 @@
 // 2. 그룹(A, B, C, D) 및 타임슬롯(오전/오후1/오후2)별 프로그램/장소/교사 배정
 // 3. 유료/무료 프로그램 구분 및 유료 프로그램 마스터 목록 드롭다운 선택 연동
 // 4. 주차 선택 복사 기능 (과거 3주 ~ 미래 3주)
-// 5. 이용인 개인별 월간 달력 시간표 모달 렌더링 (휴원 및 종료 상태 반영)
+// 5. 이용인 개인별 월간 달력 시간표 모달 렌더링 (휴원 기간 범위 및 종료 상태 반영)
 // 6. 📌 월~금 5일 휴일 관리 달력 모달 연동 (체크박스 오작동 방지 및 휴무 사유 등록)
-// 7. 📌 휴가 등록된 제공인력 회색 이름 및 빨간색 (휴) 상태 동적 표기 연동
+// 7. 📌 휴가 등록된 제공인력만 빨간색 (휴) 상태 동적 표기 연동 (이용인은 정상 노출)
 // =========================================================================
 
 // 📌 4-0. 특정 날짜(YYYY-MM-DD)에 특정 제공인력이 휴가 중인지 감지하는 헬퍼 함수
@@ -17,8 +17,8 @@ function isStaffOnVacationOnDate(staffName, targetDateStr) {
 
   return vacationLogs.some(log => {
     if (log.staffName !== staffName) return false;
-    const start = log.startDate;
-    const end = log.endDate || log.startDate;
+    const start = log.startDate || log.date;
+    const end = log.endDate || log.date || log.startDate;
     return targetDateStr >= start && targetDateStr <= end;
   });
 }
@@ -163,19 +163,23 @@ function selectDay(idx) {
   renderProgramSchedule();
 }
 
-// 📌 4-7. 이용인의 이용시간, 시작일, 종료일, 휴원 여부 기준 특정 타임슬롯 출석 여부 판별
+// 📌 4-7. 이용인의 이용시간, 시작일, 종료일, 휴원 기간 범위 기준 특정 타임슬롯 출석 여부 판별
 function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   if (!u || u.status === '종료') return false;
-  if (u.status === '휴원') return false;
 
   if (currentDateStr) {
     if (u.startDate && currentDateStr < u.startDate) return false;
     if (u.endDate && currentDateStr > u.endDate) return false;
 
-    if (u.leaveInfo && u.leaveInfo.start && u.leaveInfo.end) {
-      if (currentDateStr >= u.leaveInfo.start && currentDateStr <= u.leaveInfo.end) {
+    const lStart = u.leaveStart || u.leaveInfo?.start;
+    const lEnd = u.leaveEnd || u.leaveInfo?.end;
+
+    if (lStart && lEnd) {
+      if (currentDateStr >= lStart && currentDateStr <= lEnd) {
         return false;
       }
+    } else if (u.status === '휴원' && !lStart) {
+      return false;
     }
   }
 
@@ -188,7 +192,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
-// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (휴가 간 종사자 회색 이름 및 빨간 (휴) 표기 연동)
+// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (이용인은 정상 표시 + 휴가 교사만 (휴) 강조 표기)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -310,10 +314,12 @@ function renderProgramSchedule() {
         groupUsersCount += activeAttendingUsers.length;
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
         
-        // 📌 해당 날짜 종사자의 휴가 여부 판별
-        const isStaffOnLeave = isStaffOnVacationOnDate(sName, currentDateStr);
-        const staffDisplay = isStaffOnLeave
-          ? `<span class="text-slate-400 font-bold line-through">${sName}</span><span class="text-rose-600 font-black ml-1 text-sm sm:text-sm">(휴)</span>`
+        // 📌 해당 날짜 종사자의 휴가 여부 감지
+        const isOnVacation = isStaffOnVacationOnDate(sName, currentDateStr);
+
+        // 💡 이용인은 항상 정상 검정색 텍스트로 노출되며, 휴가 중인 제공인력만 취소선 및 (휴) 태그 부착
+        const staffDisplay = isOnVacation
+          ? `<span class="text-slate-400 font-normal line-through me-1">/ ${sName}</span><span class="bg-rose-500 text-white font-black text-xs px-2 py-0.5 rounded-md shadow-2xs">휴</span>`
           : `<span class="text-slate-500 font-medium text-sm sm:text-base">/ ${sName}</span>`;
 
         assignedGroupsHtml += `
@@ -383,7 +389,7 @@ function renderProgramSchedule() {
 let editingSlotIdx = null, editingGroupIdx = null;
 let tempGroupStaffNames = [];
 
-// 📌 4-9. 특정 그룹의 프로그램 내용 및 담당 종사자 배정 수정 모달창 열기 (유료/무료 구분 세팅)
+// 📌 4-9. 특정 그룹의 프로그램 내용 및 담당 종사자 배정 수정 모달창 열기
 function openEditGroupModal(slotIdx, gIdx) {
   editingSlotIdx = slotIdx;
   editingGroupIdx = gIdx;
@@ -395,7 +401,6 @@ function openEditGroupModal(slotIdx, gIdx) {
 
   document.getElementById('modalSlotTitle').innerText = `그룹 ${group.id} 프로그램 수정`;
   
-  // 📌 무료/유료 라디오 선택 상태 설정 및 UI 전환
   const isPaid = !!group.isPaid;
   const radios = document.getElementsByName('modalIsPaidRadio');
   radios.forEach(r => {
@@ -453,7 +458,6 @@ function renderPaidProgramMasterSelectOptions(selectedName = '') {
   const currentYM = currentDateStr.substring(0, 7);
   const [y, m] = currentYM.split('-').map(Number);
 
-  // 📌 해당 연월 기준 '이용중' 상태인 유료 프로그램만 추출
   const activeMasterList = paidProgramMasterList.filter(p => {
     if (typeof getPaidProgramStatusForMonth === 'function') {
       return getPaidProgramStatusForMonth(p.name, y, m) === '이용중';
@@ -466,7 +470,6 @@ function renderPaidProgramMasterSelectOptions(selectedName = '') {
     return;
   }
 
-  // 📌 이용 중인 유료 프로그램 목록을 프로그램명 기준 가나다순 정렬
   const sortedMasterList = [...activeMasterList].sort((a, b) => {
     return (a.name || '').localeCompare(b.name || '', 'ko-KR');
   });
@@ -480,7 +483,7 @@ function renderPaidProgramMasterSelectOptions(selectedName = '') {
 // 📌 4-12. 그룹 프로그램 수정 모달창 닫기
 function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
 
-// 📌 4-13. 그룹 수정 모달 내부 매칭 가능한 제공인력 리스트 렌더링 (휴가 간 종사자 회색 및 (휴) 배지 표기 추가)
+// 📌 4-13. 그룹 수정 모달 내부 매칭 가능한 제공인력 리스트 렌더링 (이용인은 또렷하게 + 교사 옆에 (휴) 배지 부착)
 function renderModalMatchingGroups() {
   const container = document.getElementById('modalMatchingGroupsContainer');
   const dayName = DAY_NAMES[currentDayIdx];
@@ -517,14 +520,11 @@ function renderModalMatchingGroups() {
     const usersText = attendingUsers.length > 0 ? attendingUsers.join(', ') : '없음';
 
     let itemBgClass = "bg-white border-slate-200 hover:border-blue-300";
-    let textStyle = "text-slate-900";
+    
     if (isDisabled) {
       itemBgClass = "bg-slate-200/60 border-slate-300 opacity-60 cursor-not-allowed";
-      textStyle = "text-slate-500 line-through";
     } else if (isOnLeave) {
-      // 📌 휴가 중인 제공인력: 회색 바탕 + 회색 텍스트 강조
-      itemBgClass = isChecked ? "bg-rose-50/70 border-rose-300" : "bg-slate-100 border-slate-200";
-      textStyle = "text-slate-400 font-bold";
+      itemBgClass = isChecked ? "bg-rose-50/70 border-rose-300" : "bg-slate-50 border-slate-200";
     } else if (isChecked) {
       itemBgClass = "bg-blue-50/70 border-blue-300 shadow-2xs";
     }
@@ -534,11 +534,11 @@ function renderModalMatchingGroups() {
         <input type="checkbox" onchange="toggleModalMatchingGroup('${s.name}')" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} class="w-4 h-4 accent-blue-600">
         <div class="flex-1 flex items-center justify-between text-xs sm:text-sm overflow-hidden">
           <div class="truncate">
-            <strong class="font-black ${textStyle}">${usersText}</strong>
-            <span class="${isOnLeave ? 'text-slate-400 line-through' : 'text-slate-500 font-bold'}"> / ${s.name}</span>
+            <strong class="font-black text-slate-900 text-base sm:text-lg">${usersText}</strong>
+            <span class="${isOnLeave ? 'text-slate-400 line-through font-bold' : 'text-slate-500 font-bold'}"> / ${s.name}</span>
           </div>
           <div class="flex items-center gap-1 flex-shrink-0 ml-2">
-            ${isOnLeave ? '<span class="text-xs font-black text-rose-600 bg-rose-100 px-2 py-0.5 rounded border border-rose-200">(휴)</span>' : ''}
+            ${isOnLeave ? '<span class="text-xs font-black text-white bg-rose-500 px-2 py-0.5 rounded shadow-2xs">휴</span>' : ''}
             ${isDisabled ? '<span class="text-xs font-extrabold text-slate-500 bg-slate-300/80 px-2 py-0.5 rounded">다른 그룹 선택됨</span>' : ''}
           </div>
         </div>
@@ -553,7 +553,7 @@ function toggleModalMatchingGroup(sName) {
   renderModalMatchingGroups();
 }
 
-// 📌 4-15. 수정된 그룹 프로그램 정보 및 배정 제공인력 저장 (유료/무료 구분 반영)
+// 📌 4-15. 수정된 그룹 프로그램 정보 및 배정 제공인력 저장
 function saveGroupModal() {
   if (editingSlotIdx === null || editingGroupIdx === null) return;
 
@@ -704,7 +704,7 @@ function changeTimetableMonth(delta) {
   renderUserTimetableCalendar();
 }
 
-// 📌 4-22. 이용인별 월간 달력형 시간표 렌더링 (휴원 및 종료일 반영)
+// 📌 4-22. 이용인별 월간 달력형 시간표 렌더링
 function renderUserTimetableCalendar() {
   const uName = document.getElementById('ttUserSelect')?.value;
   document.getElementById('ttMonthTitle').innerText = `${ttYear}년 ${ttMonth}월`;
@@ -762,11 +762,13 @@ function renderUserTimetableCalendar() {
     let isUserOnLeave = false;
     if (uObj) {
       if (uObj.endDate && dateStr > uObj.endDate) isUserEnded = true;
-      if (uObj.status === '휴원') isUserOnLeave = true;
-      if (uObj.leaveInfo?.start && uObj.leaveInfo?.end) {
-        if (dateStr >= uObj.leaveInfo.start && dateStr <= uObj.leaveInfo.end) {
-          isUserOnLeave = true;
-        }
+
+      const lStart = uObj.leaveStart || uObj.leaveInfo?.start;
+      const lEnd = uObj.leaveEnd || uObj.leaveInfo?.end;
+      if (lStart && lEnd) {
+        if (dateStr >= lStart && dateStr <= lEnd) isUserOnLeave = true;
+      } else if (uObj.status === '휴원' && !lStart) {
+        isUserOnLeave = true;
       }
     }
 
