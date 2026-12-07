@@ -319,7 +319,7 @@ function renderProgramSchedule() {
 
         // 💡 이용인은 항상 정상 검정색 텍스트로 노출되며, 휴가 중인 제공인력만 취소선 및 (휴) 태그 부착
         const staffDisplay = isOnVacation
-          ? `<span class="text-slate-400 font-normal line-through">/ ${sName}</span><span class="text-rose-600 font-black ml-1 text-sm">(휴)</span>`
+          ? `<span class="text-slate-400 font-normal line-through me-1">/ ${sName}</span><span class="bg-rose-500 text-white font-black text-xs px-2 py-0.5 rounded-md shadow-2xs">휴</span>`
           : `<span class="text-slate-500 font-medium text-sm sm:text-base">/ ${sName}</span>`;
 
         assignedGroupsHtml += `
