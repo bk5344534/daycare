@@ -3,7 +3,7 @@
 // =========================================================================
 // 💡 모듈 역할:
 // 1. 특정 이용자의 주간(월~금) 개인 참여 일정 추출 및 모달 표시 (휴원/종료 상태 연동)
-// 2. 월별 종사자 - 이용인 매칭 관리 모달 UI 렌더링 및 저장 (휴원/종료자 제외 및 타 종사자 중복 선택 시 연한 회색 비활성화)
+// 2. 월별 종사자 - 이용인 매칭 관리 모달 UI 렌더링 및 저장 (휴원/종료자 및 미래 시작 이용자 완벽 제외)
 // 3. 이전 달 매칭 정보 복사 기능 (활성 대상만 안전 복사)
 // =========================================================================
 
@@ -156,7 +156,7 @@ function changeMatchMonth(dir) {
   renderMonthlyMatchUI();
 }
 
-// 📌 7-5. 이전 달의 매칭 정보를 현재 선택된 달로 복사 (퇴사자 및 종료/휴원 이용인 자동 필터링)
+// 📌 7-5. 이전 달의 매칭 정보를 현재 선택된 달로 복사 (퇴사자 및 종료/휴원/미래 시작 이용인 자동 필터링)
 function copyPreviousMonthMatches() {
   let prevY = matchYear;
   let prevM = matchMonth - 1;
@@ -164,8 +164,9 @@ function copyPreviousMonthMatches() {
   const prevYMKey = `${prevY}-${String(prevM).padStart(2, '0')}`;
   const currentYMKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
   const monthFirstDate = new Date(matchYear, matchMonth - 1, 1);
+  const monthLastDate = new Date(matchYear, matchMonth, 0, 23, 59, 59);
 
-  if (confirm(`'${prevYMKey}'의 매칭 정보를 '${currentYMKey}'으로 복사해 오시겠습니까?\n(퇴사한 종사자 및 휴원/종료 이용인은 자동으로 제외됩니다.)`)) {
+  if (confirm(`'${prevYMKey}'의 매칭 정보를 '${currentYMKey}'으로 복사해 오시겠습니까?\n(퇴사한 종사자 및 휴원/종료/미래 시작 이용인은 자동으로 제외됩니다.)`)) {
     staff.forEach(s => {
       if (s.resignDate && new Date(s.resignDate) < monthFirstDate) {
         tempMonthlyMatchState[s.id] = [];
@@ -177,6 +178,11 @@ function copyPreviousMonthMatches() {
       const validMatches = prevMatches.filter(uName => {
         const uObj = users.find(u => u.name === uName);
         if (!uObj) return false;
+        
+        // 💡 [추가] 시작일이 현재 조회 월의 마지막 날보다 미래면 복사 대상 제외
+        const uStart = uObj.startDate || uObj.uStartDate;
+        if (uStart && new Date(uStart) > monthLastDate) return false;
+        
         if (uObj.endDate && new Date(uObj.endDate) < monthFirstDate) return false;
         if (uObj.status === '휴원') return false;
         return true;
@@ -188,11 +194,13 @@ function copyPreviousMonthMatches() {
   }
 }
 
-// 📌 7-6. 월별 매칭 모달 UI 렌더링 (이용중인 이용자만 표시, 타 제공인력 매칭 시 연한 회색 및 미선택 시 검정 시각화)
+// 📌 7-6. 월별 매칭 모달 UI 렌더링 (이용 시작 연월에 맞춘 이용자만 표시, 미래 시작일/종료/휴원 완벽 제외)
 function renderMonthlyMatchUI() {
   const currentYMKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
   const [y, m] = currentYMKey.split('-').map(Number);
   const monthFirstDate = new Date(y, m - 1, 1);
+  // 💡 [핵심 추가] 선택된 매칭 연월의 마지막 날짜(23:59:59) 생성
+  const monthLastDate = new Date(y, m, 0, 23, 59, 59);
 
   document.getElementById('matchMonthTitle').innerText = `${matchYear}년 ${matchMonth}월 매칭`;
   const container = document.getElementById('monthlyMatchStaffContainer');
@@ -208,10 +216,19 @@ function renderMonthlyMatchUI() {
     return;
   }
 
-  // 📌 지정 연월 1일 기준 '이용중' 상태이고 종료일이 지나지 않은 이용인만 대상 필터링 (휴원/종료자 완벽 제외)
+  // 📌 지정 연월 기준 실제 이용 대상자만 필터링 (미래 시작일/휴원/종료자 완벽 제외)
   const activeUsersForMonth = users.filter(u => {
+    // 💡 [핵심 보정] 이용 시작일(startDate 또는 uStartDate)이 매칭 조회 월의 마지막 날보다 뒤(미래)면 제외!
+    const uStart = u.startDate || u.uStartDate;
+    if (uStart && new Date(uStart) > monthLastDate) return false;
+
+    // 종료일이 설정되어 있고 조회 월 1일보다 이전이면 제외
+    const uEnd = u.endDate || u.uEndDate;
+    if (uEnd && new Date(uEnd) < monthFirstDate) return false;
+
+    // 휴원 상태 제외
     if (u.status === '휴원') return false;
-    if (u.endDate && new Date(u.endDate) < monthFirstDate) return false;
+
     return true;
   });
 
