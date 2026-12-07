@@ -1,1 +1,1014 @@
+// =========================================================================
+// [4번 모듈] 주간 프로그램 관리 (Program Schedules)
+// =========================================================================
+// 💡 모듈 역할:
+// 1. 주차 앵커(BASE_MONDAY) 기반 주간 일정 생성 및 주차 이동 기능
+// 2. 그룹(A, B, C, D) 및 타임슬롯(오전/오후1/오후2)별 프로그램/장소/교사 배정
+// 3. 유료/무료 프로그램 구분 및 유료 프로그램 마스터 목록 드롭다운 선택 연동
+// 4. 주차 선택 복사 기능 (과거 3주 ~ 미래 3주)
+// 5. 이용인 개인별 월간 달력 시간표 모달 렌더링 (휴원 및 종료 상태 반영)
+// 6. 📌 월~금 5일 휴일 관리 달력 모달 연동 (체크박스 오작동 방지 및 휴무 사유 등록)
+// 7. 📌 휴가 등록된 제공인력 회색 이름 및 빨간색 (휴) 상태 동적 표기 연동
+// =========================================================================
 
+// 📌 4-0. 특정 날짜(YYYY-MM-DD)에 특정 제공인력이 휴가 중인지 감지하는 헬퍼 함수
+function isStaffOnVacationOnDate(staffName, targetDateStr) {
+  if (!vacationLogs || vacationLogs.length === 0 || !staffName || !targetDateStr) return false;
+
+  return vacationLogs.some(log => {
+    if (log.staffName !== staffName) return false;
+    const start = log.startDate;
+    const end = log.endDate || log.startDate;
+    return targetDateStr >= start && targetDateStr <= end;
+  });
+}
+
+// 📌 4-1. 오프셋(offset) 기반 특정 주차의 년, 월, 주차 번호 및 날짜 배열 계산
+function getWeekInfo(offset) {
+  const targetMonday = new Date(BASE_MONDAY.getTime() + offset * 7 * 24 * 60 * 60 * 1000);
+  const targetFriday = new Date(targetMonday.getTime() + 4 * 24 * 60 * 60 * 1000);
+  
+  const year = targetMonday.getFullYear();
+  const month = targetMonday.getMonth() + 1;
+  
+  const firstDayOfMonth = new Date(year, month - 1, 1);
+  const firstMonday = new Date(firstDayOfMonth);
+  while (firstMonday.getDay() !== 1) {
+    firstMonday.setDate(firstMonday.getDate() + 1);
+  }
+  
+  let weekNum = 1;
+  if (targetMonday >= firstMonday) {
+    weekNum = Math.floor((targetMonday.getDate() - firstMonday.getDate()) / 7) + 1;
+  }
+
+  const mStr = String(month).padStart(2, '0');
+  const monStr = String(targetMonday.getDate()).padStart(2, '0');
+  const friStr = String(targetFriday.getDate()).padStart(2, '0');
+  const friMStr = String(targetFriday.getMonth() + 1).padStart(2, '0');
+
+  const dayDates = DAY_NAMES.map((dName, idx) => {
+    const d = new Date(targetMonday.getTime() + idx * 24 * 60 * 60 * 1000);
+    return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  });
+
+  const dayFullDates = DAY_NAMES.map((dName, idx) => {
+    const d = new Date(targetMonday.getTime() + idx * 24 * 60 * 60 * 1000);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  });
+
+  return {
+    title: `${year}년 ${month}월 ${weekNum}주차`,
+    sub: `(${mStr}/${monStr} ~ ${friMStr}/${friStr})`,
+    dayDates,
+    dayFullDates,
+    targetMonday,
+    year,
+    month,
+    weekOfMonth: weekNum
+  };
+}
+
+// 📌 4-2. 지정한 주차의 시간표 데이터가 없을 경우 기본 템플릿 구조 생성 (그룹 D 추가)
+function initScheduleForWeek(offset) {
+  if (!weeklySchedules[offset]) {
+    weeklySchedules[offset] = Array.from({length: 5}, (_, dayIdx) => ({
+      isOffDay: false,
+      offNote: '',
+      slots: TIME_SLOTS.map(() => ({
+        groups: [
+          { id: 'A', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] },
+          { id: 'B', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] },
+          { id: 'C', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] },
+          { id: 'D', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] }
+        ]
+      }))
+    }));
+    if (isDataLoadedFromFirebase || !isFirebaseConnected) {
+      saveAll();
+    }
+  } else {
+    weeklySchedules[offset].forEach(day => {
+      if (day.slots) {
+        day.slots.forEach(slot => {
+          if (slot.groups && slot.groups.length === 3) {
+            slot.groups.push({ id: 'D', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [] });
+          }
+        });
+      }
+    });
+  }
+}
+
+// 📌 4-3. 주차 변경 (지난주 / 다음주 이동)
+function changeWeek(dir) {
+  currentWeekOffset += dir;
+  initScheduleForWeek(currentWeekOffset);
+  renderProgramWeekHeader();
+  renderProgramSchedule();
+  renderCostSection();
+}
+
+// 📌 4-4. 요일별 탭 렌더링 (등록된 휴무/공휴일 사유 배지 표시)
+function renderProgramWeekHeader() {
+  const info = getWeekInfo(currentWeekOffset);
+  document.getElementById('currentWeekTitle').innerText = info.title;
+  document.getElementById('currentWeekSub').innerText = info.sub;
+
+  const container = document.getElementById('dayTabsContainer');
+  if (!container) return;
+
+  initScheduleForWeek(currentWeekOffset);
+  const currentWeekData = weeklySchedules[currentWeekOffset];
+
+  container.className = "grid grid-cols-5 gap-1.5 sm:gap-2.5 bg-white p-2 sm:p-3 rounded-2xl border border-slate-200 shadow-sm";
+
+  container.innerHTML = DAY_NAMES.map((dName, i) => {
+    const isOff = currentWeekData?.[i]?.isOffDay || false;
+    const offNote = currentWeekData?.[i]?.offNote || '휴무';
+    const isSelected = (i === currentDayIdx);
+
+    let tabBgClass = isSelected 
+      ? (isOff ? 'bg-rose-600 text-white font-black shadow-md border-rose-600' : 'bg-blue-600 text-white font-black shadow-md border-blue-600')
+      : (isOff ? 'bg-rose-50 text-rose-700 border-rose-200 font-bold' : 'bg-white text-slate-800 border-slate-200 hover:border-blue-300 font-bold');
+
+    return `
+      <button onclick="selectDay(${i})" class="flex flex-col items-center justify-between p-1 sm:p-2 rounded-xl border transition-all ${tabBgClass} focus:outline-none">
+        <div class="text-base sm:text-lg font-black leading-tight">${dName}</div>
+        <div class="text-xs sm:text-sm opacity-90 font-bold mt-0.5">${info.dayDates[i]}</div>
+        ${isOff ? `<div class="mt-1.5 text-[11px] sm:text-xs font-black px-2 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'} truncate max-w-full">${offNote}</div>` : ''}
+      </button>
+    `;
+  }).join('');
+}
+
+// 📌 4-5. 요일별 센터 휴무 여부 체크 처리 (휴일 달력 모달 연동 호환 유지)
+function toggleDayOff(dayIdx, checked) {
+  initScheduleForWeek(currentWeekOffset);
+  weeklySchedules[currentWeekOffset][dayIdx].isOffDay = checked;
+  if (!checked) weeklySchedules[currentWeekOffset][dayIdx].offNote = '';
+  saveAll();
+  renderProgramWeekHeader();
+  renderProgramSchedule();
+  renderCostSection();
+}
+
+// 📌 4-6. 특정 요일 선택
+function selectDay(idx) {
+  currentDayIdx = idx;
+  renderProgramWeekHeader();
+  renderProgramSchedule();
+}
+
+// 📌 4-7. 이용인의 이용시간, 시작일, 종료일, 휴원 여부 기준 특정 타임슬롯 출석 여부 판별
+function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
+  if (!u || u.status === '종료') return false;
+  if (u.status === '휴원') return false;
+
+  if (currentDateStr) {
+    if (u.startDate && currentDateStr < u.startDate) return false;
+    if (u.endDate && currentDateStr > u.endDate) return false;
+
+    if (u.leaveInfo && u.leaveInfo.start && u.leaveInfo.end) {
+      if (currentDateStr >= u.leaveInfo.start && currentDateStr <= u.leaveInfo.end) {
+        return false;
+      }
+    }
+  }
+
+  if (u.hoursType === '09~15' && slotKey === '오후2') return false;
+  if ((u.hoursType === '12~18' || u.hoursType === '12~17') && slotKey === '오전') return false;
+  if (u.hoursType === '기타') {
+    const daySlots = (u.customSchedule || {})[dayName] || [];
+    if (!daySlots.includes(slotKey)) return false;
+  }
+  return true;
+}
+
+// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (휴가 간 종사자 회색 이름 및 빨간 (휴) 표기 연동)
+function renderProgramSchedule() {
+  renderProgramWeekHeader();
+  initScheduleForWeek(currentWeekOffset);
+  const container = document.getElementById('programSlotsContainer');
+  if (!container) return;
+  container.innerHTML = '';
+  const dayName = DAY_NAMES[currentDayIdx];
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const currentYM = currentDateStr.substring(0, 7);
+  const dayData = weeklySchedules[currentWeekOffset]?.[currentDayIdx];
+
+  if (!dayData) return;
+
+  if (dayData.isOffDay) {
+    const offTitle = dayData.offNote ? `${dayData.offNote} (센터 휴무일)` : '센터 휴무일';
+    container.innerHTML = `
+      <div class="bg-white rounded-3xl p-12 sm:p-16 border border-rose-100 text-center space-y-3 shadow-sm">
+        <div class="w-16 h-16 bg-rose-50 text-rose-500 rounded-2xl mx-auto flex items-center justify-center text-3xl shadow-2xs">
+          <i class="fa-solid fa-calendar-minus"></i>
+        </div>
+        <h3 class="text-xl sm:text-2xl font-black text-rose-600 tracking-tight">${dayName}요일 (${weekInfo.dayDates[currentDayIdx]}) - ${offTitle}</h3>
+        <p class="text-sm font-bold text-slate-500">오늘은 휴무일로 지정되어 모든 프로그램 수업(오전, 오후1, 오후2)이 진행되지 않습니다.</p>
+        <button onclick="openHolidayManageModal()" class="mt-2 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-black rounded-xl border border-rose-200">
+          📅 휴일 설정 변경
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  TIME_SLOTS.forEach((slot, slotIdx) => {
+    const slotData = dayData.slots[slotIdx];
+    const attendingStaffSet = new Set();
+    const attendingUserSet = new Set();
+
+    staff.forEach(st => {
+      if (st.resignDate && st.resignDate <= currentDateStr) return;
+
+      const matchedUsers = getStaffMatchedUsersForMonth(st, currentYM);
+      const activeAttendingUsers = matchedUsers.filter(uName => {
+        const uObj = users.find(x => x.name === uName);
+        return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr) : false;
+      });
+
+      if (activeAttendingUsers.length > 0) {
+        attendingStaffSet.add(st.name);
+        activeAttendingUsers.forEach(uName => attendingUserSet.add(uName));
+      }
+    });
+
+    const slotTotalStaffCount = attendingStaffSet.size;
+    const slotTotalUserCount = attendingUserSet.size;
+    const slotTotalTargetSum = slotTotalStaffCount + slotTotalUserCount;
+
+    const assignedStaffSet = new Set();
+    const assignedUserSet = new Set();
+    let slotTotalUsers = 0;
+    let slotTotalStaff = 0;
+
+    slotData.groups.forEach(group => {
+      slotTotalStaff += (group.matchedStaffNames || []).length;
+      (group.matchedStaffNames || []).forEach(sName => {
+        assignedStaffSet.add(sName);
+        const st = staff.find(x => x.name === sName);
+        const rawUsers = st ? getStaffMatchedUsersForMonth(st, currentYM) : [];
+        const activeAttendingUsers = rawUsers.filter(uName => {
+          const uObj = users.find(x => x.name === uName);
+          return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr) : false;
+        });
+        slotTotalUsers += activeAttendingUsers.length;
+        activeAttendingUsers.forEach(uName => assignedUserSet.add(uName));
+      });
+    });
+
+    const slotTotalSum = slotTotalUsers + slotTotalStaff;
+
+    let isFullyAssigned = false;
+    if (slotTotalTargetSum > 0) {
+      const allStaffAssigned = Array.from(attendingStaffSet).every(sName => assignedStaffSet.has(sName));
+      const allUsersAssigned = Array.from(attendingUserSet).every(uName => assignedUserSet.has(uName));
+      isFullyAssigned = allStaffAssigned && allUsersAssigned;
+    }
+
+    let statusBadgeHtml = isFullyAssigned
+      ? `<span class="bg-emerald-500 text-white text-xs sm:text-sm font-black px-2.5 py-1 rounded-full shadow-2xs flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> 배정완료</span>`
+      : `<span class="bg-rose-500 text-white text-xs sm:text-sm font-black px-2.5 py-1 rounded-full shadow-2xs flex items-center gap-1"><i class="fa-solid fa-circle-exclamation"></i> 미배정</span>`;
+
+    const slotEl = document.createElement('div');
+    slotEl.className = "bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3";
+
+    let html = `
+      <div class="text-base sm:text-lg font-black text-slate-800 flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
+        <span><i class="fa-regular fa-clock text-blue-600"></i> ${slot.name}</span>
+        
+        <div class="flex items-center gap-2">
+          ${statusBadgeHtml}
+          <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
+            전체: ${slotTotalUsers}/${slotTotalStaff} (${slotTotalSum}명)
+          </span>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+    `;
+
+    slotData.groups.forEach((group, gIdx) => {
+      let assignedGroupsHtml = '';
+      let groupUsersCount = 0;
+      let groupStaffCount = (group.matchedStaffNames || []).length;
+
+      (group.matchedStaffNames || []).forEach(sName => {
+        const st = staff.find(x => x.name === sName);
+        const rawUsers = st ? getStaffMatchedUsersForMonth(st, currentYM) : [];
+        const activeAttendingUsers = rawUsers.filter(uName => {
+          const uObj = users.find(x => x.name === uName);
+          return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr) : false;
+        });
+
+        groupUsersCount += activeAttendingUsers.length;
+        const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
+        
+        // 📌 해당 날짜 종사자의 휴가 여부 판별
+        const isStaffOnLeave = isStaffOnVacationOnDate(sName, currentDateStr);
+        const staffDisplay = isStaffOnLeave
+          ? `<span class="text-slate-400 font-bold line-through">${sName}</span><span class="text-rose-600 font-black ml-1 text-sm sm:text-sm">(휴)</span>`
+          : `<span class="text-slate-500 font-medium text-sm sm:text-base">/ ${sName}</span>`;
+
+        assignedGroupsHtml += `
+          <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-2 shadow-2xs">
+            <i class="fa-regular fa-square text-blue-500 font-bold text-xs"></i>
+            <div class="flex-1 truncate">
+              <strong class="font-black text-slate-900 text-base sm:text-lg">${userText}</strong> 
+              ${staffDisplay}
+            </div>
+          </div>
+        `;
+      });
+
+      const groupTotalSum = groupUsersCount + groupStaffCount;
+
+      let cardBgClass = "bg-slate-50 border-slate-200";
+      let locBadgeClass = "bg-slate-200 text-slate-700";
+      const locType = group.locType || '내부';
+      if (locType === '외부') {
+        cardBgClass = "bg-emerald-50/80 border-emerald-300";
+        locBadgeClass = "bg-emerald-200/80 text-emerald-900";
+      } else if (locType === '협력') {
+        cardBgClass = "bg-rose-50/80 border-rose-300";
+        locBadgeClass = "bg-rose-200/80 text-rose-900";
+      }
+
+      const paidBadgeText = group.isPaid ? ' <span class="text-amber-600 font-extrabold text-xs sm:text-sm ml-1">(비용발생)</span>' : '';
+      
+      const displayProgName = group.name 
+        ? `<span class="text-slate-900">${group.name}</span>${paidBadgeText}` 
+        : `<span class="text-slate-400 font-bold">(프로그램명 미입력)</span>${paidBadgeText}`;
+
+      html += `
+        <div class="${cardBgClass} border rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-h-[210px] transition-all">
+          <div>
+            <div class="flex justify-between items-center mb-2.5 gap-1.5 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="bg-blue-600 text-white text-sm font-black px-2.5 py-1 rounded-lg shadow-2xs">그룹 ${group.id}</span>
+                <span class="text-sm sm:text-base font-extrabold text-slate-800 bg-white/90 border border-slate-200 px-2.5 py-0.5 rounded-md">
+                  ${groupUsersCount}/${groupStaffCount} (${groupTotalSum}명)
+                </span>
+              </div>
+              <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-3 py-1 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-lg shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
+            </div>
+
+            <h4 class="font-black text-lg sm:text-xl mb-1.5 truncate">${displayProgName}</h4>
+            
+            <div class="flex items-center gap-2 mb-3">
+              <span class="text-base sm:text-lg text-slate-700 font-bold truncate"><i class="fa-solid fa-location-dot text-rose-500"></i> ${group.loc || '장소미정'}</span>
+              <span class="${locBadgeClass} text-xs sm:text-sm font-extrabold px-2.5 py-0.5 rounded-md">${locType}</span>
+            </div>
+            
+            <div>
+              ${assignedGroupsHtml || '<span class="text-sm text-slate-400 font-bold block py-1">(배정 매칭그룹 없음)</span>'}
+            </div>
+          </div>
+        </div>
+      `;
+    });
+
+    html += `</div>`;
+    slotEl.innerHTML = html;
+    container.appendChild(slotEl);
+  });
+}
+
+let editingSlotIdx = null, editingGroupIdx = null;
+let tempGroupStaffNames = [];
+
+// 📌 4-9. 특정 그룹의 프로그램 내용 및 담당 종사자 배정 수정 모달창 열기 (유료/무료 구분 세팅)
+function openEditGroupModal(slotIdx, gIdx) {
+  editingSlotIdx = slotIdx;
+  editingGroupIdx = gIdx;
+
+  initScheduleForWeek(currentWeekOffset);
+  const group = weeklySchedules[currentWeekOffset]?.[currentDayIdx]?.slots?.[slotIdx]?.groups?.[gIdx];
+
+  if (!group) return alert("프로그램 정보를 찾을 수 없습니다.");
+
+  document.getElementById('modalSlotTitle').innerText = `그룹 ${group.id} 프로그램 수정`;
+  
+  // 📌 무료/유료 라디오 선택 상태 설정 및 UI 전환
+  const isPaid = !!group.isPaid;
+  const radios = document.getElementsByName('modalIsPaidRadio');
+  radios.forEach(r => {
+    r.checked = isPaid ? (r.value === 'paid') : (r.value === 'free');
+  });
+
+  toggleModalProgInputType();
+
+  if (isPaid) {
+    renderPaidProgramMasterSelectOptions(group.name || '');
+  } else {
+    document.getElementById('modalProgName').value = group.name || '';
+  }
+
+  document.getElementById('modalProgLoc').value = group.loc || '';
+  
+  const locRadios = document.getElementsByName('modalLocType');
+  locRadios.forEach(r => r.checked = (r.value === (group.locType || '내부')));
+
+  tempGroupStaffNames = [...(group.matchedStaffNames || [])];
+
+  renderModalMatchingGroups();
+  document.getElementById('editModal').classList.remove('hidden');
+}
+
+// 📌 4-10. 무료/유료 라디오 선택에 따른 프로그램명 입력창 UI 전환
+function toggleModalProgInputType() {
+  const isPaid = document.querySelector('input[name="modalIsPaidRadio"]:checked')?.value === 'paid';
+  const freeBox = document.getElementById('modalProgFreeBox');
+  const paidBox = document.getElementById('modalProgPaidBox');
+
+  if (isPaid) {
+    if (freeBox) freeBox.classList.add('hidden');
+    if (paidBox) paidBox.classList.remove('hidden');
+    const currentSelectedVal = document.getElementById('modalProgSelect')?.value || '';
+    renderPaidProgramMasterSelectOptions(currentSelectedVal);
+  } else {
+    if (paidBox) paidBox.classList.add('hidden');
+    if (freeBox) freeBox.classList.remove('hidden');
+  }
+}
+
+// 📌 4-11. 유료 프로그램 선택 드롭다운 (해당 월 '이용중' 프로그램만 필터링 노출 - 가나다순 정렬)
+function renderPaidProgramMasterSelectOptions(selectedName = '') {
+  const selectEl = document.getElementById('modalProgSelect');
+  if (!selectEl) return;
+
+  if (typeof paidProgramMasterList === 'undefined' || paidProgramMasterList.length === 0) {
+    selectEl.innerHTML = `<option value="">등록된 유료 프로그램이 없습니다.</option>`;
+    return;
+  }
+
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const currentYM = currentDateStr.substring(0, 7);
+  const [y, m] = currentYM.split('-').map(Number);
+
+  // 📌 해당 연월 기준 '이용중' 상태인 유료 프로그램만 추출
+  const activeMasterList = paidProgramMasterList.filter(p => {
+    if (typeof getPaidProgramStatusForMonth === 'function') {
+      return getPaidProgramStatusForMonth(p.name, y, m) === '이용중';
+    }
+    return true;
+  });
+
+  if (activeMasterList.length === 0) {
+    selectEl.innerHTML = `<option value="">(${y}년 ${m}월 이용 중인 유료 프로그램 없음)</option>`;
+    return;
+  }
+
+  // 📌 이용 중인 유료 프로그램 목록을 프로그램명 기준 가나다순 정렬
+  const sortedMasterList = [...activeMasterList].sort((a, b) => {
+    return (a.name || '').localeCompare(b.name || '', 'ko-KR');
+  });
+
+  selectEl.innerHTML = '<option value="">-- 유료프로그램 선택 --</option>' + sortedMasterList.map(p => {
+    const isSel = p.name === selectedName ? 'selected' : '';
+    return `<option value="${p.name}" ${isSel}>${p.name}</option>`;
+  }).join('');
+}
+
+// 📌 4-12. 그룹 프로그램 수정 모달창 닫기
+function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
+
+// 📌 4-13. 그룹 수정 모달 내부 매칭 가능한 제공인력 리스트 렌더링 (휴가 간 종사자 회색 및 (휴) 배지 표기 추가)
+function renderModalMatchingGroups() {
+  const container = document.getElementById('modalMatchingGroupsContainer');
+  const dayName = DAY_NAMES[currentDayIdx];
+  const slotKey = TIME_SLOTS[editingSlotIdx].key;
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const currentYM = currentDateStr.substring(0, 7);
+  const currentSlotGroups = weeklySchedules[currentWeekOffset]?.[currentDayIdx]?.slots?.[editingSlotIdx]?.groups || [];
+
+  const takenStaffByOtherGroups = new Set();
+  currentSlotGroups.forEach((g, idx) => {
+    if (idx !== editingGroupIdx) {
+      (g.matchedStaffNames || []).forEach(sName => takenStaffByOtherGroups.add(sName));
+    }
+  });
+
+  const activeStaff = staff.filter(s => !s.resignDate || s.resignDate > currentDateStr);
+
+  if (activeStaff.length === 0) {
+    container.innerHTML = `<div class="text-center py-4 text-xs sm:text-sm font-bold text-slate-400">등록된 제공인력이 없습니다.</div>`;
+    return;
+  }
+
+  container.innerHTML = activeStaff.map(s => {
+    const isChecked = tempGroupStaffNames.includes(s.name);
+    const isDisabled = takenStaffByOtherGroups.has(s.name);
+    const isOnLeave = isStaffOnVacationOnDate(s.name, currentDateStr);
+
+    const attendingUsers = getStaffMatchedUsersForMonth(s, currentYM).filter(uName => {
+      const uObj = users.find(x => x.name === uName);
+      return uObj && isUserAttendingSlot(uObj, dayName, slotKey, currentDateStr);
+    });
+
+    const usersText = attendingUsers.length > 0 ? attendingUsers.join(', ') : '없음';
+
+    let itemBgClass = "bg-white border-slate-200 hover:border-blue-300";
+    let textStyle = "text-slate-900";
+    if (isDisabled) {
+      itemBgClass = "bg-slate-200/60 border-slate-300 opacity-60 cursor-not-allowed";
+      textStyle = "text-slate-500 line-through";
+    } else if (isOnLeave) {
+      // 📌 휴가 중인 제공인력: 회색 바탕 + 회색 텍스트 강조
+      itemBgClass = isChecked ? "bg-rose-50/70 border-rose-300" : "bg-slate-100 border-slate-200";
+      textStyle = "text-slate-400 font-bold";
+    } else if (isChecked) {
+      itemBgClass = "bg-blue-50/70 border-blue-300 shadow-2xs";
+    }
+
+    return `
+      <label class="flex items-center gap-3 p-3 rounded-xl border ${itemBgClass} transition-all ${isDisabled ? '' : 'cursor-pointer'}">
+        <input type="checkbox" onchange="toggleModalMatchingGroup('${s.name}')" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} class="w-4 h-4 accent-blue-600">
+        <div class="flex-1 flex items-center justify-between text-xs sm:text-sm overflow-hidden">
+          <div class="truncate">
+            <strong class="font-black ${textStyle}">${usersText}</strong>
+            <span class="${isOnLeave ? 'text-slate-400 line-through' : 'text-slate-500 font-bold'}"> / ${s.name}</span>
+          </div>
+          <div class="flex items-center gap-1 flex-shrink-0 ml-2">
+            ${isOnLeave ? '<span class="text-xs font-black text-rose-600 bg-rose-100 px-2 py-0.5 rounded border border-rose-200">(휴)</span>' : ''}
+            ${isDisabled ? '<span class="text-xs font-extrabold text-slate-500 bg-slate-300/80 px-2 py-0.5 rounded">다른 그룹 선택됨</span>' : ''}
+          </div>
+        </div>
+      </label>
+    `;
+  }).join('');
+}
+
+// 📌 4-14. 모달 내 제공인력 배정 체크박스 토글
+function toggleModalMatchingGroup(sName) {
+  tempGroupStaffNames = tempGroupStaffNames.includes(sName) ? tempGroupStaffNames.filter(n => n !== sName) : [...tempGroupStaffNames, sName];
+  renderModalMatchingGroups();
+}
+
+// 📌 4-15. 수정된 그룹 프로그램 정보 및 배정 제공인력 저장 (유료/무료 구분 반영)
+function saveGroupModal() {
+  if (editingSlotIdx === null || editingGroupIdx === null) return;
+
+  const group = weeklySchedules[currentWeekOffset]?.[currentDayIdx]?.slots?.[editingSlotIdx]?.groups?.[editingGroupIdx];
+  if (!group) return;
+
+  const isPaid = document.querySelector('input[name="modalIsPaidRadio"]:checked')?.value === 'paid';
+  
+  if (isPaid) {
+    const progSelect = document.getElementById('modalProgSelect');
+    group.name = progSelect ? progSelect.value : '';
+    group.isPaid = true;
+  } else {
+    group.name = document.getElementById('modalProgName').value.trim();
+    group.isPaid = false;
+  }
+
+  group.loc = document.getElementById('modalProgLoc').value.trim();
+  group.locType = document.querySelector('input[name="modalLocType"]:checked')?.value || '내부';
+  group.matchedStaffNames = [...tempGroupStaffNames];
+
+  saveAll();
+  closeModal();
+  renderProgramSchedule();
+  renderCostSection();
+}
+
+// 📌 4-16. 주차 선택 복사 모달 열기
+function openCopyWeekModal() {
+  const selectEl = document.getElementById('copySourceWeekSelect');
+  if (!selectEl) return;
+  selectEl.innerHTML = '';
+
+  const offsets = [-3, -2, -1, 1, 2, 3];
+
+  offsets.forEach(offset => {
+    const targetOffset = currentWeekOffset + offset;
+    const weekInfo = getWeekInfo(targetOffset);
+    
+    let labelPrefix = offset < 0 ? `${Math.abs(offset)}주 전` : `${offset}주 후`;
+    const startFormatted = weekInfo.dayDates[0];
+    const endFormatted = weekInfo.dayDates[4];
+
+    const option = document.createElement('option');
+    option.value = targetOffset;
+    option.textContent = `[${labelPrefix}] ${weekInfo.year}년 ${weekInfo.month}월 ${weekInfo.weekOfMonth}주차 (${startFormatted} ~ ${endFormatted})`;
+    
+    if (offset === -1) option.selected = true;
+    selectEl.appendChild(option);
+  });
+
+  const modal = document.getElementById('copyWeekModal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+// 📌 4-17. 주차 선택 복사 모달 닫기
+function closeCopyWeekModal() {
+  const modal = document.getElementById('copyWeekModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+// 📌 4-18. 선택한 주차의 시간표를 현재 주차로 복사 실행
+function executeCopyWeekSchedule() {
+  const selectEl = document.getElementById('copySourceWeekSelect');
+  if (!selectEl) return;
+  
+  const sourceOffset = parseInt(selectEl.value, 10);
+  if (isNaN(sourceOffset)) return alert('복사할 주차를 올바르게 선택해 주세요.');
+
+  const sourceWeekInfo = getWeekInfo(sourceOffset);
+  const currentWeekInfo = getWeekInfo(currentWeekOffset);
+
+  const confirmMsg = `[${sourceWeekInfo.year}년 ${sourceWeekInfo.month}월 ${sourceWeekInfo.weekOfMonth}주차] 일정을\n현재 [${currentWeekInfo.year}년 ${currentWeekInfo.month}월 ${currentWeekInfo.weekOfMonth}주차]로 복사하시겠습니까?\n\n(현재 주차의 기존 일정은 덮어씌워집니다.)`;
+
+  if (!confirm(confirmMsg)) return;
+
+  initScheduleForWeek(sourceOffset);
+  const sourceSchedule = weeklySchedules[sourceOffset];
+  weeklySchedules[currentWeekOffset] = JSON.parse(JSON.stringify(sourceSchedule));
+
+  saveAll();
+  renderProgramSchedule();
+  renderCostSection();
+  closeCopyWeekModal();
+  alert('선택한 주차의 일정이 성공적으로 복사되었습니다.');
+}
+
+// 📌 4-19. 이용인별 월간 시간표 모달 전역 상태 변수
+let ttYear = costYear || new Date().getFullYear();
+let ttMonth = costMonth || (new Date().getMonth() + 1);
+
+// 📌 4-20. 이용인별 월간 달력형 시간표 모달창 열기
+function openUserTimetableModal() {
+  const userSelect = document.getElementById('ttUserSelect');
+  if (!userSelect) return;
+
+  if (users.length === 0) {
+    alert('등록된 이용인이 없습니다.');
+    return;
+  }
+  
+  const now = new Date();
+  ttYear = now.getFullYear();
+  ttMonth = now.getMonth() + 1;
+  const currentYM = `${ttYear}-${String(ttMonth).padStart(2, '0')}`;
+
+  userSelect.innerHTML = users.map(u => {
+    const matchedStaff = staff.find(s => {
+      const uList = getStaffMatchedUsersForMonth(s, currentYM);
+      return uList.includes(u.name);
+    });
+    const staffLabel = matchedStaff ? matchedStaff.name : '매칭없음';
+    const statusTag = u.status === '이용중' ? '' : ` [${u.status}]`;
+    return `<option value="${u.name}">${u.name}${statusTag} (${staffLabel})</option>`;
+  }).join('');
+
+  document.getElementById('userTimetableModal').classList.remove('hidden');
+  renderUserTimetableCalendar();
+}
+
+// 📌 4-21. 월간 시간표 달력 연월 변경
+function changeTimetableMonth(delta) {
+  ttMonth += delta;
+  if (ttMonth < 1) {
+    ttMonth = 12;
+    ttYear--;
+  } else if (ttMonth > 12) {
+    ttMonth = 1;
+    ttYear++;
+  }
+
+  const userSelect = document.getElementById('ttUserSelect');
+  if (userSelect && users.length > 0) {
+    const currentSelectedUser = userSelect.value;
+    const currentYM = `${ttYear}-${String(ttMonth).padStart(2, '0')}`;
+    
+    userSelect.innerHTML = users.map(u => {
+      const matchedStaff = staff.find(s => {
+        const uList = getStaffMatchedUsersForMonth(s, currentYM);
+        return uList.includes(u.name);
+      });
+      const staffLabel = matchedStaff ? matchedStaff.name : '매칭없음';
+      const statusTag = u.status === '이용중' ? '' : ` [${u.status}]`;
+      return `<option value="${u.name}" ${u.name === currentSelectedUser ? 'selected' : ''}>${u.name}${statusTag} (${staffLabel})</option>`;
+    }).join('');
+  }
+
+  renderUserTimetableCalendar();
+}
+
+// 📌 4-22. 이용인별 월간 달력형 시간표 렌더링 (휴원 및 종료일 반영)
+function renderUserTimetableCalendar() {
+  const uName = document.getElementById('ttUserSelect')?.value;
+  document.getElementById('ttMonthTitle').innerText = `${ttYear}년 ${ttMonth}월`;
+
+  const gridContainer = document.getElementById('userTimetableCalendarGrid');
+  if (!gridContainer || !uName) return;
+
+  gridContainer.innerHTML = '';
+  const uObj = users.find(x => x.name === uName);
+
+  const firstDay = new Date(ttYear, ttMonth - 1, 1);
+  const lastDay = new Date(ttYear, ttMonth, 0);
+  const totalDays = lastDay.getDate();
+
+  let firstDayOfWeek = firstDay.getDay();
+  let emptyCells = 0;
+  if (firstDayOfWeek >= 1 && firstDayOfWeek <= 5) {
+    emptyCells = firstDayOfWeek - 1;
+  } else if (firstDayOfWeek === 0) {
+    emptyCells = 1;
+  }
+
+  for (let i = 0; i < emptyCells; i++) {
+    const emptyDiv = document.createElement('div');
+    emptyDiv.className = "bg-slate-50/50 border border-slate-100 rounded-xl p-2 min-h-[90px] sm:min-h-[110px]";
+    gridContainer.appendChild(emptyDiv);
+  }
+
+  for (let day = 1; day <= totalDays; day++) {
+    const curDate = new Date(ttYear, ttMonth - 1, day);
+    const dayOfWeek = curDate.getDay();
+
+    if (dayOfWeek === 0 || dayOfWeek === 6) continue;
+
+    const dateStr = `${ttYear}-${String(ttMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const dayName = DAY_NAMES[dayOfWeek - 1];
+
+    let targetWeekKey = null;
+    let targetDayIdx = -1;
+
+    Object.keys(weeklySchedules).forEach(wKey => {
+      const wInfo = getWeekInfo(Number(wKey));
+      const idx = wInfo.dayFullDates.indexOf(dateStr);
+      if (idx !== -1) {
+        targetWeekKey = wKey;
+        targetDayIdx = idx;
+      }
+    });
+
+    const dayData = targetWeekKey !== null ? weeklySchedules[targetWeekKey]?.[targetDayIdx] : null;
+    const isOff = dayData?.isOffDay || false;
+    const offNote = dayData?.offNote || '';
+
+    let isUserEnded = false;
+    let isUserOnLeave = false;
+    if (uObj) {
+      if (uObj.endDate && dateStr > uObj.endDate) isUserEnded = true;
+      if (uObj.status === '휴원') isUserOnLeave = true;
+      if (uObj.leaveInfo?.start && uObj.leaveInfo?.end) {
+        if (dateStr >= uObj.leaveInfo.start && dateStr <= uObj.leaveInfo.end) {
+          isUserOnLeave = true;
+        }
+      }
+    }
+
+    const slotProgNames = ['-', '-', '-'];
+
+    if (dayData && !isOff && !isUserEnded && !isUserOnLeave) {
+      TIME_SLOTS.forEach((slot, sIdx) => {
+        const slotGroup = dayData.slots[sIdx]?.groups || [];
+        for (const g of slotGroup) {
+          const staffList = g.matchedStaffNames || [];
+          let userMatched = false;
+
+          for (const sName of staffList) {
+            const st = staff.find(x => x.name === sName);
+            const rawUsers = st ? getStaffMatchedUsersForMonth(st, `${ttYear}-${String(ttMonth).padStart(2, '0')}`) : [];
+            const activeAttendingUsers = rawUsers.filter(u => {
+              const xObj = users.find(x => x.name === u);
+              return xObj ? isUserAttendingSlot(xObj, dayName, slot.key, dateStr) : false;
+            });
+
+            if (activeAttendingUsers.includes(uName)) {
+              userMatched = true;
+              break;
+            }
+          }
+
+          if (userMatched) {
+            slotProgNames[sIdx] = g.name || '미정';
+            break;
+          }
+        }
+      });
+    }
+
+    const dayCard = document.createElement('div');
+    
+    if (isOff) {
+      dayCard.className = "border rounded-xl p-2 min-h-[95px] sm:min-h-[115px] flex flex-col justify-between bg-rose-50/60 border-rose-200 shadow-2xs";
+      dayCard.innerHTML = `
+        <div class="flex justify-between items-center mb-1">
+          <span class="font-black text-xs sm:text-sm text-rose-600">${day}일</span>
+          <span class="text-[10px] font-extrabold text-rose-500 bg-rose-100 px-1.5 py-0.5 rounded truncate max-w-[60px]">${offNote || '휴무'}</span>
+        </div>
+        <div class="flex-1 flex items-center justify-center text-xs font-bold text-rose-400">수업 없음</div>
+      `;
+    } else if (isUserEnded) {
+      dayCard.className = "border rounded-xl p-2 min-h-[95px] sm:min-h-[115px] flex flex-col justify-between bg-slate-100/70 border-slate-200 shadow-2xs";
+      dayCard.innerHTML = `
+        <div class="flex justify-between items-center mb-1">
+          <span class="font-black text-xs sm:text-sm text-slate-500">${day}일</span>
+          <span class="text-[10px] font-extrabold text-rose-600 bg-rose-100 px-1.5 py-0.5 rounded truncate">종료</span>
+        </div>
+        <div class="flex-1 flex items-center justify-center text-xs font-bold text-slate-400">이용 종료</div>
+      `;
+    } else if (isUserOnLeave) {
+      dayCard.className = "border rounded-xl p-2 min-h-[95px] sm:min-h-[115px] flex flex-col justify-between bg-amber-50/60 border-amber-200 shadow-2xs";
+      dayCard.innerHTML = `
+        <div class="flex justify-between items-center mb-1">
+          <span class="font-black text-xs sm:text-sm text-amber-700">${day}일</span>
+          <span class="text-[10px] font-extrabold text-amber-100 px-1.5 py-0.5 rounded truncate">휴원</span>
+        </div>
+        <div class="flex-1 flex items-center justify-center text-xs font-bold text-amber-600">휴원 기간</div>
+      `;
+    } else {
+      dayCard.className = "border rounded-xl p-2 min-h-[95px] sm:min-h-[115px] flex flex-col justify-between bg-white border-slate-200 shadow-2xs";
+      dayCard.innerHTML = `
+        <div class="font-black text-xs sm:text-sm text-slate-800 mb-1 border-b border-slate-100 pb-0.5">
+          ${day}일
+        </div>
+        <div class="space-y-1 text-[11px] sm:text-xs flex-1">
+          <div class="truncate text-slate-700"><span class="font-bold text-blue-600 text-[10px]">오전</span> ${slotProgNames[0]}</div>
+          <div class="truncate text-slate-700"><span class="font-bold text-emerald-600 text-[10px]">오후1</span> ${slotProgNames[1]}</div>
+          <div class="truncate text-slate-700"><span class="font-bold text-amber-600 text-[10px]">오후2</span> ${slotProgNames[2]}</div>
+        </div>
+      `;
+    }
+
+    gridContainer.appendChild(dayCard);
+  }
+}
+
+// 📌 4-23. 이용인별 월간 시간표 모달창 닫기
+function closeUserTimetableModal() {
+  document.getElementById('userTimetableModal').classList.add('hidden');
+}
+
+// =========================================================================
+// 📌 4-24 ~ 4-30. 휴일 관리 모달 연동 전역 변수 및 컨트롤러 함수들
+// =========================================================================
+
+// 📌 4-24. 휴일 달력 모달 전역 상태 변수
+let holYear = _now.getFullYear();
+let holMonth = _now.getMonth() + 1;
+
+// 📌 4-25. 휴일 관리 모달창 열기
+function openHolidayManageModal() {
+  holYear = _now.getFullYear();
+  holMonth = _now.getMonth() + 1;
+  renderHolidayCalendar();
+  document.getElementById('holidayManageModal').classList.remove('hidden');
+}
+
+// 📌 4-26. 휴일 관리 모달창 닫기
+function closeHolidayManageModal() {
+  document.getElementById('holidayManageModal').classList.add('hidden');
+}
+
+// 📌 4-27. 휴일 달력 월 변경
+function changeHolidayMonth(dir) {
+  holMonth += dir;
+  if (holMonth < 1) { holMonth = 12; holYear--; }
+  else if (holMonth > 12) { holMonth = 1; holYear++; }
+  renderHolidayCalendar();
+}
+
+// 📌 4-28. 월~금 5일 휴일 관리 달력 렌더링
+function renderHolidayCalendar() {
+  document.getElementById('holidayMonthTitle').innerText = `${holYear}년 ${holMonth}월`;
+  const container = document.getElementById('holidayCalendarGrid');
+  if (!container) return;
+
+  container.innerHTML = '';
+
+  const firstDay = new Date(holYear, holMonth - 1, 1);
+  const lastDay = new Date(holYear, holMonth, 0);
+  const totalDays = lastDay.getDate();
+
+  let firstDayOfWeek = firstDay.getDay();
+  let emptyCells = 0;
+  if (firstDayOfWeek >= 1 && firstDayOfWeek <= 5) {
+    emptyCells = firstDayOfWeek - 1;
+  } else if (firstDayOfWeek === 0) {
+    emptyCells = 1;
+  }
+
+  for (let i = 0; i < emptyCells; i++) {
+    const emptyDiv = document.createElement('div');
+    emptyDiv.className = "bg-slate-50/50 border border-slate-100 rounded-lg sm:rounded-xl p-1 sm:p-2 min-h-[60px] sm:min-h-[85px]";
+    container.appendChild(emptyDiv);
+  }
+
+  for (let day = 1; day <= totalDays; day++) {
+    const curDate = new Date(holYear, holMonth - 1, day);
+    const dayOfWeek = curDate.getDay();
+
+    if (dayOfWeek === 0 || dayOfWeek === 6) continue;
+
+    const dateStr = `${holYear}-${String(holMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    
+    let targetWeekKey = null;
+    let targetDayIdx = -1;
+
+    Object.keys(weeklySchedules).forEach(wKey => {
+      const wInfo = getWeekInfo(Number(wKey));
+      const idx = wInfo.dayFullDates.indexOf(dateStr);
+      if (idx !== -1) {
+        targetWeekKey = wKey;
+        targetDayIdx = idx;
+      }
+    });
+
+    let isOff = false;
+    let offNote = '';
+
+    if (targetWeekKey !== null && targetDayIdx !== -1) {
+      const dayData = weeklySchedules[targetWeekKey]?.[targetDayIdx];
+      if (dayData) {
+        isOff = !!dayData.isOffDay;
+        offNote = dayData.offNote || '';
+      }
+    }
+
+    const card = document.createElement('div');
+    card.className = `border rounded-lg sm:rounded-xl p-1 sm:p-2 min-h-[65px] sm:min-h-[85px] flex flex-col justify-between transition-all ${
+      isOff ? 'bg-rose-50/90 border-rose-300 shadow-2xs' : 'bg-white border-slate-200'
+    }`;
+
+    card.innerHTML = `
+      <div class="flex justify-between items-center gap-0.5">
+        <span class="font-black text-[11px] sm:text-xs ${isOff ? 'text-rose-700' : 'text-slate-800'}">${day}일</span>
+        <label class="flex items-center gap-0.5 sm:gap-1 cursor-pointer text-[10px] sm:text-[11px] font-bold ${isOff ? 'text-rose-600' : 'text-slate-400'}">
+          <input type="checkbox" ${isOff ? 'checked' : ''} onchange="toggleHolidayDate('${dateStr}', this.checked)" class="w-3 h-3 sm:w-3.5 sm:h-3.5 accent-rose-600">
+          <span class="hidden xs:inline">휴무</span>
+        </label>
+      </div>
+      <div class="mt-0.5 sm:mt-1">
+        ${isOff ? `
+          <input type="text" value="${offNote}" placeholder="휴일명" 
+                 onchange="updateHolidayNote('${dateStr}', this.value)"
+                 class="w-full text-[10px] sm:text-xs p-0.5 sm:p-1 border border-rose-200 rounded-md sm:rounded-lg bg-white font-bold text-rose-800 outline-none focus:ring-1 focus:ring-rose-400">
+        ` : `<span class="text-[9px] sm:text-[11px] text-slate-300 font-bold block text-center py-0.5">정상</span>`}
+      </div>
+    `;
+
+    container.appendChild(card);
+  }
+}
+
+// 📌 4-29. 특정 날짜의 휴무 체크 여부 토글 및 주차 데이터 자동 초기화/동기화
+function toggleHolidayDate(dateStr, checked) {
+  let targetWeekKey = null;
+  let targetDayIdx = -1;
+
+  Object.keys(weeklySchedules).forEach(wKey => {
+    const wInfo = getWeekInfo(Number(wKey));
+    const idx = wInfo.dayFullDates.indexOf(dateStr);
+    if (idx !== -1) {
+      targetWeekKey = wKey;
+      targetDayIdx = idx;
+    }
+  });
+
+  if (targetWeekKey === null || targetDayIdx === -1) {
+    const d = new Date(dateStr);
+    const diffDays = Math.round((d - _thisMonday) / (24 * 60 * 60 * 1000));
+    const offset = Math.floor(diffDays / 7) + currentWeekOffset;
+    initScheduleForWeek(offset);
+    
+    const wInfo = getWeekInfo(offset);
+    targetWeekKey = offset;
+    targetDayIdx = wInfo.dayFullDates.indexOf(dateStr);
+  }
+
+  if (targetWeekKey !== null && targetDayIdx !== -1) {
+    weeklySchedules[targetWeekKey][targetDayIdx].isOffDay = checked;
+    if (!checked) weeklySchedules[targetWeekKey][targetDayIdx].offNote = '';
+    saveAll();
+    renderHolidayCalendar();
+    renderProgramSchedule();
+    renderCostSection();
+  }
+}
+
+// 📌 4-30. 특정 날짜의 휴일 사유 텍스트 업데이트 및 저장
+function updateHolidayNote(dateStr, noteText) {
+  Object.keys(weeklySchedules).forEach(wKey => {
+    const wInfo = getWeekInfo(Number(wKey));
+    const idx = wInfo.dayFullDates.indexOf(dateStr);
+    if (idx !== -1) {
+      weeklySchedules[wKey][idx].offNote = noteText.trim();
+    }
+  });
+  saveAll();
+  renderProgramSchedule();
+}
