@@ -93,7 +93,7 @@ function getStaffMatchedUsersForMonth(staffObj, yearMonthStr) {
     const uObj = users.find(u => u.name === uName);
     if (!uObj) return false;
 
-    // 💡 [수정/추가] 이용 시작일(startDate/uStartDate)이 조회 월의 마지막 날짜보다 뒤(미래)면 제외
+    // 💡 이용 시작일(startDate/uStartDate)이 조회 월의 마지막 날짜보다 뒤(미래)면 제외
     const userStartDateStr = uObj.startDate || uObj.uStartDate;
     if (userStartDateStr && new Date(userStartDateStr) > monthLastDate) return false;
 
@@ -496,7 +496,7 @@ function renderMonthlyMatchStaffList(yearMonthStr) {
 
   const [y, m] = yearMonthStr.split('-').map(Number);
   const monthFirstDate = new Date(y, m - 1, 1);
-  // 💡 [신규 추가] 해당 월의 마지막 날짜(23:59:59)를 계산하여 미래 시작 이용인 판별 기준으로 사용
+  // 💡 해당 월의 마지막 날짜(23:59:59)를 계산하여 미래 시작 이용인 판별 기준으로 사용
   const monthLastDate = new Date(y, m, 0, 23, 59, 59);
 
   // 1. 해당 월 1일 기준으로 퇴사하지 않은 종사자만 매칭 관리 목록에 표시
@@ -507,7 +507,7 @@ function renderMonthlyMatchStaffList(yearMonthStr) {
 
   // 2. 해당 월 기준으로 실제 이용 중인 이용인만 칩 버튼으로 노출
   const activeUsersForMonth = users.filter(u => {
-    // 💡 [수정 포인트] 이용 시작일(startDate 또는 uStartDate)이 현재 조회 월의 마지막 날보다 뒤(미래)면 제외!
+    // 💡 이용 시작일(startDate 또는 uStartDate)이 현재 조회 월의 마지막 날보다 뒤(미래)면 제외
     const userStartDateStr = u.startDate || u.uStartDate;
     if (userStartDateStr && new Date(userStartDateStr) > monthLastDate) {
       return false;
