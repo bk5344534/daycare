@@ -192,7 +192,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
-// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (이용인은 정상 표시 + 휴가 교사만 (휴) 강조 표기)
+// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (휴가자 인원 집계 제외 반영)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -231,6 +231,9 @@ function renderProgramSchedule() {
 
     staff.forEach(st => {
       if (st.resignDate && st.resignDate <= currentDateStr) return;
+      
+      // 💡 휴가 중인 제공인력은 전체 참석 예상 집계 대상에서 제외
+      if (isStaffOnVacationOnDate(st.name, currentDateStr)) return;
 
       const matchedUsers = getStaffMatchedUsersForMonth(st, currentYM);
       const activeAttendingUsers = matchedUsers.filter(uName => {
@@ -254,15 +257,23 @@ function renderProgramSchedule() {
     let slotTotalStaff = 0;
 
     slotData.groups.forEach(group => {
-      slotTotalStaff += (group.matchedStaffNames || []).length;
+      // 💡 그룹별 배정 제공인력 중 휴가가 아닌 실제 출근 인원만 집계에 반영
+      const activeGroupStaff = (group.matchedStaffNames || []).filter(sName => !isStaffOnVacationOnDate(sName, currentDateStr));
+      slotTotalStaff += activeGroupStaff.length;
+
       (group.matchedStaffNames || []).forEach(sName => {
-        assignedStaffSet.add(sName);
+        const isOnVacation = isStaffOnVacationOnDate(sName, currentDateStr);
+        if (!isOnVacation) {
+          assignedStaffSet.add(sName);
+        }
+        
         const st = staff.find(x => x.name === sName);
         const rawUsers = st ? getStaffMatchedUsersForMonth(st, currentYM) : [];
         const activeAttendingUsers = rawUsers.filter(uName => {
           const uObj = users.find(x => x.name === uName);
           return uObj ? isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr) : false;
         });
+
         slotTotalUsers += activeAttendingUsers.length;
         activeAttendingUsers.forEach(uName => assignedUserSet.add(uName));
       });
@@ -301,7 +312,9 @@ function renderProgramSchedule() {
     slotData.groups.forEach((group, gIdx) => {
       let assignedGroupsHtml = '';
       let groupUsersCount = 0;
-      let groupStaffCount = (group.matchedStaffNames || []).length;
+
+      // 💡 그룹 카드 인원 표시용: 휴가가 아닌 출근 제공인력 수 계산
+      const activeGroupStaffCount = (group.matchedStaffNames || []).filter(sName => !isStaffOnVacationOnDate(sName, currentDateStr)).length;
 
       (group.matchedStaffNames || []).forEach(sName => {
         const st = staff.find(x => x.name === sName);
@@ -314,13 +327,11 @@ function renderProgramSchedule() {
         groupUsersCount += activeAttendingUsers.length;
         const userText = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '없음';
         
-        // 📌 해당 날짜 종사자의 휴가 여부 감지
         const isOnVacation = isStaffOnVacationOnDate(sName, currentDateStr);
 
-        // 💡 이용인은 항상 정상 검정색 텍스트로 노출되며, 휴가 중인 제공인력만 취소선 및 (휴) 태그 부착
         const staffDisplay = isOnVacation
           ? `<span class="text-slate-400 font-normal line-through me-1">/ ${sName}</span><span class="bg-rose-500 text-white font-black text-xs px-2 py-0.5 rounded-md shadow-2xs">휴</span>`
-          : `<span class="text-slate-500 font-medium text-sm sm:text-base">/ ${sName}</span>`;
+          : `<span class="text-slate-500 font-normal text-sm sm:text-base">/ ${sName}</span>`;
 
         assignedGroupsHtml += `
           <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border border-slate-200/90 mb-1 flex items-center gap-2 shadow-2xs">
@@ -333,7 +344,7 @@ function renderProgramSchedule() {
         `;
       });
 
-      const groupTotalSum = groupUsersCount + groupStaffCount;
+      const groupTotalSum = groupUsersCount + activeGroupStaffCount;
 
       let cardBgClass = "bg-slate-50 border-slate-200";
       let locBadgeClass = "bg-slate-200 text-slate-700";
@@ -359,7 +370,7 @@ function renderProgramSchedule() {
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="bg-blue-600 text-white text-sm font-black px-2.5 py-1 rounded-lg shadow-2xs">그룹 ${group.id}</span>
                 <span class="text-sm sm:text-base font-extrabold text-slate-800 bg-white/90 border border-slate-200 px-2.5 py-0.5 rounded-md">
-                  ${groupUsersCount}/${groupStaffCount} (${groupTotalSum}명)
+                  ${groupUsersCount}/${activeGroupStaffCount} (${groupTotalSum}명)
                 </span>
               </div>
               <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-3 py-1 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-lg shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
