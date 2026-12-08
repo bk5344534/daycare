@@ -9,7 +9,7 @@
 // 5. 이용인 개인별 월간 달력 시간표 모달 렌더링 (휴원 기간 범위 및 종료 상태 반영)
 // 6. 📌 월~금 5일 휴일 관리 달력 모달 연동 (체크박스 오작동 방지 및 휴무 사유 등록)
 // 7. 📌 휴가 등록된 제공인력만 빨간색 (휴) 상태 동적 표기 연동 (이용인은 정상 노출)
-// 8. 📌 제공인력 중심 팀 분리/개별 이용인 타 그룹 배정 및 인원 집계 자동 연동
+// 8. 📌 제공인력 중심 팀 분리/개별 이용인 타 그룹 배정 및 합치기 시 타 그룹 배정 자동 회수
 // =========================================================================
 
 // 📌 모달 임시 편집용 전역 상태 변수
@@ -276,7 +276,6 @@ function renderProgramSchedule() {
         const activeAttendingUsers = rawUsers.filter(uName => {
           const uObj = users.find(x => x.name === uName);
           if (!uObj || !isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr)) return false;
-          // 분리된 인원 중 체크 해제된 인원은 기존 그룹 집계에서 제외
           if (isSeparated) {
             return (group.customUserNames || []).includes(uName);
           }
@@ -287,7 +286,6 @@ function renderProgramSchedule() {
         activeAttendingUsers.forEach(uName => assignedUserSet.add(uName));
       });
 
-      // 개별 배정된 이용인 중 교사 묶음에 포함되지 않은 인원 합산
       (group.customUserNames || []).forEach(uName => {
         if (!assignedUserSet.has(uName)) {
           const uObj = users.find(x => x.name === uName);
@@ -335,7 +333,6 @@ function renderProgramSchedule() {
 
       const activeGroupStaffCount = (group.matchedStaffNames || []).filter(sName => !isStaffOnVacationOnDate(sName, currentDateStr)).length;
 
-      // 1. 제공인력 중심 묶음 배정 이용인 렌더링
       (group.matchedStaffNames || []).forEach(sName => {
         const isSeparated = (group.separatedStaffNames || []).includes(sName);
         const st = staff.find(x => x.name === sName);
@@ -369,12 +366,10 @@ function renderProgramSchedule() {
         `;
       });
 
-      // 2. 다른 그룹에서 이탈하여 해당 그룹으로 개별 배정된 이용인 렌더링
       const standaloneUsers = (group.customUserNames || []).filter(uName => {
         const uObj = users.find(x => x.name === uName);
         if (!uObj || !isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr)) return false;
         
-        // 원팀 배정으로 이미 포함된 이용인은 중복 제외
         return !(group.matchedStaffNames || []).some(sName => {
           const isSeparated = (group.separatedStaffNames || []).includes(sName);
           const st = staff.find(x => x.name === sName);
@@ -482,7 +477,6 @@ function openEditGroupModal(slotIdx, gIdx) {
   const locRadios = document.getElementsByName('modalLocType');
   locRadios.forEach(r => r.checked = (r.value === (group.locType || '내부')));
 
-  // 임시 선택 상태 복사
   tempGroupStaffNames = [...(group.matchedStaffNames || [])];
   tempGroupUserNames = [...(group.customUserNames || [])];
   tempSeparatedStaffNames = [...(group.separatedStaffNames || [])];
@@ -548,7 +542,7 @@ function renderPaidProgramMasterSelectOptions(selectedName = '') {
 // 📌 4-12. 그룹 프로그램 수정 모달창 닫기
 function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
 
-// 📌 4-13. 그룹 수정 모달 내부 매칭 그룹 렌더링 ([분리/합치기] 및 타 그룹 개별 배정 가능 지원)
+// 📌 4-13. 그룹 수정 모달 내부 매칭 그룹 렌더링
 function renderModalMatchingGroups() {
   const container = document.getElementById('modalMatchingGroupsContainer');
   const dayName = DAY_NAMES[currentDayIdx];
@@ -588,7 +582,6 @@ function renderModalMatchingGroups() {
 
     const usersText = attendingUsers.length > 0 ? attendingUsers.join(', ') : '없음';
 
-    // 💡 1. 팀 분리 상태 렌더링
     if (isSeparated) {
       return `
         <div class="p-3 rounded-xl border border-amber-300 bg-amber-50/40 space-y-2.5 transition-all">
@@ -624,7 +617,6 @@ function renderModalMatchingGroups() {
       `;
     }
 
-    // 💡 2. 원팀 묶음 상태 렌더링
     let itemBgClass = "bg-white border-slate-200 hover:border-blue-300";
     if (isDisabled) {
       itemBgClass = "bg-slate-200/60 border-slate-300 opacity-60 cursor-not-allowed";
@@ -654,7 +646,6 @@ function renderModalMatchingGroups() {
     `;
   }).join('');
 
-  // 💡 3. 타 팀에서 분리되어 자유롭게 선택 가능한 이탈 이용인 개별 선택 섹션 추가
   const unassignedSeparatedUsers = [];
   currentSlotGroups.forEach((g, gIdx) => {
     if (gIdx !== editingGroupIdx) {
@@ -664,7 +655,6 @@ function renderModalMatchingGroups() {
         matchedUsers.forEach(uName => {
           const uObj = users.find(x => x.name === uName);
           if (uObj && isUserAttendingSlot(uObj, dayName, slotKey, currentDateStr)) {
-            // 다른 그룹의 customUserNames에 포함되어 있지 않은 이탈 이용인
             if (!(g.customUserNames || []).includes(uName) && !takenUsersByOtherGroups.has(uName)) {
               if (!unassignedSeparatedUsers.includes(uName)) unassignedSeparatedUsers.push(uName);
             }
@@ -698,7 +688,7 @@ function renderModalMatchingGroups() {
   container.innerHTML = html;
 }
 
-// 📌 팀 분리 / 다시 합치기 토글
+// 📌 팀 분리 / 다시 합치기 토글 (타 그룹 배정 데이터 동시 회수 처리 완료)
 function toggleTeamSeparation(sName) {
   const dayName = DAY_NAMES[currentDayIdx];
   const slotKey = TIME_SLOTS[editingSlotIdx].key;
@@ -713,11 +703,21 @@ function toggleTeamSeparation(sName) {
   }) : [];
 
   if (tempSeparatedStaffNames.includes(sName)) {
-    // 합치기: 분리 목록에서 제거하고 개별 이용인 체크 동기화
+    // 💡 다시 합치기 실행:
+    // 1. 모달 임시 분리 목록에서 제외
     tempSeparatedStaffNames = tempSeparatedStaffNames.filter(n => n !== sName);
     tempGroupUserNames = tempGroupUserNames.filter(u => !matchedUsers.includes(u));
+
+    // 2. ⭐ 핵심: 해당 교사의 소속 이용인들이 타 그룹에 개별 배정되어 있던 기록(customUserNames)을 즉시 삭제(회수)
+    const currentSlotGroups = weeklySchedules[currentWeekOffset]?.[currentDayIdx]?.slots?.[editingSlotIdx]?.groups || [];
+    currentSlotGroups.forEach(g => {
+      if (g.customUserNames && g.customUserNames.length > 0) {
+        g.customUserNames = g.customUserNames.filter(u => !matchedUsers.includes(u));
+      }
+    });
+
   } else {
-    // 분리: 분리 목록에 추가하고, 교사가 기존 체크 상태였다면 이용인들도 기본 체크 상태로 설정
+    // 💡 분리 실행:
     tempSeparatedStaffNames.push(sName);
     if (tempGroupStaffNames.includes(sName)) {
       matchedUsers.forEach(u => {
@@ -768,7 +768,6 @@ function saveGroupModal() {
   group.loc = document.getElementById('modalProgLoc').value.trim();
   group.locType = document.querySelector('input[name="modalLocType"]:checked')?.value || '내부';
   
-  // 저장 시 분리 정보 및 개별 이용인 데이터 반영
   group.matchedStaffNames = [...tempGroupStaffNames];
   group.customUserNames = [...tempGroupUserNames];
   group.separatedStaffNames = [...tempSeparatedStaffNames];
@@ -978,7 +977,6 @@ function renderUserTimetableCalendar() {
         for (const g of slotGroup) {
           let userMatched = false;
 
-          // 1. 일반 팀 배정에서 확인
           for (const sName of (g.matchedStaffNames || [])) {
             const isSeparated = (g.separatedStaffNames || []).includes(sName);
             if (isSeparated) continue;
@@ -996,7 +994,6 @@ function renderUserTimetableCalendar() {
             }
           }
 
-          // 2. 개별 지정 목록에서 확인
           if (!userMatched && (g.customUserNames || []).includes(uName)) {
             userMatched = true;
           }
