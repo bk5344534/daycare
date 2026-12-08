@@ -1,15 +1,18 @@
 // =========================================================================
 // [4번 모듈] 주간 프로그램 관리 (Program Schedules)
 // =========================================================================
-// 💡 모듈 역할:
-// 1. 주차 앵커(BASE_MONDAY) 기반 주간 일정 생성 및 주차 이동 기능
-// 2. 그룹(A, B, C, D) 및 타임슬롯(오전/오후1/오후2)별 프로그램/장소/교사 배정
-// 3. 유료/무료 프로그램 구분 및 유료 프로그램 마스터 목록 드롭다운 선택 연동
-// 4. 주차 선택 복사 기능 (과거 3주 ~ 미래 3주)
-// 5. 이용인 개인별 월간 달력 시간표 모달 렌더링 (휴원 기간 범위 및 종료 상태 반영)
-// 6. 📌 월~금 5일 휴일 관리 달력 모달 연동 (체크박스 오작동 방지 및 휴무 사유 등록)
-// 7. 📌 휴가 등록된 제공인력만 빨간색 (휴) 상태 동적 표기 연동 (이용인은 정상 노출)
-// 8. 📌 제공인력 중심 팀 분리/개별 이용인 타 그룹 배정 및 잔재 데이터 완벽 자동 청소
+// 💡 모듈 구획 안내:
+// [SECTION 1] 전역 상태 변수 및 헬퍼 함수 (4-0 ~ 4-1)
+// [SECTION 2] 주차/요일 탭 컨트롤러 & 데이터 초기화 (4-2 ~ 4-6)
+// [SECTION 3] 메인 타임슬롯 & 그룹 일정 카드 렌더링 (4-7 ~ 4-8) ⭐ [자주 수정]
+// [SECTION 4] 그룹 프로그램 수정 모달 & 팀 분리/배정 컨트롤러 (4-9 ~ 4-15) ⭐ [자주 수정]
+// [SECTION 5] 주차 복사 & 이용인별 월간 시간표 모달 (4-16 ~ 4-23)
+// [SECTION 6] 5일 휴일 관리 달력 모달 (4-24 ~ 4-30)
+// =========================================================================
+
+
+// =========================================================================
+// [SECTION 1] 전역 상태 변수 및 헬퍼 함수 (4-0 ~ 4-1)
 // =========================================================================
 
 // 📌 모달 임시 편집용 전역 상태 변수
@@ -79,7 +82,12 @@ function getWeekInfo(offset) {
   };
 }
 
-// 📌 4-2. 지정한 주차의 시간표 데이터가 없을 경우 기본 템플릿 구조 생성 (그룹 D 추가)
+
+// =========================================================================
+// [SECTION 2] 주차/요일 탭 컨트롤러 & 데이터 초기화 (4-2 ~ 4-6)
+// =========================================================================
+
+// 📌 4-2. 지정한 주차의 시간표 데이터가 없을 경우 기본 템플릿 구조 생성 (그룹 D 포함)
 function initScheduleForWeek(offset) {
   if (!weeklySchedules[offset]) {
     weeklySchedules[offset] = Array.from({length: 5}, (_, dayIdx) => ({
@@ -170,6 +178,11 @@ function selectDay(idx) {
   renderProgramSchedule();
 }
 
+
+// =========================================================================
+// [SECTION 3] 메인 타임슬롯 & 그룹 일정 카드 렌더링 (4-7 ~ 4-8) ⭐
+// =========================================================================
+
 // 📌 4-7. 이용인의 이용시간, 시작일, 종료일, 휴원 기간 범위 기준 특정 타임슬롯 출석 여부 판별
 function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   if (!u || u.status === '종료') return false;
@@ -199,7 +212,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
-// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (중복 렌더링 완전 방어 적용)
+// 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (분리/개별 배정 및 중복 표기 방어 완벽 반영)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
   initScheduleForWeek(currentWeekOffset);
@@ -330,7 +343,7 @@ function renderProgramSchedule() {
     slotData.groups.forEach((group, gIdx) => {
       let assignedGroupsHtml = '';
       let groupUsersCount = 0;
-      const groupDisplayedUsersSet = new Set(); // 💡 중복 표시 방지용 세트
+      const groupDisplayedUsersSet = new Set();
 
       const activeGroupStaffCount = (group.matchedStaffNames || []).filter(sName => !isStaffOnVacationOnDate(sName, currentDateStr)).length;
 
@@ -370,9 +383,9 @@ function renderProgramSchedule() {
         `;
       });
 
-      // 2. 다른 그룹에서 이탈하여 해당 그룹으로 개별 배정된 이용인 렌더링 (원팀 배정 인원은 철저히 제외)
+      // 2. 다른 그룹에서 이탈하여 해당 그룹으로 개별 배정된 이용인 렌더링
       const standaloneUsers = (group.customUserNames || []).filter(uName => {
-        if (groupDisplayedUsersSet.has(uName)) return false; // 💡 원팀에 표시된 인원이면 엄격 제외
+        if (groupDisplayedUsersSet.has(uName)) return false;
 
         const uObj = users.find(x => x.name === uName);
         if (!uObj || !isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr)) return false;
@@ -452,6 +465,11 @@ function renderProgramSchedule() {
     container.appendChild(slotEl);
   });
 }
+
+
+// =========================================================================
+// [SECTION 4] 그룹 프로그램 수정 모달 & 팀 분리/배정 컨트롤러 (4-9 ~ 4-15) ⭐
+// =========================================================================
 
 // 📌 4-9. 특정 그룹의 프로그램 내용 및 담당 종사자 배정 수정 모달창 열기
 function openEditGroupModal(slotIdx, gIdx) {
@@ -695,7 +713,7 @@ function renderModalMatchingGroups() {
   container.innerHTML = html;
 }
 
-// 📌 팀 분리 / 다시 합치기 토글 (잔재 개별배정 데이터 완벽 회수 및 청소)
+// 📌 4-14. 팀 분리 / 다시 합치기 토글
 function toggleTeamSeparation(sName) {
   const dayName = DAY_NAMES[currentDayIdx];
   const slotKey = TIME_SLOTS[editingSlotIdx].key;
@@ -710,11 +728,9 @@ function toggleTeamSeparation(sName) {
   }) : [];
 
   if (tempSeparatedStaffNames.includes(sName)) {
-    // 💡 다시 합치기 실행:
     tempSeparatedStaffNames = tempSeparatedStaffNames.filter(n => n !== sName);
     tempGroupUserNames = tempGroupUserNames.filter(u => !matchedUsers.includes(u));
 
-    // ⭐ 타임슬롯 모든 그룹의 customUserNames에서 해당 소속 이용인 잔재 기록 완전 삭제
     const currentSlotGroups = weeklySchedules[currentWeekOffset]?.[currentDayIdx]?.slots?.[editingSlotIdx]?.groups || [];
     currentSlotGroups.forEach(g => {
       if (g.customUserNames && g.customUserNames.length > 0) {
@@ -723,7 +739,6 @@ function toggleTeamSeparation(sName) {
     });
 
   } else {
-    // 💡 분리 실행:
     tempSeparatedStaffNames.push(sName);
     if (tempGroupStaffNames.includes(sName)) {
       matchedUsers.forEach(u => {
@@ -753,7 +768,7 @@ function toggleModalIndividualUser(uName) {
   }
 }
 
-// 📌 4-15. 수정된 그룹 프로그램 정보 및 배정 데이터 저장 (저장 시 자동 청소 적용)
+// 📌 4-15. 수정된 그룹 프로그램 정보 및 배정 데이터 저장
 function saveGroupModal() {
   if (editingSlotIdx === null || editingGroupIdx === null) return;
 
@@ -777,13 +792,11 @@ function saveGroupModal() {
   group.matchedStaffNames = [...tempGroupStaffNames];
   group.separatedStaffNames = [...tempSeparatedStaffNames];
 
-  // 💡 저장 시 분리되지 않은 제공인력의 이용인이 customUserNames에 잔재로 남아있으면 자동 청소
   const weekInfo = getWeekInfo(currentWeekOffset);
   const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
   const currentYM = currentDateStr.substring(0, 7);
 
   const cleanCustomUsers = tempGroupUserNames.filter(uName => {
-    // 원팀 교사가 포함되어 있고 분리되지 않은 교사 묶음의 이용인이면 customUserNames 목록에서 제외
     const isCoveredByNormalTeam = tempGroupStaffNames.some(sName => {
       if (tempSeparatedStaffNames.includes(sName)) return false;
       const st = staff.find(x => x.name === sName);
@@ -800,6 +813,11 @@ function saveGroupModal() {
   renderProgramSchedule();
   renderCostSection();
 }
+
+
+// =========================================================================
+// [SECTION 5] 주차 복사 & 이용인별 월간 시간표 모달 (4-16 ~ 4-23)
+// =========================================================================
 
 // 📌 4-16. 주차 선택 복사 모달 열기
 function openCopyWeekModal() {
@@ -1081,8 +1099,9 @@ function closeUserTimetableModal() {
   document.getElementById('userTimetableModal').classList.add('hidden');
 }
 
+
 // =========================================================================
-// 📌 4-24 ~ 4-30. 휴일 관리 모달 연동 전역 변수 및 컨트롤러 함수들
+// [SECTION 6] 5일 휴일 관리 달력 모달 (4-24 ~ 4-30)
 // =========================================================================
 
 // 📌 4-24. 휴일 달력 모달 전역 상태 변수
