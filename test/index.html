@@ -174,13 +174,33 @@
             </section>
           </div>
 
-          <!-- =================================================================== -->
+<!-- =================================================================== -->
           <!-- [SECTION 3-2-2] SLIDE 2: 제공인력 & 휴가 관리 모듈 뷰 -->
           <!-- =================================================================== -->
           <div class="swiper-slide">
             <section id="section-staff" class="main-section space-y-4 pb-2">
               
-              <!-- 제공인력 목록 카드 -->
+              <!-- 1. 휴가 달력 카드 (상단 배치) -->
+              <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+                  <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-days text-emerald-600"></i> 종사자 휴가 현황
+                  </h3>
+                  <div class="flex items-center gap-2">
+                    <button onclick="changeCalMonth(-1)" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold">
+                      <i class="fa-solid fa-chevron-left"></i>
+                    </button>
+                    <span id="calMonthTitle" class="text-sm font-black text-slate-800">2026년 12월</span>
+                    <button onclick="changeCalMonth(1)" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold">
+                      <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                  </div>
+                </div>
+                
+                <div id="staffVacationCalendar" class="grid grid-cols-5 gap-1.5 text-center text-xs"></div>
+              </div>
+
+              <!-- 2. 제공인력 목록 카드 (하단 배치) -->
               <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-4">
                   <div>
@@ -212,29 +232,9 @@
                 <div id="staffListGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
               </div>
 
-              <!-- 휴가 달력 카드 -->
-              <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
-                <div class="flex justify-between items-center border-b border-slate-100 pb-4">
-                  <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
-                    <i class="fa-solid fa-calendar-days text-emerald-600"></i> 종사자 휴가 현황
-                  </h3>
-                  <div class="flex items-center gap-2">
-                    <button onclick="changeCalMonth(-1)" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold">
-                      <i class="fa-solid fa-chevron-left"></i>
-                    </button>
-                    <span id="calMonthTitle" class="text-sm font-black text-slate-800">2026년 12월</span>
-                    <button onclick="changeCalMonth(1)" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold">
-                      <i class="fa-solid fa-chevron-right"></i>
-                    </button>
-                  </div>
-                </div>
-                
-                <div id="staffVacationCalendar" class="grid grid-cols-5 gap-1.5 text-center text-xs"></div>
-              </div>
-
             </section>
           </div>
-
+          
           <!-- =================================================================== -->
           <!-- [SECTION 3-2-3] SLIDE 3: 주간 프로그램 관리 모듈 뷰 (기본 탭) -->
           <!-- =================================================================== -->
