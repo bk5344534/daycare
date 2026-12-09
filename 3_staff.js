@@ -5,7 +5,8 @@
 // 1. 제공인력(사회복지사/교사) 정보 등록, 수정, 삭제 및 퇴사(resignDate) 관리
 // 2. 입사일/퇴사일 기준 법정 연차 및 근무 상태 필터링 (근무중/퇴사/전체)
 // 3. 연차 및 휴가 사용 신청/취소 및 월간 휴가 달력 그리드 UI 렌더링
-// 4. 종사자 카드별 이번달 담당 이용인 현황 렌더링 (매칭 등록은 [월별 매칭 관리]에서 전담)
+// 4. 📌 프로그램 탭 연동 센터 휴무일(크리스마스 등) 연차 달력 빨간색 동적 표시
+// 5. 종사자 카드별 이번달 담당 이용인 현황 렌더링 (매칭 등록은 [월별 매칭 관리]에서 전담)
 // =========================================================================
 
 let staffFilter = 'working'; // 📌 종사자 필터 상태: 'working' (근무중 기본), 'resigned' (퇴사), 'all' (전체)
@@ -450,7 +451,26 @@ function changeCalMonth(dir) {
   renderVacationCalendar();
 }
 
-// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링
+// 📌 3-17-B. 특정 날짜(YYYY-MM-DD)의 프로그램 탭 휴일 등록 정보 조회 헬퍼 함수
+function getHolidayInfoOnDate(targetDateStr) {
+  if (typeof weeklySchedules === 'undefined' || !weeklySchedules) return { isOff: false, note: '' };
+
+  for (const wKey in weeklySchedules) {
+    if (typeof getWeekInfo === 'function') {
+      const wInfo = getWeekInfo(Number(wKey));
+      const idx = wInfo.dayFullDates.indexOf(targetDateStr);
+      if (idx !== -1) {
+        const dayData = weeklySchedules[wKey]?.[idx];
+        if (dayData && dayData.isOffDay) {
+          return { isOff: true, note: dayData.offNote || '휴무' };
+        }
+      }
+    }
+  }
+  return { isOff: false, note: '' };
+}
+
+// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링 (테두리 복구 + 프로그램 탭 센터 휴무일 빨간색 동적 표시)
 function renderVacationCalendar() {
   const titleEl = document.getElementById('calMonthTitle');
   if (titleEl) titleEl.innerText = `${calYear}년 ${calMonth}월`;
@@ -483,9 +503,23 @@ function renderVacationCalendar() {
     const dateStr = `${calYear}-${String(calMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const dayVacs = (vacationLogs || []).filter(v => v.date === dateStr);
     
+    // 💡 프로그램 탭 센터 휴무일 정보 연동
+    const holidayInfo = getHolidayInfoOnDate(dateStr);
+    const isHoliday = holidayInfo.isOff;
+    const holidayNote = holidayInfo.note;
+
+    const dateNumClass = isHoliday ? "text-rose-600 font-black" : "text-slate-500 font-black";
+    // ⭐ border 클래스 추가하여 달력 칸 박스 테두리 복구
+    const bgClass = isHoliday 
+      ? "bg-rose-50/60 border border-rose-200 shadow-2xs" 
+      : "bg-white border border-slate-200/80 shadow-2xs";
+
     html += `
-      <div class="min-h-[56px] bg-white border border-slate-200/80 rounded-xl p-1 sm:p-1.5 flex flex-col justify-between shadow-2xs">
-        <span class="font-black text-xs sm:text-sm text-slate-500 text-left">${day}</span>
+      <div class="min-h-[56px] ${bgClass} rounded-xl p-1 sm:p-1.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs sm:text-sm ${dateNumClass}">${day}일</span>
+          ${isHoliday ? `<span class="text-[10px] font-black text-rose-600 bg-rose-100 px-1.5 py-0.5 rounded truncate max-w-[60px]" title="${holidayNote}">${holidayNote}</span>` : ''}
+        </div>
         <div class="space-y-1 w-full mt-1">
           ${dayVacs.map(v => `
             <span onclick="openVacationHistoryModal('${v.staffName}')" class="${v.type === '연차' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white'} text-xs font-black block rounded-lg px-1.5 py-0.5 whitespace-nowrap cursor-pointer text-center shadow-2xs" title="${v.staffName} (${v.type})">
