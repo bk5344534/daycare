@@ -816,7 +816,7 @@ function saveGroupModal() {
 
 
 // =========================================================================
-// [SECTION 5] 주차 복사 & 이용인별 월간 시간표 모달 (4-16 ~ 4-23)
+// [SECTION 5] 주차 복사 & 이용인/제공인력 월간 시간표 모달 (4-16 ~ 4-23)
 // =========================================================================
 
 // 📌 4-16. 주차 선택 복사 모달 열기
@@ -879,34 +879,122 @@ function executeCopyWeekSchedule() {
   alert('선택한 주차의 일정이 성공적으로 복사되었습니다.');
 }
 
-// 📌 4-19. 이용인별 월간 시간표 모달 전역 상태 변수
+// 📌 4-19. 월간 시간표 모달 전역 상태 변수
 let ttYear = costYear || new Date().getFullYear();
 let ttMonth = costMonth || (new Date().getMonth() + 1);
+let ttMode = 'user'; // 'user' | 'staff'
 
-// 📌 4-20. 이용인별 월간 달력형 시간표 모달창 열기
+// 📌 4-19-B. 해당 연/월에 이용 중인 이용인 & 근무 중인 제공인력 드롭다운 옵션 갱신 헬퍼
+function populateTimetableSelectOptions(preserveUser = '', preserveStaff = '') {
+  const userSelect = document.getElementById('ttUserSelect');
+  const staffSelect = document.getElementById('ttStaffSelect');
+  if (!userSelect) return;
+
+  const monthFirstDate = new Date(ttYear, ttMonth - 1, 1);
+  const monthLastDate = new Date(ttYear, ttMonth, 0, 23, 59, 59);
+  const monthFirstStr = `${ttYear}-${String(ttMonth).padStart(2, '0')}-01`;
+
+  // 1. 해당 월에 실제 이용 중인 이용인만 필터링 (시작일, 종료일, 휴원 기간 반영)
+  const activeUsersInMonth = users.filter(u => {
+    if (u.status === '종료' && !u.endDate) return false;
+
+    const uStart = u.startDate || u.uStartDate;
+    if (uStart && new Date(uStart) > monthLastDate) return false;
+
+    const uEnd = u.endDate || u.uEndDate;
+    if (uEnd && new Date(uEnd) < monthFirstDate) return false;
+
+    const lStart = u.leaveStart || u.leaveInfo?.start;
+    const lEnd = u.leaveEnd || u.leaveInfo?.end;
+    if (lStart && lEnd) {
+      const leaveStartDate = new Date(lStart);
+      const leaveEndDate = new Date(lEnd);
+      leaveEndDate.setHours(23, 59, 59);
+      if (monthFirstDate <= leaveStartDate && monthLastDate >= leaveEndDate) return false;
+    } else if (u.status === '휴원' && !lStart) {
+      return false;
+    }
+    return true;
+  });
+
+  // 가나다순 정렬 후 이용인 이름만 표시 (제공인력 괄호 제거)
+  const sortedUsers = [...activeUsersInMonth].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+
+  userSelect.innerHTML = `<option value="">-- 이용인 선택 --</option>` + sortedUsers.map(u => {
+    return `<option value="${u.name}">${u.name}</option>`;
+  }).join('');
+
+  // 2. 해당 월에 근무 중인 제공인력 필터링
+  if (staffSelect) {
+    const activeStaffInMonth = staff.filter(s => {
+      if (!s.resignDate) return true;
+      return s.resignDate >= monthFirstStr;
+    });
+
+    const sortedStaff = [...activeStaffInMonth].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+
+    staffSelect.innerHTML = `<option value="">-- 제공인력 선택 --</option>` + sortedStaff.map(s => {
+      return `<option value="${s.name}">${s.name}</option>`;
+    }).join('');
+  }
+
+  // 기존 선택 상태 복원 또는 첫 번째 이용인 자동 선택
+  if (ttMode === 'staff' && staffSelect) {
+    if (preserveStaff && Array.from(staffSelect.options).some(o => o.value === preserveStaff)) {
+      staffSelect.value = preserveStaff;
+    } else if (staffSelect.options.length > 1) {
+      staffSelect.selectedIndex = 1;
+    }
+    userSelect.value = '';
+  } else {
+    ttMode = 'user';
+    if (preserveUser && Array.from(userSelect.options).some(o => o.value === preserveUser)) {
+      userSelect.value = preserveUser;
+    } else if (userSelect.options.length > 1) {
+      userSelect.selectedIndex = 1;
+    }
+    if (staffSelect) staffSelect.value = '';
+  }
+}
+
+// 📌 4-19-C. 이용인 드롭다운 변경 핸들러
+function onTimetableUserChange() {
+  const userSelect = document.getElementById('ttUserSelect');
+  const staffSelect = document.getElementById('ttStaffSelect');
+  if (userSelect && userSelect.value) {
+    ttMode = 'user';
+    if (staffSelect) staffSelect.value = '';
+  }
+  renderUserTimetableCalendar();
+}
+
+// 📌 4-19-D. 제공인력 드롭다운 변경 핸들러
+function onTimetableStaffChange() {
+  const userSelect = document.getElementById('ttUserSelect');
+  const staffSelect = document.getElementById('ttStaffSelect');
+  if (staffSelect && staffSelect.value) {
+    ttMode = 'staff';
+    if (userSelect) userSelect.value = '';
+  }
+  renderUserTimetableCalendar();
+}
+
+// 📌 4-20. 이용인/제공인력 월간 달력형 시간표 모달창 열기
 function openUserTimetableModal() {
   const userSelect = document.getElementById('ttUserSelect');
   if (!userSelect) return;
 
-  if (users.length === 0) {
-    alert('등록된 이용인이 없습니다.');
+  if (users.length === 0 && staff.length === 0) {
+    alert('등록된 이용인 및 제공인력이 없습니다.');
     return;
   }
   
   const now = new Date();
   ttYear = now.getFullYear();
   ttMonth = now.getMonth() + 1;
-  const currentYM = `${ttYear}-${String(ttMonth).padStart(2, '0')}`;
+  ttMode = 'user';
 
-  userSelect.innerHTML = users.map(u => {
-    const matchedStaff = staff.find(s => {
-      const uList = getStaffMatchedUsersForMonth(s, currentYM);
-      return uList.includes(u.name);
-    });
-    const staffLabel = matchedStaff ? matchedStaff.name : '매칭없음';
-    const statusTag = u.status === '이용중' ? '' : ` [${u.status}]`;
-    return `<option value="${u.name}">${u.name}${statusTag} (${staffLabel})</option>`;
-  }).join('');
+  populateTimetableSelectOptions();
 
   document.getElementById('userTimetableModal').classList.remove('hidden');
   renderUserTimetableCalendar();
@@ -923,35 +1011,32 @@ function changeTimetableMonth(delta) {
     ttYear++;
   }
 
-  const userSelect = document.getElementById('ttUserSelect');
-  if (userSelect && users.length > 0) {
-    const currentSelectedUser = userSelect.value;
-    const currentYM = `${ttYear}-${String(ttMonth).padStart(2, '0')}`;
-    
-    userSelect.innerHTML = users.map(u => {
-      const matchedStaff = staff.find(s => {
-        const uList = getStaffMatchedUsersForMonth(s, currentYM);
-        return uList.includes(u.name);
-      });
-      const staffLabel = matchedStaff ? matchedStaff.name : '매칭없음';
-      const statusTag = u.status === '이용중' ? '' : ` [${u.status}]`;
-      return `<option value="${u.name}" ${u.name === currentSelectedUser ? 'selected' : ''}>${u.name}${statusTag} (${staffLabel})</option>`;
-    }).join('');
-  }
+  const prevUser = document.getElementById('ttUserSelect')?.value || '';
+  const prevStaff = document.getElementById('ttStaffSelect')?.value || '';
 
+  populateTimetableSelectOptions(prevUser, prevStaff);
   renderUserTimetableCalendar();
 }
 
-// 📌 4-22. 이용인별 월간 달력형 시간표 렌더링
+// 📌 4-22. 이용인 또는 제공인력 기준 월간 달력형 시간표 렌더링
 function renderUserTimetableCalendar() {
-  const uName = document.getElementById('ttUserSelect')?.value;
+  const uName = document.getElementById('ttUserSelect')?.value || '';
+  const sName = document.getElementById('ttStaffSelect')?.value || '';
   document.getElementById('ttMonthTitle').innerText = `${ttYear}년 ${ttMonth}월`;
 
   const gridContainer = document.getElementById('userTimetableCalendarGrid');
-  if (!gridContainer || !uName) return;
+  if (!gridContainer) return;
 
   gridContainer.innerHTML = '';
-  const uObj = users.find(x => x.name === uName);
+
+  const targetName = ttMode === 'staff' ? sName : uName;
+  if (!targetName) {
+    gridContainer.innerHTML = `<div class="col-span-5 py-12 text-center text-sm font-bold text-slate-400">상단에서 이용인 또는 제공인력을 선택해 주세요.</div>`;
+    return;
+  }
+
+  const uObj = ttMode === 'user' ? users.find(x => x.name === uName) : null;
+  const sObj = ttMode === 'staff' ? staff.find(x => x.name === sName) : null;
 
   const firstDay = new Date(ttYear, ttMonth - 1, 1);
   const lastDay = new Date(ttYear, ttMonth, 0);
@@ -996,50 +1081,75 @@ function renderUserTimetableCalendar() {
     const isOff = dayData?.isOffDay || false;
     const offNote = dayData?.offNote || '';
 
-    let isUserEnded = false;
-    let isUserOnLeave = false;
-    if (uObj) {
-      if (uObj.endDate && dateStr > uObj.endDate) isUserEnded = true;
+    // 이용인/제공인력별 상태 검증
+    let isEndedOrResigned = false;
+    let isOnLeaveOrVacation = false;
+    let leaveBadgeLabel = '';
+    let leaveBodyText = '';
 
+    if (ttMode === 'user' && uObj) {
+      if ((uObj.startDate && dateStr < uObj.startDate) || (uObj.endDate && dateStr > uObj.endDate)) {
+        isEndedOrResigned = true;
+      }
       const lStart = uObj.leaveStart || uObj.leaveInfo?.start;
       const lEnd = uObj.leaveEnd || uObj.leaveInfo?.end;
-      if (lStart && lEnd) {
-        if (dateStr >= lStart && dateStr <= lEnd) isUserOnLeave = true;
+      if (lStart && lEnd && dateStr >= lStart && dateStr <= lEnd) {
+        isOnLeaveOrVacation = true;
+        leaveBadgeLabel = '휴원';
+        leaveBodyText = '휴원 기간';
       } else if (uObj.status === '휴원' && !lStart) {
-        isUserOnLeave = true;
+        isOnLeaveOrVacation = true;
+        leaveBadgeLabel = '휴원';
+        leaveBodyText = '휴원 기간';
+      }
+    } else if (ttMode === 'staff' && sObj) {
+      if (sObj.resignDate && dateStr >= sObj.resignDate) {
+        isEndedOrResigned = true;
+      }
+      if (isStaffOnVacationOnDate(sName, dateStr)) {
+        isOnLeaveOrVacation = true;
+        const vacLog = (vacationLogs || []).find(v => v.staffName === sName && (v.date === dateStr || (v.startDate && dateStr >= v.startDate && dateStr <= (v.endDate || v.startDate))));
+        leaveBadgeLabel = vacLog?.type || '휴가';
+        leaveBodyText = vacLog?.note ? `휴가 (${vacLog.note})` : '종사자 휴가';
       }
     }
 
     const slotProgNames = ['-', '-', '-'];
 
-    if (dayData && !isOff && !isUserEnded && !isUserOnLeave) {
+    if (dayData && !isOff && !isEndedOrResigned && !isOnLeaveOrVacation) {
       TIME_SLOTS.forEach((slot, sIdx) => {
         const slotGroup = dayData.slots[sIdx]?.groups || [];
         for (const g of slotGroup) {
-          let userMatched = false;
+          let matched = false;
 
-          for (const sName of (g.matchedStaffNames || [])) {
-            const isSeparated = (g.separatedStaffNames || []).includes(sName);
-            if (isSeparated) continue;
+          if (ttMode === 'user') {
+            for (const stName of (g.matchedStaffNames || [])) {
+              const isSeparated = (g.separatedStaffNames || []).includes(stName);
+              if (isSeparated) continue;
 
-            const st = staff.find(x => x.name === sName);
-            const rawUsers = st ? getStaffMatchedUsersForMonth(st, `${ttYear}-${String(ttMonth).padStart(2, '0')}`) : [];
-            const activeAttendingUsers = rawUsers.filter(u => {
-              const xObj = users.find(x => x.name === u);
-              return xObj ? isUserAttendingSlot(xObj, dayName, slot.key, dateStr) : false;
-            });
+              const st = staff.find(x => x.name === stName);
+              const rawUsers = st ? getStaffMatchedUsersForMonth(st, `${ttYear}-${String(ttMonth).padStart(2, '0')}`) : [];
+              const activeAttendingUsers = rawUsers.filter(u => {
+                const xObj = users.find(x => x.name === u);
+                return xObj ? isUserAttendingSlot(xObj, dayName, slot.key, dateStr) : false;
+              });
 
-            if (activeAttendingUsers.includes(uName)) {
-              userMatched = true;
-              break;
+              if (activeAttendingUsers.includes(uName)) {
+                matched = true;
+                break;
+              }
+            }
+
+            if (!matched && (g.customUserNames || []).includes(uName)) {
+              matched = true;
+            }
+          } else if (ttMode === 'staff') {
+            if ((g.matchedStaffNames || []).includes(sName)) {
+              matched = true;
             }
           }
 
-          if (!userMatched && (g.customUserNames || []).includes(uName)) {
-            userMatched = true;
-          }
-
-          if (userMatched) {
+          if (matched) {
             slotProgNames[sIdx] = g.name || '미정';
             break;
           }
@@ -1058,23 +1168,23 @@ function renderUserTimetableCalendar() {
         </div>
         <div class="flex-1 flex items-center justify-center text-xs font-bold text-rose-400">수업 없음</div>
       `;
-    } else if (isUserEnded) {
+    } else if (isEndedOrResigned) {
       dayCard.className = "border rounded-xl p-2 min-h-[95px] sm:min-h-[115px] flex flex-col justify-between bg-slate-100/70 border-slate-200 shadow-2xs";
       dayCard.innerHTML = `
         <div class="flex justify-between items-center mb-1">
           <span class="font-black text-xs sm:text-sm text-slate-500">${day}일</span>
-          <span class="text-[10px] font-extrabold text-rose-600 bg-rose-100 px-1.5 py-0.5 rounded truncate">종료</span>
+          <span class="text-[10px] font-extrabold text-rose-600 bg-rose-100 px-1.5 py-0.5 rounded truncate">${ttMode === 'staff' ? '퇴사' : '미이용'}</span>
         </div>
-        <div class="flex-1 flex items-center justify-center text-xs font-bold text-slate-400">이용 종료</div>
+        <div class="flex-1 flex items-center justify-center text-xs font-bold text-slate-400">${ttMode === 'staff' ? '퇴사 이후' : '이용 기간 외'}</div>
       `;
-    } else if (isUserOnLeave) {
+    } else if (isOnLeaveOrVacation) {
       dayCard.className = "border rounded-xl p-2 min-h-[95px] sm:min-h-[115px] flex flex-col justify-between bg-amber-50/60 border-amber-200 shadow-2xs";
       dayCard.innerHTML = `
         <div class="flex justify-between items-center mb-1">
           <span class="font-black text-xs sm:text-sm text-amber-700">${day}일</span>
-          <span class="text-[10px] font-extrabold text-amber-100 px-1.5 py-0.5 rounded truncate">휴원</span>
+          <span class="text-[10px] font-extrabold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded truncate">${leaveBadgeLabel}</span>
         </div>
-        <div class="flex-1 flex items-center justify-center text-xs font-bold text-amber-600">휴원 기간</div>
+        <div class="flex-1 flex items-center justify-center text-xs font-bold text-amber-600">${leaveBodyText}</div>
       `;
     } else {
       dayCard.className = "border rounded-xl p-2 min-h-[95px] sm:min-h-[115px] flex flex-col justify-between bg-white border-slate-200 shadow-2xs";
@@ -1094,7 +1204,7 @@ function renderUserTimetableCalendar() {
   }
 }
 
-// 📌 4-23. 이용인별 월간 시간표 모달창 닫기
+// 📌 4-23. 월간 시간표 모달창 닫기
 function closeUserTimetableModal() {
   document.getElementById('userTimetableModal').classList.add('hidden');
 }
@@ -1259,3 +1369,4 @@ function updateHolidayNote(dateStr, noteText) {
   saveAll();
   renderProgramSchedule();
 }
+
