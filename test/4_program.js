@@ -1218,10 +1218,34 @@ function closeUserTimetableModal() {
 let holYear = _now.getFullYear();
 let holMonth = _now.getMonth() + 1;
 
+// 📌 날짜 문자열('YYYY-MM-DD')로부터 정확한 주차 오프셋(weekOffset) 계산 헬퍼
+function calcHolidayWeekOffset(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const targetDate = new Date(y, m - 1, d);
+  const dayOfWeek = targetDate.getDay(); // 1(월) ~ 5(금)
+  const diffToMon = (dayOfWeek === 0 ? -6 : 1 - dayOfWeek);
+
+  const targetMonday = new Date(y, m - 1, d + diffToMon);
+  targetMonday.setHours(0, 0, 0, 0);
+
+  const anchorMon = new Date(BASE_MONDAY);
+  anchorMon.setHours(0, 0, 0, 0);
+
+  return Math.round((targetMonday - anchorMon) / (7 * 24 * 60 * 60 * 1000));
+}
+
 // 📌 4-25. 휴일 관리 모달창 열기
 function openHolidayManageModal() {
-  holYear = _now.getFullYear();
-  holMonth = _now.getMonth() + 1;
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const currentRefDate = weekInfo.dayFullDates[currentDayIdx];
+  if (currentRefDate) {
+    const [y, m] = currentRefDate.split('-').map(Number);
+    holYear = y;
+    holMonth = m;
+  } else {
+    holYear = _now.getFullYear();
+    holMonth = _now.getMonth() + 1;
+  }
   renderHolidayCalendar();
   document.getElementById('holidayManageModal').classList.remove('hidden');
 }
@@ -1272,28 +1296,16 @@ function renderHolidayCalendar() {
     if (dayOfWeek === 0 || dayOfWeek === 6) continue;
 
     const dateStr = `${holYear}-${String(holMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    
-    let targetWeekKey = null;
-    let targetDayIdx = -1;
-
-    Object.keys(weeklySchedules).forEach(wKey => {
-      const wInfo = getWeekInfo(Number(wKey));
-      const idx = wInfo.dayFullDates.indexOf(dateStr);
-      if (idx !== -1) {
-        targetWeekKey = wKey;
-        targetDayIdx = idx;
-      }
-    });
+    const offset = calcHolidayWeekOffset(dateStr);
+    const dayIdx = dayOfWeek - 1;
 
     let isOff = false;
     let offNote = '';
 
-    if (targetWeekKey !== null && targetDayIdx !== -1) {
-      const dayData = weeklySchedules[targetWeekKey]?.[targetDayIdx];
-      if (dayData) {
-        isOff = !!dayData.isOffDay;
-        offNote = dayData.offNote || '';
-      }
+    const dayData = weeklySchedules[offset]?.[dayIdx];
+    if (dayData) {
+      isOff = !!dayData.isOffDay;
+      offNote = dayData.offNote || '';
     }
 
     const card = document.createElement('div');
@@ -1311,7 +1323,7 @@ function renderHolidayCalendar() {
       </div>
       <div class="mt-0.5 sm:mt-1">
         ${isOff ? `
-          <input type="text" value="${offNote}" placeholder="휴일명" 
+          <input type="text" value="${offNote.replace(/"/g, '&quot;')}" placeholder="휴일명" 
                  onchange="updateHolidayNote('${dateStr}', this.value)"
                  class="w-full text-[10px] sm:text-xs p-0.5 sm:p-1 border border-rose-200 rounded-md sm:rounded-lg bg-white font-bold text-rose-800 outline-none focus:ring-1 focus:ring-rose-400">
         ` : `<span class="text-[9px] sm:text-[11px] text-slate-300 font-bold block text-center py-0.5">정상</span>`}
@@ -1324,32 +1336,19 @@ function renderHolidayCalendar() {
 
 // 📌 4-29. 특정 날짜의 휴무 체크 여부 토글 및 주차 데이터 자동 초기화/동기화
 function toggleHolidayDate(dateStr, checked) {
-  let targetWeekKey = null;
-  let targetDayIdx = -1;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dayOfWeek = new Date(y, m - 1, d).getDay();
+  if (dayOfWeek === 0 || dayOfWeek === 6) return;
 
-  Object.keys(weeklySchedules).forEach(wKey => {
-    const wInfo = getWeekInfo(Number(wKey));
-    const idx = wInfo.dayFullDates.indexOf(dateStr);
-    if (idx !== -1) {
-      targetWeekKey = wKey;
-      targetDayIdx = idx;
-    }
-  });
+  const offset = calcHolidayWeekOffset(dateStr);
+  const dayIdx = dayOfWeek - 1;
 
-  if (targetWeekKey === null || targetDayIdx === -1) {
-    const d = new Date(dateStr);
-    const diffDays = Math.round((d - _thisMonday) / (24 * 60 * 60 * 1000));
-    const offset = Math.floor(diffDays / 7) + currentWeekOffset;
-    initScheduleForWeek(offset);
-    
-    const wInfo = getWeekInfo(offset);
-    targetWeekKey = offset;
-    targetDayIdx = wInfo.dayFullDates.indexOf(dateStr);
-  }
+  // 해당 주차 데이터가 아직 생성되지 않았으면 즉시 초기화
+  initScheduleForWeek(offset);
 
-  if (targetWeekKey !== null && targetDayIdx !== -1) {
-    weeklySchedules[targetWeekKey][targetDayIdx].isOffDay = checked;
-    if (!checked) weeklySchedules[targetWeekKey][targetDayIdx].offNote = '';
+  if (weeklySchedules[offset]?.[dayIdx]) {
+    weeklySchedules[offset][dayIdx].isOffDay = checked;
+    if (!checked) weeklySchedules[offset][dayIdx].offNote = '';
     saveAll();
     renderHolidayCalendar();
     renderProgramSchedule();
@@ -1359,13 +1358,18 @@ function toggleHolidayDate(dateStr, checked) {
 
 // 📌 4-30. 특정 날짜의 휴일 사유 텍스트 업데이트 및 저장
 function updateHolidayNote(dateStr, noteText) {
-  Object.keys(weeklySchedules).forEach(wKey => {
-    const wInfo = getWeekInfo(Number(wKey));
-    const idx = wInfo.dayFullDates.indexOf(dateStr);
-    if (idx !== -1) {
-      weeklySchedules[wKey][idx].offNote = noteText.trim();
-    }
-  });
-  saveAll();
-  renderProgramSchedule();
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dayOfWeek = new Date(y, m - 1, d).getDay();
+  if (dayOfWeek === 0 || dayOfWeek === 6) return;
+
+  const offset = calcHolidayWeekOffset(dateStr);
+  const dayIdx = dayOfWeek - 1;
+
+  initScheduleForWeek(offset);
+
+  if (weeklySchedules[offset]?.[dayIdx]) {
+    weeklySchedules[offset][dayIdx].offNote = noteText.trim();
+    saveAll();
+    renderProgramSchedule();
+  }
 }
