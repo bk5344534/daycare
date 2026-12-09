@@ -1,23 +1,15 @@
 // =========================================================================
-// 테스트모드 
-// 자바스크립트 파일 2번~6번 , modals.html 파일은 동일한 파일이므로 원본 그대로 복사해서 사용하면됨.
-// index.html 파일은 가장 아래부분만 수정
-
-// =========================================================================
-
-
-
-
-
-
-// =========================================================================
-// [1번 모듈] 환경 설정, 글로벌 데이터 상태 & 파이어베이스 동기화 (Swiper.js 연동 반영) - 테스트/시뮬레이션 모드
+// [1번 모듈] 환경 설정, 글로벌 데이터 상태 & 파이어베이스 동기화 (Swiper.js 연동)
 // =========================================================================
 // 💡 모듈 역할:
-// 1. Firebase 데이터베이스 연동 및 데이터 실시간 저장/로드 (테스트 DB 전용)
+// 1. Firebase 데이터베이스 연동 및 데이터 실시간 저장/로드
 // 2. LocalStorage 데이터 동기화 및 핀 번호/관리자 암호 보안 관리
 // 3. 앱 전역 데이터 배열(users, staff, schedules 등) 초기 세팅
-// 4. Swiper.js 슬라이드 연동, 화면 전환(Tab) 및 연동 배지 UI 업데이트
+// 4. Swiper.js 슬라이드 연동(autoHeight 포함), 화면 전환(Tab) 및 연동 배지 UI 업데이트
+// =========================================================================
+
+// =========================================================================
+// [SECTION 1] Firebase 설정 & 전역 상태 변수 (1-1 ~ 1-3)
 // =========================================================================
 
 // 📌 1-1. Firebase 데이터베이스 설정 정보
@@ -42,7 +34,7 @@ let mainSwiper = null;
 let systemPin = localStorage.getItem('center_pin_code') || '1234';
 let adminPass = localStorage.getItem('center_admin_pass') || '2356';
 
-// 📌 1-3. 주요 핵심 전역 데이터 배열 및 객체 초기화 (paidProgramMasterList 추가)
+// 📌 1-3. 주요 핵심 전역 데이터 배열 및 객체 초기화
 let users = JSON.parse(localStorage.getItem('center_users')) || [];
 let staff = JSON.parse(localStorage.getItem('center_staff')) || [];
 let vacationLogs = JSON.parse(localStorage.getItem('center_vacations')) || [];
@@ -51,15 +43,48 @@ let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs'))
 let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
 let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
 
-// 📌 1-4. Firebase 실시간 데이터베이스 초기화 및 자동 리스너(on) 연결 (🧪 테스트 전용 노드로 변경)
+// 📌 이용인 필터 상태: 'active'(이용중 기본), 'onLeave'(휴원), 'ended'(종료), 'all'(전체)
+let userFilter = 'active';
+
+// 📌 달력 및 비용 월별 기준 연/월 변수
+const _now = new Date();
+let calYear = _now.getFullYear(), calMonth = _now.getMonth() + 1;
+let costYear = _now.getFullYear(), costMonth = _now.getMonth() + 1;
+
+// 📌 주차 산정을 위한 기준월요일(BASE_MONDAY) 기준 앵커 계산
+const BASE_MONDAY = new Date(2027, 0, 4); 
+const _todayDay = _now.getDay(); 
+const _diffToMon = (_todayDay === 0 ? -6 : 1 - _todayDay);
+const _thisMonday = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate() + _diffToMon);
+_thisMonday.setHours(0, 0, 0, 0);
+const _anchorMon = new Date(BASE_MONDAY);
+_anchorMon.setHours(0, 0, 0, 0);
+
+let currentWeekOffset = Math.round((_thisMonday - _anchorMon) / (7 * 24 * 60 * 60 * 1000));
+let currentDayIdx = (_todayDay >= 1 && _todayDay <= 5) ? (_todayDay - 1) : 0;
+
+const TIME_SLOTS = [
+  { id: 'T1', name: '10:00 ~ 12:00 (오전)', key: '오전' },
+  { id: 'T2', name: '13:00 ~ 15:00 (오후1)', key: '오후1' },
+  { id: 'T3', name: '15:00 ~ 17:00 (오후2)', key: '오후2' }
+];
+const DAY_NAMES = ['월', '화', '수', '목', '금'];
+
+
+// =========================================================================
+// [SECTION 2] Firebase 실시간 동기화 & 저장/로드 (1-4, 1-14 ~ 1-15)
+// =========================================================================
+
+// 📌 1-4. Firebase 실시간 데이터베이스 초기화 및 자동 리스너(on) 연결
 try {
   if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
     firebase.initializeApp(firebaseConfig);
     firebaseDb = firebase.database();
     isFirebaseConnected = true;
 
-    // 💡 테스트 서버 전용 노드 "daycare_center_data_test" 로 변경
+    // ⚠️ [테스트 전용 구역 1-A] 원본 이관 시 'daycare_center_data'로 변경
     firebaseDb.ref('daycare_center_data_test').on('value', (snapshot) => {
+    // ⚠️ [테스트 전용 구역 1-A 끝]
       const data = snapshot.val();
       if (data) {
         if (data.users) users = data.users;
@@ -86,16 +111,17 @@ try {
       isDataLoadedFromFirebase = true;
       updateSyncBadgeUI();
       
-      // 💡 데이터 로드 완료 시 주차 계산 및 화면 렌더링
       if (typeof initScheduleForWeek === 'function') {
         initScheduleForWeek(currentWeekOffset);
       }
       renderAllScreens();
 
-      // PIN 화면이 이미 열린 상태(해제된 상태)라면 Swiper 갱신
       const contentEl = document.getElementById('appContent');
       if (contentEl && !contentEl.classList.contains('hidden')) {
-        if (mainSwiper) mainSwiper.update();
+        if (mainSwiper) {
+          mainSwiper.update();
+          setTimeout(() => mainSwiper.updateAutoHeight(100), 50);
+        }
       }
     });
   }
@@ -103,16 +129,68 @@ try {
   console.warn("Firebase Local Fallback Active", err);
 }
 
-// 📌 1-5. PIN 입력창 4자리 자동 감지 후 검증 실행
-function checkPinAuto(e) { if (document.getElementById('pinInput').value.length === 4) verifyPin(); }
+// 📌 1-14. 상단 네트워크 배지 UI (🟢 연동 / 🟡 로컬) 업데이트
+function updateSyncBadgeUI() {
+  const badge = document.getElementById('syncBadge');
+  const text = document.getElementById('syncBadgeText');
+  if (!badge || !text) return;
+  if (isFirebaseConnected) {
+    badge.className = "bg-emerald-400 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
+    // ⚠️ [테스트 전용 구역 1-B] 원본 이관 시 "🟢 연동"으로 변경
+    text.innerText = "🟢 연동 (테스트)";
+    // ⚠️ [테스트 전용 구역 1-B 끝]
+  } else {
+    badge.className = "bg-amber-300 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
+    text.innerText = "🟡 로컬";
+  }
+}
 
-// 📌 1-6. 입력한 PIN 번호 일치 여부 검증 및 앱 잠금 해제 (안드로이드 생체 지문 등록 연동 추가)
+// 📌 1-15. 로컬스토리지 및 파이어베이스 데이터 전체 저장
+function saveAll() {
+  localStorage.setItem('center_users', JSON.stringify(users));
+  localStorage.setItem('center_staff', JSON.stringify(staff));
+  localStorage.setItem('center_vacations', JSON.stringify(vacationLogs));
+  localStorage.setItem('center_paid_master', JSON.stringify(paidProgramMasterList));
+  localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
+  localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
+  localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
+  localStorage.setItem('center_admin_pass', adminPass);
+
+  if (firebaseDb) {
+    // ⚠️ [테스트 전용 구역 1-C] 원본 이관 시 'daycare_center_data'로 변경
+    firebaseDb.ref('daycare_center_data_test').set({
+    // ⚠️ [테스트 전용 구역 1-C 끝]
+      users, 
+      staff, 
+      vacationLogs, 
+      paidProgramMasterList,
+      paidProgramConfigs, 
+      extraCosts, 
+      weeklySchedules, 
+      systemPin, 
+      adminPass,
+      lastUpdated: Date.now()
+    });
+  }
+}
+
+
+// =========================================================================
+// [SECTION 3] PIN 보안 잠금 & 생체 지문 인증 (1-5 ~ 1-10)
+// =========================================================================
+
+// 📌 1-5. PIN 입력창 4자리 자동 감지 후 검증 실행
+function checkPinAuto(e) {
+  if (document.getElementById('pinInput').value.length === 4) verifyPin();
+}
+
+// 📌 1-6. 입력한 PIN 번호 일치 여부 검증 및 앱 잠금 해제
 function verifyPin() {
   const input = document.getElementById('pinInput').value;
   if (input === systemPin) {
     unlockWebPin();
 
-    // 📌 전용 앱(WebView) 접속 시 1회 PIN 검증 성공 후 지문 미등록 상태면 지문 등록 팝업 트리거
+    // 전용 앱(WebView) 접속 시 1회 PIN 검증 성공 후 지문 미등록 상태면 지문 등록 팝업 트리거
     if (window.Android && typeof window.Android.registerBiometric === 'function') {
       try {
         if (typeof window.Android.isBiometricEnabled === 'function' && !window.Android.isBiometricEnabled()) {
@@ -127,7 +205,7 @@ function verifyPin() {
   }
 }
 
-// 📌 1-6-B. 외부(안드로이드 앱 지문인증 등)에서 PIN 잠금 즉시 해제 호출용 전역 함수 (수정 완료)
+// 📌 1-6-B. 외부(안드로이드 앱 지문인증 등)에서 PIN 잠금 즉시 해제 호출용 전역 함수
 function unlockWebPin() {
   const lockEl = document.getElementById('pinLockScreen');
   const contentEl = document.getElementById('appContent');
@@ -137,13 +215,13 @@ function unlockWebPin() {
   if (contentEl) contentEl.classList.remove('hidden');
   if (errorEl) errorEl.classList.add('hidden');
 
-  // 💡 [핵심 보정] 잠금 해제 시 화면이 드러나므로 DOM 재계산 및 화면 일괄 렌더링 강제 수행
   setTimeout(() => {
     initMainSwiper();
+    renderAllScreens();
     if (mainSwiper) {
       mainSwiper.update();
+      mainSwiper.updateAutoHeight(100);
     }
-    renderAllScreens();
   }, 50);
 }
 
@@ -162,7 +240,9 @@ function openChangePinModal() {
 }
 
 // 📌 1-9. PIN 번호 변경 모달 닫기
-function closeChangePinModal() { document.getElementById('changePinModal').classList.add('hidden'); }
+function closeChangePinModal() {
+  document.getElementById('changePinModal').classList.add('hidden');
+}
 
 // 📌 1-10. 관리자 암호 확인 후 새 PIN 번호 저장
 function saveNewPin() {
@@ -177,33 +257,12 @@ function saveNewPin() {
   closeChangePinModal();
 }
 
-// 📌 이용인 필터 상태: 'active'(이용중 기본), 'onLeave'(휴원), 'ended'(종료), 'all'(전체)
-let userFilter = 'active';
 
-const _now = new Date();
-let calYear = _now.getFullYear(), calMonth = _now.getMonth() + 1;
-let costYear = _now.getFullYear(), costMonth = _now.getMonth() + 1;
+// =========================================================================
+// [SECTION 4] Swiper 슬라이드 초기화 & 메인 탭 전환 제어 (1-11 ~ 1-16) ⭐
+// =========================================================================
 
-// 📌 1-11. 주차 산정을 위한 기준월요일(BASE_MONDAY) 기준 앵커 계산
-const BASE_MONDAY = new Date(2027, 0, 4); 
-const _todayDay = _now.getDay(); 
-const _diffToMon = (_todayDay === 0 ? -6 : 1 - _todayDay);
-const _thisMonday = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate() + _diffToMon);
-_thisMonday.setHours(0,0,0,0);
-const _anchorMon = new Date(BASE_MONDAY);
-_anchorMon.setHours(0,0,0,0);
-
-let currentWeekOffset = Math.round((_thisMonday - _anchorMon) / (7 * 24 * 60 * 60 * 1000));
-let currentDayIdx = (_todayDay >= 1 && _todayDay <= 5) ? (_todayDay - 1) : 0;
-
-const TIME_SLOTS = [
-  { id: 'T1', name: '10:00 ~ 12:00 (오전)', key: '오전' },
-  { id: 'T2', name: '13:00 ~ 15:00 (오후1)', key: '오후1' },
-  { id: 'T3', name: '15:00 ~ 17:00 (오후2)', key: '오후2' }
-];
-const DAY_NAMES = ['월', '화', '수', '목', '금'];
-
-// 📌 Swiper 슬라이더 초기화 함수 (손가락 드래그 ↔ 상단 탭 버튼 완벽 연동)
+// 📌 Swiper 슬라이더 초기화 함수 (각 탭 실제 높이에 맞춰 하단 공백 완전 제거)
 function initMainSwiper() {
   if (typeof Swiper === 'undefined') return;
 
@@ -212,30 +271,33 @@ function initMainSwiper() {
 
   if (!mainSwiper) {
     mainSwiper = new Swiper('.mainSwiper', {
-      initialSlide: 2, // 기본 시작 탭: 2번 슬라이드 (프로그램 탭)
+      initialSlide: 2,      // 기본 시작 탭: 2번 슬라이드 (프로그램 탭)
       speed: 300,
       threshold: 10,
-      touchAngle: 45,  // 세로 스크롤과 터치 간섭 방지
+      touchAngle: 45,       // 세로 스크롤과 터치 간섭 방지
+      autoHeight: true,     // ⭐ 각 슬라이드 실제 내용 높이에 딱 맞춰서 하단 공백 제거
+      observer: true,       // 내부 DOM 요소 추가/삭제 시 높이 자동 재계산
+      observeParents: true,
       on: {
         slideChange: function () {
           const tabNames = ['users', 'staff', 'program', 'cost'];
           const activeTabName = tabNames[this.activeIndex];
           
-          const activeSlide = this.slides[this.activeIndex];
-          if (activeSlide) {
-            activeSlide.scrollTop = 0;
-          }
-
+          window.scrollTo({ top: 0, behavior: 'smooth' });
           updateMainTabUIOnly(activeTabName);
+          
+          // 슬라이드 전환 시 높이 재계산
+          setTimeout(() => this.updateAutoHeight(100), 50);
         }
       }
     });
   } else {
     mainSwiper.update();
+    mainSwiper.updateAutoHeight(100);
   }
 }
 
-// 📌 1-12. DOM 로드 완료 시 초기 화면 렌더링 및 Swiper 연동 호출
+// 📌 1-12. DOM 로드 완료 시 초기 화면 렌더링 호출
 window.addEventListener('DOMContentLoaded', () => {
   updateSyncBadgeUI();
   if (!isFirebaseConnected) {
@@ -246,7 +308,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-// 📌 1-13. 애플리케이션 내 모든 탭 화면 일괄 렌더링
+// 📌 1-13. 애플리케이션 내 모든 탭 화면 일괄 렌더링 + Swiper 높이 동기화
 function renderAllScreens() {
   if (typeof renderUsersList === 'function') renderUsersList();
   if (typeof renderStaffList === 'function') renderStaffList();
@@ -254,67 +316,27 @@ function renderAllScreens() {
   if (typeof renderProgramSchedule === 'function') renderProgramSchedule();
   if (typeof renderCostSection === 'function') renderCostSection();
   if (typeof selectDay === 'function') selectDay(currentDayIdx);
-}
 
-// 📌 1-14. 상단 네트워크 배지 UI (🟢 연동 / 🟡 로컬) 업데이트
-function updateSyncBadgeUI() {
-  const badge = document.getElementById('syncBadge');
-  const text = document.getElementById('syncBadgeText');
-  if (!badge || !text) return;
-  if (isFirebaseConnected) {
-    badge.className = "bg-emerald-400 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
-    text.innerText = "🟢 연동 (테스트)";
-  } else {
-    badge.className = "bg-amber-300 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
-    text.innerText = "🟡 로컬";
+  if (mainSwiper && mainSwiper.updateAutoHeight) {
+    setTimeout(() => mainSwiper.updateAutoHeight(100), 50);
   }
 }
 
-// 📌 1-15. 로컬스토리지 및 파이어베이스 데이터 전체 저장 (🧪 테스트 전용 노드로 변경)
-function saveAll() {
-  localStorage.setItem('center_users', JSON.stringify(users));
-  localStorage.setItem('center_staff', JSON.stringify(staff));
-  localStorage.setItem('center_vacations', JSON.stringify(vacationLogs));
-  localStorage.setItem('center_paid_master', JSON.stringify(paidProgramMasterList));
-  localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
-  localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
-  localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
-  localStorage.setItem('center_admin_pass', adminPass);
-
-  if (firebaseDb) {
-    firebaseDb.ref('daycare_center_data_test').set({
-      users, 
-      staff, 
-      vacationLogs, 
-      paidProgramMasterList,
-      paidProgramConfigs, 
-      extraCosts, 
-      weeklySchedules, 
-      systemPin, 
-      adminPass,
-      lastUpdated: Date.now()
-    });
-  }
-}
-
-// 📌 1-16. 메인 네비게이션 탭 전환 처리 (Swiper 슬라이드 및 파란 바탕/흰 글씨 동기화)
+// 📌 1-16. 메인 네비게이션 탭 전환 처리
 function switchMainTab(tabName) {
   const tabMap = { 'users': 0, 'staff': 1, 'program': 2, 'cost': 3 };
   const targetIndex = tabMap[tabName];
 
   if (mainSwiper && targetIndex !== undefined) {
     mainSwiper.slideTo(targetIndex);
-    
-    const targetSlide = mainSwiper.slides[targetIndex];
-    if (targetSlide) {
-      targetSlide.scrollTop = 0;
-    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => mainSwiper.updateAutoHeight(100), 50);
   }
 
   updateMainTabUIOnly(tabName);
 }
 
-// 📌 [수정] 선택된 탭을 '파란 바탕 + 흰 글씨'로 강조하는 UI 갱신 헬퍼 함수
+// 📌 선택된 탭을 '파란 바탕 + 흰 글씨'로 강조하는 UI 갱신 헬퍼 함수
 function updateMainTabUIOnly(tabName) {
   document.querySelectorAll('nav button').forEach(btn => {
     btn.className = "w-full md:w-auto px-1 md:px-5 py-2.5 sm:py-3 text-sm sm:text-lg font-bold rounded-xl transition-all text-slate-600 hover:text-blue-700 flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap";
@@ -326,7 +348,12 @@ function updateMainTabUIOnly(tabName) {
   }
 }
 
-// 📌 1-17. 브라우저 confirm()을 대체하는 모달 헬퍼 함수
+
+// =========================================================================
+// [SECTION 5] 공통 모달 헬퍼 & 데이터 보정 유틸리티 (1-17 ~ 1-18)
+// =========================================================================
+
+// 📌 1-17. 브라우저 confirm()을 대체하는 커스텀 모달 헬퍼 함수
 let confirmResolve = null;
 
 function showCustomConfirm(message) {
