@@ -262,7 +262,20 @@ function saveNewPin() {
 // [SECTION 4] Swiper 슬라이드 초기화 & 메인 탭 전환 제어 (1-11 ~ 1-16) ⭐
 // =========================================================================
 
-// 📌 Swiper 슬라이더 초기화 함수 (각 탭 실제 높이에 맞춰 하단 공백 완전 제거)
+let slideResizeObserver = null;
+
+// 📌 Swiper 높이 즉시 재계산 공용 헬퍼 함수
+function syncMainSwiperHeight(delay = 30) {
+  if (!mainSwiper) return;
+  setTimeout(() => {
+    if (mainSwiper) {
+      mainSwiper.update();
+      mainSwiper.updateAutoHeight(100);
+    }
+  }, delay);
+}
+
+// 📌 Swiper 슬라이더 초기화 함수 (요일 전환·필터 변경 등 내부 높이 변화 자동 감지)
 function initMainSwiper() {
   if (typeof Swiper === 'undefined') return;
 
@@ -275,9 +288,10 @@ function initMainSwiper() {
       speed: 300,
       threshold: 10,
       touchAngle: 45,       // 세로 스크롤과 터치 간섭 방지
-      autoHeight: true,     // ⭐ 각 슬라이드 실제 내용 높이에 딱 맞춰서 하단 공백 제거
-      observer: true,       // 내부 DOM 요소 추가/삭제 시 높이 자동 재계산
+      autoHeight: true,     // 각 슬라이드 실제 내용 높이에 맞춤
+      observer: true,
       observeParents: true,
+      observeSlideChildren: true,
       on: {
         slideChange: function () {
           const tabNames = ['users', 'staff', 'program', 'cost'];
@@ -285,15 +299,24 @@ function initMainSwiper() {
           
           window.scrollTo({ top: 0, behavior: 'smooth' });
           updateMainTabUIOnly(activeTabName);
-          
-          // 슬라이드 전환 시 높이 재계산
-          setTimeout(() => this.updateAutoHeight(100), 50);
+          syncMainSwiperHeight(50);
         }
       }
     });
+
+    // ⭐ 핵심 보완: 요일 클릭(월~금), 주차 변경, 필터 변경 등으로 내부 섹션 높이가 변할 때마다 즉시 Swiper 높이 자동 갱신
+    if (typeof ResizeObserver !== 'undefined' && !slideResizeObserver) {
+      slideResizeObserver = new ResizeObserver(() => {
+        if (mainSwiper && mainSwiper.updateAutoHeight) {
+          mainSwiper.updateAutoHeight(0);
+        }
+      });
+      container.querySelectorAll('.swiper-slide > section').forEach(sec => {
+        slideResizeObserver.observe(sec);
+      });
+    }
   } else {
-    mainSwiper.update();
-    mainSwiper.updateAutoHeight(100);
+    syncMainSwiperHeight(30);
   }
 }
 
@@ -317,9 +340,7 @@ function renderAllScreens() {
   if (typeof renderCostSection === 'function') renderCostSection();
   if (typeof selectDay === 'function') selectDay(currentDayIdx);
 
-  if (mainSwiper && mainSwiper.updateAutoHeight) {
-    setTimeout(() => mainSwiper.updateAutoHeight(100), 50);
-  }
+  syncMainSwiperHeight(50);
 }
 
 // 📌 1-16. 메인 네비게이션 탭 전환 처리
@@ -330,7 +351,7 @@ function switchMainTab(tabName) {
   if (mainSwiper && targetIndex !== undefined) {
     mainSwiper.slideTo(targetIndex);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    setTimeout(() => mainSwiper.updateAutoHeight(100), 50);
+    syncMainSwiperHeight(50);
   }
 
   updateMainTabUIOnly(tabName);
