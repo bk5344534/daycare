@@ -2,41 +2,127 @@
 // [6번 모듈] 개별 주간 일정 & [7번 모듈] 월별 매칭 관리 모달
 // =========================================================================
 // 💡 모듈 역할:
-// 1. 특정 이용자의 주간(월~금) 개인 참여 일정 추출 및 모달 표시 (휴원/종료 상태 연동)
-// 2. 월별 종사자 - 이용인 매칭 관리 모달 UI 렌더링 및 저장 (휴원/종료자 및 미래 시작 이용자 완벽 제외)
-// 3. 이전 달 매칭 정보 복사 기능 (활성 대상만 안전 복사)
+// 1. [SECTION 1] 특정 이용인 또는 제공인력의 주간(월~금) 개인 참여 일정 추출 및 모달 표시
+// 2. [SECTION 2] 월별 종사자 - 이용인 매칭 관리 모달 UI 렌더링 및 저장 (휴원/종료/미래 시작 제외)
+// 3. [SECTION 2] 이전 달 매칭 정보 복사 기능 (활성 대상만 안전 복사)
 // =========================================================================
 
+
 // =========================================================================
-// [6번 모듈] 이용자별 개별 주간 일정 모달 (Individual User Schedule)
+// [SECTION 1] 이용인 / 제공인력 개별 주간 일정 모달 (6-1 ~ 6-3) ⭐
 // =========================================================================
 
-// 📌 6-1. 특정 이용자별 개별 주간 일정 조회 모달창 열기 (상태 태그 표기 추가)
+let scheduleViewMode = 'user'; // 'user' | 'staff'
+
+// 📌 6-1. 개별 주간 일정 조회 모달창 열기 (해당 월 활성 이용인 & 근무 중 제공인력만 표시)
 function openUserScheduleModal() {
   const weekInfo = getWeekInfo(currentWeekOffset);
-  const currentYM = weekInfo.dayFullDates[currentDayIdx].substring(0, 7);
-  const select = document.getElementById('scheduleUserSelect');
-  if (!select) return;
+  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const currentYM = currentDateStr.substring(0, 7);
+  const [y, m] = currentYM.split('-').map(Number);
 
-  select.innerHTML = users.map(u => {
-    const statusTag = u.status === '이용중' ? '' : ` [${u.status}]`;
-    return `<option value="${u.name}">${u.name}${statusTag} (${getUserRatioText(u.name, currentYM)})</option>`;
+  const monthFirstDate = new Date(y, m - 1, 1);
+  const monthLastDate = new Date(y, m, 0, 23, 59, 59);
+  const monthFirstStr = `${currentYM}-01`;
+
+  const userSelect = document.getElementById('scheduleUserSelect');
+  const staffSelect = document.getElementById('scheduleStaffSelect');
+  if (!userSelect) return;
+
+  scheduleViewMode = 'user';
+
+  // 1. 해당 월에 실제 이용 중인 이용인만 필터링 + 가나다순 정렬 (이름만 표시)
+  const activeUsersInMonth = users.filter(u => {
+    if (u.status === '종료' && !u.endDate) return false;
+
+    const uStart = u.startDate || u.uStartDate;
+    if (uStart && new Date(uStart) > monthLastDate) return false;
+
+    const uEnd = u.endDate || u.uEndDate;
+    if (uEnd && new Date(uEnd) < monthFirstDate) return false;
+
+    const lStart = u.leaveStart || u.leaveInfo?.start;
+    const lEnd = u.leaveEnd || u.leaveInfo?.end;
+    if (lStart && lEnd) {
+      const leaveStartDate = new Date(lStart);
+      const leaveEndDate = new Date(lEnd);
+      leaveEndDate.setHours(23, 59, 59);
+      if (monthFirstDate <= leaveStartDate && monthLastDate >= leaveEndDate) return false;
+    } else if (u.status === '휴원' && !lStart) {
+      return false;
+    }
+
+    return true;
+  }).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+
+  userSelect.innerHTML = `<option value="">-- 이용인 선택 --</option>` + activeUsersInMonth.map(u => {
+    return `<option value="${u.name}">${u.name}</option>`;
   }).join('');
-  
+
+  if (activeUsersInMonth.length > 0) {
+    userSelect.selectedIndex = 1;
+  }
+
+  // 2. 해당 월에 근무 중인 제공인력 필터링 + 가나다순 정렬
+  if (staffSelect) {
+    const activeStaffInMonth = staff.filter(s => {
+      if (!s.resignDate) return true;
+      return s.resignDate >= monthFirstStr;
+    }).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+
+    staffSelect.innerHTML = `<option value="">-- 제공인력 선택 --</option>` + activeStaffInMonth.map(s => {
+      return `<option value="${s.name}">${s.name}</option>`;
+    }).join('');
+    staffSelect.value = '';
+  }
+
   renderIndividualSchedule();
   document.getElementById('userScheduleModal').classList.remove('hidden');
 }
 
-// 📌 6-2. 이용자별 개별 일정 조회 모달창 닫기
-function closeUserScheduleModal() { document.getElementById('userScheduleModal').classList.add('hidden'); }
+// 📌 6-1-B. 이용인 선택 드롭다운 변경 핸들러
+function onScheduleUserChange() {
+  const userSelect = document.getElementById('scheduleUserSelect');
+  const staffSelect = document.getElementById('scheduleStaffSelect');
+  if (userSelect && userSelect.value) {
+    scheduleViewMode = 'user';
+    if (staffSelect) staffSelect.value = '';
+  }
+  renderIndividualSchedule();
+}
 
-// 📌 6-3. 선택된 이용자의 주간(월~금) 프로그램 참여 일정 추출 및 렌더링 (휴원/종료일 판별 포함)
+// 📌 6-1-C. 제공인력 선택 드롭다운 변경 핸들러
+function onScheduleStaffChange() {
+  const userSelect = document.getElementById('scheduleUserSelect');
+  const staffSelect = document.getElementById('scheduleStaffSelect');
+  if (staffSelect && staffSelect.value) {
+    scheduleViewMode = 'staff';
+    if (userSelect) userSelect.value = '';
+  }
+  renderIndividualSchedule();
+}
+
+// 📌 6-2. 개별 주간 일정 조회 모달창 닫기
+function closeUserScheduleModal() {
+  document.getElementById('userScheduleModal').classList.add('hidden');
+}
+
+// 📌 6-3. 선택된 이용인 또는 제공인력의 주간(월~금) 프로그램 참여 일정 렌더링
 function renderIndividualSchedule() {
-  const userName = document.getElementById('scheduleUserSelect')?.value;
+  const userName = document.getElementById('scheduleUserSelect')?.value || '';
+  const staffName = document.getElementById('scheduleStaffSelect')?.value || '';
   const container = document.getElementById('userWeeklyScheduleContent');
-  if (!container || !userName) return;
+  if (!container) return;
 
-  const uObj = users.find(x => x.name === userName);
+  const targetName = scheduleViewMode === 'staff' ? staffName : userName;
+  if (!targetName) {
+    container.innerHTML = `<div class="p-8 text-center text-sm font-bold text-slate-400">상단에서 이용인 또는 제공인력을 선택해 주세요.</div>`;
+    return;
+  }
+
+  const uObj = scheduleViewMode === 'user' ? users.find(x => x.name === userName) : null;
+  const sObj = scheduleViewMode === 'staff' ? staff.find(x => x.name === staffName) : null;
+
   let html = '';
   const weekInfo = getWeekInfo(currentWeekOffset);
 
@@ -47,77 +133,135 @@ function renderIndividualSchedule() {
 
     if (!dayData) return;
     
-    // 1. 휴무일 판별
+    // 1. 센터 휴무일 판별
     if (dayData.isOffDay) {
       html += `
         <div class="bg-rose-50 p-3 rounded-xl border border-rose-200">
-          <h4 class="text-xs sm:text-sm font-black text-rose-600">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - [센터 휴무일]</h4>
+          <h4 class="text-xs sm:text-sm font-black text-rose-600">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - [${dayData.offNote || '센터 휴무일'}]</h4>
         </div>
       `;
       return;
     }
 
-    // 2. 이용자 상태 (종료일 지남 / 휴원 기간) 판별
-    let isUserEnded = false;
-    let isUserOnLeave = false;
-    if (uObj) {
-      if (uObj.endDate && currentDateStr > uObj.endDate) isUserEnded = true;
-      if (uObj.status === '휴원') isUserOnLeave = true;
-      if (uObj.leaveInfo?.start && uObj.leaveInfo?.end) {
-        if (currentDateStr >= uObj.leaveInfo.start && currentDateStr <= uObj.leaveInfo.end) {
-          isUserOnLeave = true;
-        }
+    // 2. 이용인 또는 제공인력의 비근무/미이용 상태 판별
+    if (scheduleViewMode === 'user' && uObj) {
+      let isUserEnded = false;
+      let isUserOnLeave = false;
+      if ((uObj.startDate && currentDateStr < uObj.startDate) || (uObj.endDate && currentDateStr > uObj.endDate)) {
+        isUserEnded = true;
       }
-    }
+      const lStart = uObj.leaveStart || uObj.leaveInfo?.start;
+      const lEnd = uObj.leaveEnd || uObj.leaveInfo?.end;
+      if (lStart && lEnd && currentDateStr >= lStart && currentDateStr <= lEnd) {
+        isUserOnLeave = true;
+      } else if (uObj.status === '휴원' && !lStart) {
+        isUserOnLeave = true;
+      }
 
-    if (isUserEnded) {
-      html += `
-        <div class="bg-slate-100 p-3 rounded-xl border border-slate-200">
-          <h4 class="text-xs sm:text-sm font-black text-slate-500">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - [이용 종료]</h4>
-        </div>
-      `;
-      return;
-    }
+      if (isUserEnded) {
+        html += `
+          <div class="bg-slate-100 p-3 rounded-xl border border-slate-200">
+            <h4 class="text-xs sm:text-sm font-black text-slate-500">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - [이용 기간 외]</h4>
+          </div>
+        `;
+        return;
+      }
 
-    if (isUserOnLeave) {
-      html += `
-        <div class="bg-amber-50 p-3 rounded-xl border border-amber-200">
-          <h4 class="text-xs sm:text-sm font-black text-amber-700">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - [휴원 기간]</h4>
-        </div>
-      `;
-      return;
+      if (isUserOnLeave) {
+        html += `
+          <div class="bg-amber-50 p-3 rounded-xl border border-amber-200">
+            <h4 class="text-xs sm:text-sm font-black text-amber-700">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - [휴원 기간]</h4>
+          </div>
+        `;
+        return;
+      }
+    } else if (scheduleViewMode === 'staff' && sObj) {
+      if (sObj.resignDate && currentDateStr >= sObj.resignDate) {
+        html += `
+          <div class="bg-slate-100 p-3 rounded-xl border border-slate-200">
+            <h4 class="text-xs sm:text-sm font-black text-slate-500">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - [퇴사 이후]</h4>
+          </div>
+        `;
+        return;
+      }
+
+      if (typeof isStaffOnVacationOnDate === 'function' && isStaffOnVacationOnDate(staffName, currentDateStr)) {
+        html += `
+          <div class="bg-amber-50 p-3 rounded-xl border border-amber-200">
+            <h4 class="text-xs sm:text-sm font-black text-amber-700">${dName}요일 (${weekInfo.dayDates[dayIdx]}) - [종사자 휴가]</h4>
+          </div>
+        `;
+        return;
+      }
     }
 
     // 3. 정상 참여 일정 추출
     html += `<div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
       <h4 class="text-xs sm:text-sm font-black text-blue-600 mb-1.5">${dName}요일 (${weekInfo.dayDates[dayIdx]})</h4>`;
     
+    let hasSlotItem = false;
+
     dayData.slots.forEach((slot, sIdx) => {
-      const group = slot.groups.find(g => {
-        return (g.matchedStaffNames || []).some(sName => {
-          const st = staff.find(x => x.name === sName);
-          // 퇴사 교사 제외
-          if (st && st.resignDate && st.resignDate <= currentDateStr) return false;
+      if (scheduleViewMode === 'user') {
+        const group = slot.groups.find(g => {
+          const isMatchedByStaff = (g.matchedStaffNames || []).some(sName => {
+            const st = staff.find(x => x.name === sName);
+            if (!st || (st.resignDate && st.resignDate <= currentDateStr)) return false;
 
-          const matched = st ? getStaffMatchedUsersForMonth(st, currentYM) : [];
-          return st && matched.includes(userName) && uObj && isUserAttendingSlot(uObj, dName, slot.key, currentDateStr);
+            const isSeparated = (g.separatedStaffNames || []).includes(sName);
+            if (isSeparated) return (g.customUserNames || []).includes(userName);
+
+            const matched = getStaffMatchedUsersForMonth(st, currentYM);
+            return matched.includes(userName) && uObj && isUserAttendingSlot(uObj, dName, slot.key, currentDateStr);
+          });
+
+          const isCustomMatched = (g.customUserNames || []).includes(userName) && uObj && isUserAttendingSlot(uObj, dName, slot.key, currentDateStr);
+          return isMatchedByStaff || isCustomMatched;
         });
-      });
 
-      if (group) {
-        html += `<div class="flex justify-between items-center text-xs sm:text-sm bg-white p-2.5 rounded-lg mb-1 border border-slate-100">
-          <span><strong>${TIME_SLOTS[sIdx].name}:</strong> ${group.name || '미정'} (그룹${group.id})</span>
-          <span class="text-slate-400 text-xs">${(group.matchedStaffNames||[]).join(', ')}</span>
-        </div>`;
+        if (group) {
+          hasSlotItem = true;
+          html += `<div class="flex justify-between items-center text-xs sm:text-sm bg-white p-2.5 rounded-lg mb-1 border border-slate-100">
+            <span><strong>${TIME_SLOTS[sIdx].name}:</strong> ${group.name || '미정'} (그룹${group.id})</span>
+            <span class="text-slate-400 text-xs">${(group.matchedStaffNames || []).join(', ')}</span>
+          </div>`;
+        }
+      } else if (scheduleViewMode === 'staff') {
+        const group = slot.groups.find(g => (g.matchedStaffNames || []).includes(staffName));
+        if (group) {
+          hasSlotItem = true;
+          // 해당 그룹에서 담당하는 이용인 목록 산출
+          const isSeparated = (group.separatedStaffNames || []).includes(staffName);
+          const rawUsers = sObj ? getStaffMatchedUsersForMonth(sObj, currentYM) : [];
+          const activeAttendingUsers = rawUsers.filter(uName => {
+            const xObj = users.find(x => x.name === uName);
+            if (!xObj || !isUserAttendingSlot(xObj, dName, slot.key, currentDateStr)) return false;
+            if (isSeparated) return (group.customUserNames || []).includes(uName);
+            return true;
+          });
+          const userLabel = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '담당 이용인 없음';
+
+          html += `<div class="flex justify-between items-center text-xs sm:text-sm bg-white p-2.5 rounded-lg mb-1 border border-slate-100">
+            <span><strong>${TIME_SLOTS[sIdx].name}:</strong> ${group.name || '미정'} (그룹${group.id})</span>
+            <span class="text-emerald-700 font-bold text-xs">${userLabel}</span>
+          </div>`;
+        }
       }
     });
+
+    if (!hasSlotItem) {
+      html += `<div class="text-xs text-slate-400 font-bold py-1">배정된 프로그램이 없습니다.</div>`;
+    }
+
     html += `</div>`;
   });
+
   container.innerHTML = html;
 }
 
+
 // =========================================================================
-// [7번 모듈] 월별 매칭 통합 관리 모달 (Monthly Matching Management)
+// [SECTION 2] 월별 매칭 통합 관리 모달 (7-1 ~ 7-8)
 // =========================================================================
 
 let matchYear = _now.getFullYear();
@@ -179,7 +323,6 @@ function copyPreviousMonthMatches() {
         const uObj = users.find(u => u.name === uName);
         if (!uObj) return false;
         
-        // 💡 [추가] 시작일이 현재 조회 월의 마지막 날보다 미래면 복사 대상 제외
         const uStart = uObj.startDate || uObj.uStartDate;
         if (uStart && new Date(uStart) > monthLastDate) return false;
         
@@ -199,7 +342,6 @@ function renderMonthlyMatchUI() {
   const currentYMKey = `${matchYear}-${String(matchMonth).padStart(2, '0')}`;
   const [y, m] = currentYMKey.split('-').map(Number);
   const monthFirstDate = new Date(y, m - 1, 1);
-  // 💡 [핵심 추가] 선택된 매칭 연월의 마지막 날짜(23:59:59) 생성
   const monthLastDate = new Date(y, m, 0, 23, 59, 59);
 
   document.getElementById('matchMonthTitle').innerText = `${matchYear}년 ${matchMonth}월 매칭`;
@@ -216,17 +358,14 @@ function renderMonthlyMatchUI() {
     return;
   }
 
-// 📌 지정 연월 기준 실제 이용 대상자만 필터링 (미래 시작일/해당 월 휴원/종료자 완벽 처리)
+  // 지정 연월 기준 실제 이용 대상자만 필터링
   const activeUsersForMonth = users.filter(u => {
-    // 1. 이용 시작일이 매칭 조회 월의 마지막 날보다 뒤(미래)면 제외
     const uStart = u.startDate || u.uStartDate;
     if (uStart && new Date(uStart) > monthLastDate) return false;
 
-    // 2. 이용 종료일이 설정되어 있고 조회 월 1일보다 이전이면 제외
     const uEnd = u.endDate || u.uEndDate;
     if (uEnd && new Date(uEnd) < monthFirstDate) return false;
 
-    // 3. 💡 [휴원 처리 보정] 단순 status === '휴원' 체크가 아닌, "해당 월이 휴원 기간 내에 포함되는지" 비교
     const lStart = u.leaveStart || u.leaveInfo?.start;
     const lEnd = u.leaveEnd || u.leaveInfo?.end;
 
@@ -235,20 +374,17 @@ function renderMonthlyMatchUI() {
       const leaveEndDate = new Date(lEnd);
       leaveEndDate.setHours(23, 59, 59);
 
-      // 조회 중인 월의 전체 기간(1일 ~ 마지막날)이 휴원 기간과 겹치는지 검사
-      // (조회 월 1일이 휴원 종료일 이전이고, 조회 월 마지막날이 휴원 시작일 이후인 경우 = 휴원 중인 달)
       if (monthFirstDate <= leaveEndDate && monthLastDate >= leaveStartDate) {
-        return false; // 해당 월이 휴원 기간에 포함되면 해당 월 매칭에서만 제외!
+        return false;
       }
     } else if (u.status === '휴원' && !lStart) {
-      // 휴원 기간 날짜 설정 없이 단순 상태만 휴원인 경우에만 예외적으로 제외
       return false;
     }
 
     return true;
   });
 
-  // 📌 현재 매칭 모달 내에서 타 종사자에게 이미 배정된 이용자 수집 (중복 매칭 방지용)
+  // 현재 매칭 모달 내에서 타 종사자에게 이미 배정된 이용자 수집 (중복 매칭 방지용)
   const takenUsersMap = {};
   Object.keys(tempMonthlyMatchState).forEach(sId => {
     (tempMonthlyMatchState[sId] || []).forEach(uName => {
@@ -270,23 +406,21 @@ function renderMonthlyMatchUI() {
       const isSel = assignedUsers.includes(u.name);
       const takenByOther = takenUsersMap[u.name] && takenUsersMap[u.name] !== s.id;
 
-      let btnStyle = "bg-white text-slate-900 border-slate-300 font-black hover:border-blue-400"; // 미선택: 검정에 가까운 또렷한 텍스트
+      let btnStyle = "bg-white text-slate-900 border-slate-300 font-black hover:border-blue-400";
 
       if (takenByOther) {
-        // 타 제공인력이 선택한 경우: [선택됨] 글자 없이 진한 회색 텍스트 & 연한 배경으로 비활성화
         btnStyle = "bg-slate-100 text-slate-400 border-slate-200 font-bold opacity-60 cursor-not-allowed";
       } else if (isSel) {
-        // 본인이 선택한 경우: 파란색 배경 강조
         btnStyle = "bg-blue-600 text-white border-blue-600 shadow-2xs font-black";
       }
 
-    return `
-      <button onclick="${takenByOther ? '' : `toggleMonthlyMatchUser('${s.id}', '${u.name}')`}" 
-              ${takenByOther ? 'disabled' : ''} 
-              class="px-3 py-1 rounded-full text-xs border transition-all ${btnStyle}">
-        ${u.name} 
-      </button>
-    `;
+      return `
+        <button onclick="${takenByOther ? '' : `toggleMonthlyMatchUser('${s.id}', '${u.name}')`}" 
+                ${takenByOther ? 'disabled' : ''} 
+                class="px-3 py-1 rounded-full text-xs border transition-all ${btnStyle}">
+          ${u.name} 
+        </button>
+      `;
     }).join('');
 
     return `
