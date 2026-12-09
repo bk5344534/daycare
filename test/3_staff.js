@@ -470,7 +470,7 @@ function getHolidayInfoOnDate(targetDateStr) {
   return { isOff: false, note: '' };
 }
 
-// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링 (프로그램 탭 센터 휴무일 빨간색 동적 표시)
+// 📌 3-18. 연차 및 휴가 달력 그리드 UI 렌더링 (테두리 복구 + 프로그램 탭 센터 휴무일 빨간색 동적 표시)
 function renderVacationCalendar() {
   const titleEl = document.getElementById('calMonthTitle');
   if (titleEl) titleEl.innerText = `${calYear}년 ${calMonth}월`;
@@ -509,7 +509,10 @@ function renderVacationCalendar() {
     const holidayNote = holidayInfo.note;
 
     const dateNumClass = isHoliday ? "text-rose-600 font-black" : "text-slate-500 font-black";
-    const bgClass = isHoliday ? "bg-rose-50/60 border-rose-200 shadow-2xs" : "bg-white border-slate-200/80 shadow-2xs";
+    // ⭐ border 클래스 추가하여 달력 칸 박스 테두리 복구
+    const bgClass = isHoliday 
+      ? "bg-rose-50/60 border border-rose-200 shadow-2xs" 
+      : "bg-white border border-slate-200/80 shadow-2xs";
 
     html += `
       <div class="min-h-[56px] ${bgClass} rounded-xl p-1 sm:p-1.5 flex flex-col justify-between">
