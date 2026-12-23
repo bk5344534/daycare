@@ -72,7 +72,7 @@ const DAY_NAMES = ['월', '화', '수', '목', '금'];
 
 
 // =========================================================================
-// [SECTION 2] Firebase 실시간 동기화 & 저장/로드 (1-4, 1-14 ~ 1-15)
+// [SECTION 2] Firebase 실시간 동기화 & 저장/로드 (1-4 ~ 1-6)
 // =========================================================================
 
 // 📌 1-4. Firebase 실시간 데이터베이스 초기화 및 자동 리스너(on) 연결
@@ -82,9 +82,10 @@ try {
     firebaseDb = firebase.database();
     isFirebaseConnected = true;
 
-    // ⚠️ [테스트 전용 구역 1-A] 원본 이관 시 'daycare_center_data'로 변경
+    // ⚠️ [테스트 모드시   'daycare_center_data_test' 로 변경]
     firebaseDb.ref('daycare_center_data_test').on('value', (snapshot) => {
-    // ⚠️ [테스트 전용 구역 1-A 끝]
+    // ⚠️ [테스트 모드 끝]
+
       const data = snapshot.val();
       if (data) {
         if (data.users) users = data.users;
@@ -129,23 +130,21 @@ try {
   console.warn("Firebase Local Fallback Active", err);
 }
 
-// 📌 1-14. 상단 네트워크 배지 UI (🟢 연동 / 🟡 로컬) 업데이트
+// 📌 1-5. 상단 네트워크 배지 UI (🟢 연동 / 🟡 로컬) 업데이트
 function updateSyncBadgeUI() {
   const badge = document.getElementById('syncBadge');
   const text = document.getElementById('syncBadgeText');
   if (!badge || !text) return;
   if (isFirebaseConnected) {
     badge.className = "bg-emerald-400 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
-    // ⚠️ [테스트 전용 구역 1-B] 원본 이관 시 "🟢 연동"으로 변경
     text.innerText = "🟢 연동 (테스트)";
-    // ⚠️ [테스트 전용 구역 1-B 끝]
   } else {
     badge.className = "bg-amber-300 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm";
     text.innerText = "🟡 로컬";
   }
 }
 
-// 📌 1-15. 로컬스토리지 및 파이어베이스 데이터 전체 저장
+// 📌 1-6. 로컬스토리지 및 파이어베이스 데이터 전체 저장
 function saveAll() {
   localStorage.setItem('center_users', JSON.stringify(users));
   localStorage.setItem('center_staff', JSON.stringify(staff));
@@ -157,9 +156,10 @@ function saveAll() {
   localStorage.setItem('center_admin_pass', adminPass);
 
   if (firebaseDb) {
-    // ⚠️ [테스트 전용 구역 1-C] 원본 이관 시 'daycare_center_data'로 변경
+    // ⚠️ [테스트 모드시  'daycare_center_data_test' 로 변경]
     firebaseDb.ref('daycare_center_data_test').set({
-    // ⚠️ [테스트 전용 구역 1-C 끝]
+    // ⚠️ [테스트 모드 끝]
+
       users, 
       staff, 
       vacationLogs, 
@@ -176,15 +176,15 @@ function saveAll() {
 
 
 // =========================================================================
-// [SECTION 3] PIN 보안 잠금 & 생체 지문 인증 (1-5 ~ 1-10)
+// [SECTION 3] PIN 보안 잠금 & 생체 지문 인증 (1-7 ~ 1-13)
 // =========================================================================
 
-// 📌 1-5. PIN 입력창 4자리 자동 감지 후 검증 실행
+// 📌 1-7. PIN 입력창 4자리 자동 감지 후 검증 실행
 function checkPinAuto(e) {
   if (document.getElementById('pinInput').value.length === 4) verifyPin();
 }
 
-// 📌 1-6. 입력한 PIN 번호 일치 여부 검증 및 앱 잠금 해제
+// 📌 1-8. 입력한 PIN 번호 일치 여부 검증 및 앱 잠금 해제
 function verifyPin() {
   const input = document.getElementById('pinInput').value;
   if (input === systemPin) {
@@ -205,7 +205,7 @@ function verifyPin() {
   }
 }
 
-// 📌 1-6-B. 외부(안드로이드 앱 지문인증 등)에서 PIN 잠금 즉시 해제 호출용 전역 함수
+// 📌 1-9. 외부(안드로이드 앱 지문인증 등)에서 PIN 잠금 즉시 해제 호출용 전역 함수
 function unlockWebPin() {
   const lockEl = document.getElementById('pinLockScreen');
   const contentEl = document.getElementById('appContent');
@@ -225,26 +225,26 @@ function unlockWebPin() {
   }, 50);
 }
 
-// 📌 1-7. 앱 즉시 잠금 처리
+// 📌 1-10. 앱 즉시 잠금 처리
 function lockApp() {
   document.getElementById('pinInput').value = '';
   document.getElementById('pinLockScreen').classList.remove('hidden');
   document.getElementById('appContent').classList.add('hidden');
 }
 
-// 📌 1-8. PIN 번호 변경 모달 열기
+// 📌 1-11. PIN 번호 변경 모달 열기
 function openChangePinModal() {
   document.getElementById('adminPassInput').value = '';
   document.getElementById('newPinInput').value = '';
   document.getElementById('changePinModal').classList.remove('hidden');
 }
 
-// 📌 1-9. PIN 번호 변경 모달 닫기
+// 📌 1-12. PIN 번호 변경 모달 닫기
 function closeChangePinModal() {
   document.getElementById('changePinModal').classList.add('hidden');
 }
 
-// 📌 1-10. 관리자 암호 확인 후 새 PIN 번호 저장
+// 📌 1-13. 관리자 암호 확인 후 새 PIN 번호 저장
 function saveNewPin() {
   const adminInput = document.getElementById('adminPassInput').value;
   const nextPin = document.getElementById('newPinInput').value;

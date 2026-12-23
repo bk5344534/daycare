@@ -314,3 +314,4 @@ async function deleteUserModal() {
 function editUser(id) { 
   openUserModal(id); 
 }
+
