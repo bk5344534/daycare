@@ -208,6 +208,7 @@ function renderStaffList() {
           </div>
           <button onclick="editStaff('${s.id}')" class="px-3.5 py-1.5 border border-slate-200 text-slate-700 text-sm sm:text-base font-bold rounded-xl hover:bg-slate-50 shadow-2xs">수정</button>
         </div>
+        <p class="text-base text-slate-600"><i class="fa-solid fa-id-card text-blue-500"></i> ID: ${s.paymentId || '미등록'}</p>
         <p class="text-base text-slate-600"><i class="fa-solid fa-phone text-blue-500"></i> ${s.phone || '미등록'}</p>
         <p class="text-base text-slate-600">
           <i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'} ${s.resignDate ? ` | 퇴사: ${s.resignDate}` : ''}
@@ -236,12 +237,13 @@ let editingStaffId = null;
 // 📌 3-4. 종사자 등록 및 수정 모달창 열기 (이용인 매칭 UI 제외, 인적사항만 작성)
 function openStaffModal(id = null) {
   editingStaffId = id;
-  const s = staff.find(x => x.id === id) || { name: '', phone: '', hireDate: '2025-03-01', resignDate: '' };
+  const s = staff.find(x => x.id === id) || { name: '', paymentId: '', phone: '', hireDate: '2025-03-01', resignDate: '' };
   
   const titleEl = document.getElementById('staffModalTitle');
   if (titleEl) titleEl.innerText = id ? '종사자 정보 수정' : '종사자 신규 등록';
   
   document.getElementById('sName').value = s.name;
+  document.getElementById('sPaymentId').value = s.paymentId || '';
   document.getElementById('sPhone').value = s.phone || '';
   document.getElementById('sHireDate').value = s.hireDate || '';
   document.getElementById('sResignDate').value = s.resignDate || '';
@@ -262,6 +264,8 @@ function closeStaffModal() { document.getElementById('staffModal').classList.add
 function saveStaffModal() {
   const name = document.getElementById('sName').value.trim();
   if (!name) return alert('이름을 입력하세요.');
+  const paymentId = (document.getElementById('sPaymentId')?.value || '').trim();
+  if (paymentId && !/^\d{8}$/.test(paymentId)) return alert('결제ID는 숫자 8자리로 입력하세요.');
   const phone = document.getElementById('sPhone').value;
   const hireDate = formatDateString(document.getElementById('sHireDate').value.trim());
   const resignDate = formatDateString(document.getElementById('sResignDate').value.trim());
@@ -269,12 +273,13 @@ function saveStaffModal() {
   if (editingStaffId) {
     const target = staff.find(x => x.id === editingStaffId);
     if (target) {
-      Object.assign(target, { name, phone, hireDate, resignDate });
+      Object.assign(target, { name, paymentId, phone, hireDate, resignDate });
     }
   } else {
     const newStaff = { 
       id: `s_${Date.now()}`, 
       name, 
+      paymentId,
       phone, 
       hireDate, 
       resignDate,
