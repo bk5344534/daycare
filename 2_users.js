@@ -55,10 +55,15 @@ function renderUsersList() {
   if (!grid) return;
   const query = (document.getElementById('userSearchInput')?.value || '').toLowerCase();
   const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayDate = new Date();
+  const todayStr = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`;
   
-  // 상태별 인원 카운트 계산
-  const activeList = users.filter(u => u.status === '이용중' && (!u.endDate || u.endDate > todayStr));
+  // 상태별 인원 카운트 계산 (시작일이 미래인 이용 예정자 제외)
+  const activeList = users.filter(u =>
+    u.status === '이용중' &&
+    (!u.startDate || u.startDate <= todayStr) &&
+    (!u.endDate || u.endDate > todayStr)
+  );
   const countTotalEl = document.getElementById('userTotalCount');
   const countActiveEl = document.getElementById('userActiveCount');
   if (countTotalEl) countTotalEl.innerText = users.length;
@@ -90,6 +95,7 @@ function renderUsersList() {
   grid.innerHTML = filtered.map(u => {
     const isEnded = u.status === '종료' || (u.endDate && u.endDate <= todayStr);
     const isOnLeave = u.status === '휴원';
+    const isUpcoming = !isEnded && !isOnLeave && u.startDate && u.startDate > todayStr;
 
     const staffAssigned = staff.find(s => getStaffMatchedUsersForMonth(s, currentYM).includes(u.name))?.name || '미매칭';
     const autoRatio = getUserRatioText(u.name, currentYM);
@@ -108,6 +114,9 @@ function renderUsersList() {
       const lStart = u.leaveInfo?.start || '';
       const lEnd = u.leaveInfo?.end || '';
       badgeText = `휴원 (${lStart} ~ ${lEnd})`;
+    } else if (isUpcoming) {
+      badgeClass = "bg-indigo-100 text-indigo-800 font-black border border-indigo-200";
+      badgeText = `이용 예정 (${u.startDate})`;
     } else {
       if (autoRatio === '집중') badgeClass = "bg-rose-100 text-rose-800 font-black";
       else if (autoRatio === '2인그룹') badgeClass = "bg-blue-100 text-blue-800 font-bold";
