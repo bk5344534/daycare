@@ -139,6 +139,12 @@ function renderStaffList() {
 
   const countTotalEl = document.getElementById('staffTotalCount');
   if (countTotalEl) countTotalEl.innerText = staff.length;
+  const providerCount = staff.filter(s => s.role !== '전담인력').length;
+  const dedicatedCount = staff.filter(s => s.role === '전담인력').length;
+  const countProviderEl = document.getElementById('staffProviderCount');
+  const countDedicatedEl = document.getElementById('staffDedicatedCount');
+  if (countProviderEl) countProviderEl.innerText = providerCount;
+  if (countDedicatedEl) countDedicatedEl.innerText = dedicatedCount;
   const currentYM = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
 
   if (typeof applyStaffLeaveAdjustments === 'function') {
@@ -160,6 +166,7 @@ function renderStaffList() {
 
   grid.innerHTML = filteredStaff.map(s => {
     const isResigned = s.resignDate && s.resignDate <= todayStr;
+    const isDedicated = s.role === '전담인력';
     const cycleInfo = calcCurrentCycleLeaveStats(s.hireDate, s.resignDate);
     const adjustDays = Number(s.initialAdjustDays || 0);
     const cycleTotal = cycleInfo.cycleTotal;
@@ -204,6 +211,7 @@ function renderStaffList() {
         <div class="flex justify-between items-center mb-1">
           <div class="flex items-center gap-2">
             <h4 class="font-black text-lg sm:text-xl text-slate-900">${s.name}</h4>
+            ${isDedicated ? `<span class="bg-indigo-100 text-indigo-800 font-bold text-xs px-2.5 py-0.5 rounded-full border border-indigo-200">전담인력</span>` : ''}
             ${isResigned ? `<span class="bg-rose-100 text-rose-700 font-black text-xs px-2.5 py-0.5 rounded-full border border-rose-200">퇴사 (${s.resignDate})</span>` : `<span class="bg-emerald-100 text-emerald-800 font-bold text-xs px-2.5 py-0.5 rounded-full">재직중</span>`}
           </div>
           <button onclick="editStaff('${s.id}')" class="px-3.5 py-1.5 border border-slate-200 text-slate-700 text-sm sm:text-base font-bold rounded-xl hover:bg-slate-50 shadow-2xs">수정</button>
@@ -213,7 +221,7 @@ function renderStaffList() {
         <p class="text-base text-slate-600">
           <i class="fa-regular fa-calendar text-blue-500"></i> 입사: ${s.hireDate || '미설정'} ${s.resignDate ? ` | 퇴사: ${s.resignDate}` : ''}
         </p>
-        <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <strong class="font-black ${monthMatched.length > 0 ? 'text-slate-900' : 'text-rose-600'}">${monthMatched.join(', ') || '없음'}</strong></p>
+        ${isDedicated ? '' : `<p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-users text-blue-500"></i> 이번달(${currentYM}) 담당: <strong class="font-black ${monthMatched.length > 0 ? 'text-slate-900' : 'text-rose-600'}">${monthMatched.join(', ') || '없음'}</strong></p>`}
         
         <div class="p-3.5 ${isResigned ? 'bg-slate-100/80 border-slate-200' : 'bg-emerald-50/70 border-emerald-100'} border rounded-xl text-base">
           <div class="flex justify-between font-extrabold ${isResigned ? 'text-slate-700' : 'text-emerald-900'}">
@@ -237,11 +245,13 @@ let editingStaffId = null;
 // 📌 3-4. 종사자 등록 및 수정 모달창 열기 (이용인 매칭 UI 제외, 인적사항만 작성)
 function openStaffModal(id = null) {
   editingStaffId = id;
-  const s = staff.find(x => x.id === id) || { name: '', paymentId: '', phone: '', hireDate: '2025-03-01', resignDate: '' };
+  const s = staff.find(x => x.id === id) || { name: '', role: '제공인력', paymentId: '', phone: '', hireDate: '2025-03-01', resignDate: '' };
   
   const titleEl = document.getElementById('staffModalTitle');
   if (titleEl) titleEl.innerText = id ? '종사자 정보 수정' : '종사자 신규 등록';
   
+  const roleEl = document.getElementById('sRole');
+  if (roleEl) roleEl.value = s.role === '전담인력' ? '전담인력' : '제공인력';
   document.getElementById('sName').value = s.name;
   document.getElementById('sPaymentId').value = s.paymentId || '';
   document.getElementById('sPhone').value = s.phone || '';
@@ -262,6 +272,7 @@ function closeStaffModal() { document.getElementById('staffModal').classList.add
 
 // 📌 3-8. 종사자 신규 등록 및 수정 정보 저장
 function saveStaffModal() {
+  const role = (document.getElementById('sRole')?.value === '전담인력') ? '전담인력' : '제공인력';
   const name = document.getElementById('sName').value.trim();
   if (!name) return alert('이름을 입력하세요.');
   const paymentId = (document.getElementById('sPaymentId')?.value || '').trim();
@@ -273,11 +284,12 @@ function saveStaffModal() {
   if (editingStaffId) {
     const target = staff.find(x => x.id === editingStaffId);
     if (target) {
-      Object.assign(target, { name, paymentId, phone, hireDate, resignDate });
+      Object.assign(target, { role, name, paymentId, phone, hireDate, resignDate });
     }
   } else {
     const newStaff = { 
       id: `s_${Date.now()}`, 
+      role,
       name, 
       paymentId,
       phone, 
@@ -548,8 +560,9 @@ function renderMonthlyMatchStaffList(yearMonthStr) {
   const monthFirstDate = new Date(y, m - 1, 1);
   const monthLastDate = new Date(y, m, 0, 23, 59, 59);
 
-  // 1. 해당 월 1일 기준으로 퇴사하지 않은 종사자만 표시
+  // 1. 해당 월 1일 기준으로 퇴사하지 않은 제공인력만 표시 (전담인력 제외)
   const activeStaffForMonth = staff.filter(s => {
+    if (s.role === '전담인력') return false;
     if (!s.resignDate) return true;
     return new Date(s.resignDate) >= monthFirstDate;
   });
