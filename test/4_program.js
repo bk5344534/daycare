@@ -587,7 +587,7 @@ function renderModalMatchingGroups() {
     }
   });
 
-  const activeStaff = staff.filter(s => !s.resignDate || s.resignDate > currentDateStr);
+  const activeStaff = staff.filter(s => s.role !== '전담인력' && (!s.resignDate || s.resignDate > currentDateStr));
 
   if (activeStaff.length === 0) {
     container.innerHTML = `<div class="text-center py-4 text-xs sm:text-sm font-bold text-slate-400">등록된 제공인력이 없습니다.</div>`;
@@ -927,6 +927,7 @@ function populateTimetableSelectOptions(preserveUser = '', preserveStaff = '') {
   // 2. 해당 월에 근무 중인 제공인력 필터링
   if (staffSelect) {
     const activeStaffInMonth = staff.filter(s => {
+      if (s.role === '전담인력') return false;
       if (!s.resignDate) return true;
       return s.resignDate >= monthFirstStr;
     });

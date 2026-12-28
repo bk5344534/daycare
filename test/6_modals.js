@@ -66,6 +66,7 @@ function openUserScheduleModal() {
   // 2. 해당 월에 근무 중인 제공인력 필터링 + 가나다순 정렬
   if (staffSelect) {
     const activeStaffInMonth = staff.filter(s => {
+      if (s.role === '전담인력') return false;
       if (!s.resignDate) return true;
       return s.resignDate >= monthFirstStr;
     }).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
@@ -347,8 +348,9 @@ function renderMonthlyMatchUI() {
   document.getElementById('matchMonthTitle').innerText = `${matchYear}년 ${matchMonth}월 매칭`;
   const container = document.getElementById('monthlyMatchStaffContainer');
 
-  // 해당 월 1일 기준 퇴사하지 않은 종사자만 렌더링
+  // 해당 월 1일 기준 퇴사하지 않은 제공인력만 렌더링 (전담인력 제외)
   const activeStaffForMonth = staff.filter(s => {
+    if (s.role === '전담인력') return false;
     if (!s.resignDate) return true;
     return new Date(s.resignDate) >= monthFirstDate;
   });
