@@ -75,56 +75,77 @@ const DAY_NAMES = ['월', '화', '수', '목', '금'];
 // [SECTION 2] Firebase 실시간 동기화 & 저장/로드 (1-4 ~ 1-6)
 // =========================================================================
 
-// 📌 1-4. Firebase 실시간 데이터베이스 초기화 및 자동 리스너(on) 연결
+// 📌 1-4. Firebase 실시간 데이터베이스 초기화 및 익명 로그인 후 리스너(on) 연결
+let isListenerAttached = false;
+
+function attachFirebaseListener() {
+  if (!firebaseDb || isListenerAttached) return;
+  isListenerAttached = true;
+
+  // ⚠️ [테스트 모드시   'daycare_center_data_test' 로 변경]
+  firebaseDb.ref('daycare_center_data').on('value', (snapshot) => {
+  // ⚠️ [테스트 모드 끝]
+
+    const data = snapshot.val();
+    if (data) {
+      if (data.users) users = data.users;
+      if (data.staff) staff = data.staff;
+      if (data.vacationLogs) vacationLogs = data.vacationLogs;
+      if (data.paidProgramMasterList) paidProgramMasterList = data.paidProgramMasterList;
+      if (data.paidProgramConfigs) paidProgramConfigs = data.paidProgramConfigs;
+      if (data.extraCosts) extraCosts = data.extraCosts;
+      if (data.weeklySchedules) weeklySchedules = data.weeklySchedules;
+      if (data.systemPin) systemPin = data.systemPin;
+      if (data.adminPass) adminPass = data.adminPass;
+      
+      localStorage.setItem('center_users', JSON.stringify(users));
+      localStorage.setItem('center_staff', JSON.stringify(staff));
+      localStorage.setItem('center_vacations', JSON.stringify(vacationLogs));
+      localStorage.setItem('center_paid_master', JSON.stringify(paidProgramMasterList));
+      localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
+      localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
+      localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
+      localStorage.setItem('center_pin_code', systemPin);
+      localStorage.setItem('center_admin_pass', adminPass);
+    }
+
+    isDataLoadedFromFirebase = true;
+    updateSyncBadgeUI();
+    
+    if (typeof initScheduleForWeek === 'function') {
+      initScheduleForWeek(currentWeekOffset);
+    }
+    renderAllScreens();
+
+    const contentEl = document.getElementById('appContent');
+    if (contentEl && !contentEl.classList.contains('hidden')) {
+      if (mainSwiper) {
+        mainSwiper.update();
+        setTimeout(() => mainSwiper.updateAutoHeight(100), 50);
+      }
+    }
+  });
+}
+
 try {
   if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
     firebase.initializeApp(firebaseConfig);
     firebaseDb = firebase.database();
-    isFirebaseConnected = true;
 
-    // ⚠️ [테스트 모드시   'daycare_center_data_test' 로 변경]
-    firebaseDb.ref('daycare_center_data').on('value', (snapshot) => {
-    // ⚠️ [테스트 모드 끝]
-
-      const data = snapshot.val();
-      if (data) {
-        if (data.users) users = data.users;
-        if (data.staff) staff = data.staff;
-        if (data.vacationLogs) vacationLogs = data.vacationLogs;
-        if (data.paidProgramMasterList) paidProgramMasterList = data.paidProgramMasterList;
-        if (data.paidProgramConfigs) paidProgramConfigs = data.paidProgramConfigs;
-        if (data.extraCosts) extraCosts = data.extraCosts;
-        if (data.weeklySchedules) weeklySchedules = data.weeklySchedules;
-        if (data.systemPin) systemPin = data.systemPin;
-        if (data.adminPass) adminPass = data.adminPass;
-        
-        localStorage.setItem('center_users', JSON.stringify(users));
-        localStorage.setItem('center_staff', JSON.stringify(staff));
-        localStorage.setItem('center_vacations', JSON.stringify(vacationLogs));
-        localStorage.setItem('center_paid_master', JSON.stringify(paidProgramMasterList));
-        localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
-        localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
-        localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
-        localStorage.setItem('center_pin_code', systemPin);
-        localStorage.setItem('center_admin_pass', adminPass);
-      }
-
-      isDataLoadedFromFirebase = true;
-      updateSyncBadgeUI();
-      
-      if (typeof initScheduleForWeek === 'function') {
-        initScheduleForWeek(currentWeekOffset);
-      }
-      renderAllScreens();
-
-      const contentEl = document.getElementById('appContent');
-      if (contentEl && !contentEl.classList.contains('hidden')) {
-        if (mainSwiper) {
-          mainSwiper.update();
-          setTimeout(() => mainSwiper.updateAutoHeight(100), 50);
+    if (typeof firebase.auth === 'function') {
+      firebase.auth().onAuthStateChanged((user) => {
+        if (user) {
+          isFirebaseConnected = true;
+          attachFirebaseListener();
         }
-      }
-    });
+      });
+      firebase.auth().signInAnonymously().catch((err) => {
+        console.error("Firebase Anonymous Auth Error:", err);
+      });
+    } else {
+      isFirebaseConnected = true;
+      attachFirebaseListener();
+    }
   }
 } catch (err) {
   console.warn("Firebase Local Fallback Active", err);
