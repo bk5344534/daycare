@@ -404,7 +404,8 @@ function applyStaffLeaveAdjustments() {
     '양은희': -26, 
     '김선희': -12, 
     '정현진': -11, 
-    '문경원': -10  
+    '문경원': -10,
+    '김병균': -100
   };
 
   staff.forEach(s => {
