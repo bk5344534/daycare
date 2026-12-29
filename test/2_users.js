@@ -8,58 +8,32 @@
 // 4. 이용인 검색 필터 및 시간 구분(기타 커스텀 요일/시간) 설정
 // =========================================================================
 
-// 📌 2-0. 이용인 바우처 구분(기본형 132h / 확장형 176h) 및 요일별 일 기준시간 단일 조회 헬퍼
-function getUserVoucherInfo(u) {
-  if (!u) {
-    return {
-      voucherType: '기본형',
-      monthlyLimit: 132,
-      baseDaily: 6,
-      hasCustomStdHours: false,
-      dailyMap: { '월': 6, '화': 6, '수': 6, '목': 6, '금': 6 }
-    };
-  }
+// 📌 2-0. 이용인 바우처 구분(기본형 132h / 확장형 176h) 조회 헬퍼 (구분 선택은 이용인 카드 전담)
+function getUserBaseVoucherType(u) {
+  if (!u) return '기본형';
+  if (u.voucherType === '기본형' || u.voucherType === '확장형') return u.voucherType;
+  if (['김희성', '최애리', '오명준', '박상훈', '김재경', '최동주'].includes(u.name)) return '기본형';
+  return u.hoursType === '09~17' ? '확장형' : '기본형';
+}
 
-  let vType = u.voucherType;
-  if (!vType) {
-    if (['김희성', '최애리', '오명준', '박상훈', '김재경', '최동주'].includes(u.name)) {
-      vType = '기본형';
-    } else if (u.hoursType === '09~17') {
-      vType = '확장형';
-    } else {
-      vType = '기본형';
-    }
-  }
-
+function getUserVoucherInfo(u, yearMonth = null) {
+  const vType = getUserBaseVoucherType(u);
   const monthlyLimit = vType === '확장형' ? 176 : 132;
+
+  // 월별 기준시간 설정(7_attendance.js의 getMonthlyStdConfigForYM) 연동
+  if (typeof getUserMonthlyStdHoursInfo === 'function') {
+    return getUserMonthlyStdHoursInfo(u, yearMonth);
+  }
+
   const baseDaily = vType === '확장형' ? 8 : 6;
-  let hasCustom = !!u.hasCustomStdHours;
-  let dailyMap = { '월': baseDaily, '화': baseDaily, '수': baseDaily, '목': baseDaily, '금': baseDaily };
-
-  if (u.hasCustomStdHours && u.dailyStdHours) {
-    DAY_NAMES.forEach(d => {
-      const val = Number(u.dailyStdHours[d]);
-      dailyMap[d] = !isNaN(val) ? val : baseDaily;
-    });
-  } else if (u.hasCustomStdHours === undefined) {
-    if (u.name === '김희성' || u.name === '최애리') {
-      hasCustom = true;
-      dailyMap = { '월': 5.5, '화': 5.5, '수': 5.5, '목': 5.5, '금': 5.5 };
-    } else if (u.name === '오명준') {
-      hasCustom = true;
-      dailyMap = { '월': 4, '화': 8, '수': 4, '목': 8, '금': 4 };
-    }
-  }
-
-  const uniqueVals = [...new Set(DAY_NAMES.map(d => dailyMap[d]))];
-  let stdDesc = `일 ${baseDaily}h`;
-  if (hasCustom) {
-    stdDesc = uniqueVals.length === 1
-      ? `예외 일 ${uniqueVals[0]}h`
-      : `예외(${DAY_NAMES.map(d => `${d}${dailyMap[d]}`).join('·')})`;
-  }
-
-  return { voucherType: vType, monthlyLimit, baseDaily, hasCustomStdHours: hasCustom, dailyMap, stdDesc };
+  return {
+    voucherType: vType,
+    monthlyLimit,
+    baseDaily,
+    hasCustomStdHours: false,
+    dailyMap: { '월': baseDaily, '화': baseDaily, '수': baseDaily, '목': baseDaily, '금': baseDaily },
+    stdDesc: `일 ${baseDaily}h`
+  };
 }
 
 // 📌 2-1. 특정 월(yearMonth) 기준 이용인의 담당 교사 배정 수 기반 비율 텍스트(집중, 2인그룹 등) 반환
@@ -195,8 +169,7 @@ function renderUsersList() {
         ${isOnLeave && u.leaveInfo?.reason ? `<p class="text-xs sm:text-sm font-bold text-amber-800 bg-amber-100/60 p-2 rounded-xl"><i class="fa-solid fa-circle-info text-amber-600"></i> 휴원 사유: ${u.leaveInfo.reason}</p>` : ''}
         <!-- 📌 4. 바우처 구분 및 이용 시간 유형 -->
         <p class="text-sm sm:text-base text-slate-600">
-          <i class="fa-solid fa-ticket text-blue-500"></i> 구분: <strong class="${vInfo.voucherType === '확장형' ? 'text-indigo-700' : 'text-emerald-700'} font-black">${vInfo.voucherType}(${vInfo.monthlyLimit}h)</strong>
-          <span class="text-xs font-bold ${vInfo.hasCustomStdHours ? 'text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-md border border-indigo-100' : 'text-slate-400'} ml-1">${vInfo.stdDesc}</span>
+          <i class="fa-solid fa-ticket text-blue-500"></i> 구분: <strong class="${vInfo.voucherType === '확장형' ? 'text-indigo-700' : 'text-emerald-700'} font-black">${vInfo.voucherType} (${vInfo.monthlyLimit}시간)</strong>
         </p>
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-regular fa-clock text-blue-500"></i> 시간: ${hoursDesc}</p>
         <!-- 📌 5. 송영 서비스 이용 여부 -->
@@ -217,9 +190,9 @@ function openUserModal(id = null) {
   editingUserId = id;
   const todayStr = new Date().toISOString().split('T')[0];
   const u = users.find(x => x.id === id) || { 
-    name: '', birth: '', startDate: todayStr, endDate: '', status: '이용중', voucherType: '확장형', hasCustomStdHours: false, dailyStdHours: null, hoursType: '09~17', transport: '이용', customSchedule: {}, leaveInfo: { start: '', end: '', reason: '' }
+    name: '', birth: '', startDate: todayStr, endDate: '', status: '이용중', voucherType: '확장형', hoursType: '09~17', transport: '이용', customSchedule: {}, leaveInfo: { start: '', end: '', reason: '' }
   };
-  const vInfo = id ? getUserVoucherInfo(u) : { voucherType: '확장형', baseDaily: 8, hasCustomStdHours: false, dailyMap: { '월': 8, '화': 8, '수': 8, '목': 8, '금': 8 } };
+  const vType = id ? getUserBaseVoucherType(u) : '확장형';
   
   const titleEl = document.getElementById('userModalTitle');
   if (titleEl) titleEl.innerText = id ? '이용인 정보 수정' : '이용인 신규 등록';
@@ -231,17 +204,9 @@ function openUserModal(id = null) {
   document.getElementById('uStatus').value = u.status || '이용중';
 
   const vTypeEl = document.getElementById('uVoucherType');
-  if (vTypeEl) vTypeEl.value = vInfo.voucherType;
-  const savedHoursType = (u.hoursType === '12~17' ? '12~18' : u.hoursType) || (vInfo.voucherType === '확장형' ? '09~17' : '09~15');
+  if (vTypeEl) vTypeEl.value = vType;
+  const savedHoursType = (u.hoursType === '12~17' ? '12~18' : u.hoursType) || (vType === '확장형' ? '09~17' : '09~15');
   syncHoursTypeOptionsByVoucherType(savedHoursType);
-
-  const customStdChk = document.getElementById('uHasCustomStdHours');
-  if (customStdChk) customStdChk.checked = vInfo.hasCustomStdHours;
-  DAY_NAMES.forEach(d => {
-    const inp = document.getElementById(`uStd_${d}`);
-    if (inp) inp.value = vInfo.dailyMap[d];
-  });
-  toggleUserCustomStdHoursUI();
   
   // 휴원 폼 세팅
   const lInfo = u.leaveInfo || {};
@@ -306,32 +271,10 @@ function syncHoursTypeOptionsByVoucherType(preferredValue = null) {
   selectEl.value = validValues.includes(currentVal) ? currentVal : options[0].value;
 }
 
-// 📌 2-5-B. 바우처 구분(기본형/확장형) 변경 시 이용 시간 유형 연동 + 예외 미체크 시 일 시간(6/8) 동기화
+// 📌 2-5-B. 바우처 구분(기본형/확장형) 변경 시 이용 시간 유형 선택지 연동
 function onUserVoucherTypeChange() {
-  const vType = document.getElementById('uVoucherType')?.value || '기본형';
   syncHoursTypeOptionsByVoucherType();
   toggleCustomScheduleUI();
-
-  const base = vType === '확장형' ? 8 : 6;
-  const isCustom = document.getElementById('uHasCustomStdHours')?.checked;
-  if (!isCustom) {
-    DAY_NAMES.forEach(d => {
-      const inp = document.getElementById(`uStd_${d}`);
-      if (inp) inp.value = base;
-    });
-  }
-}
-
-// 📌 2-5-C. 요일별 기준시간 예외 설정 체크박스 토글 UI
-function toggleUserCustomStdHoursUI() {
-  const isCustom = document.getElementById('uHasCustomStdHours')?.checked;
-  const box = document.getElementById('uCustomStdHoursBox');
-  if (!box) return;
-  if (isCustom) {
-    box.classList.remove('hidden');
-  } else {
-    box.classList.add('hidden');
-  }
 }
 
 // 📌 2-6. 시간 구분이 '기타'인 경우 요일별 커스텀 체크박스 UI 표시/숨김
@@ -377,16 +320,7 @@ function saveUserModal() {
   const startDate = formatDateString(document.getElementById('uStartDate').value.trim());
   const endDate = formatDateString(document.getElementById('uEndDate').value.trim());
   const status = document.getElementById('uStatus').value;
-  const voucherType = document.getElementById('uVoucherType')?.value || '기본형';
-  const hasCustomStdHours = !!document.getElementById('uHasCustomStdHours')?.checked;
-  const baseDaily = voucherType === '확장형' ? 8 : 6;
-  let dailyStdHours = {};
-  if (hasCustomStdHours) {
-    DAY_NAMES.forEach(d => {
-      const v = parseFloat(document.getElementById(`uStd_${d}`)?.value);
-      dailyStdHours[d] = !isNaN(v) && v >= 0 ? v : baseDaily;
-    });
-  }
+  const voucherType = document.getElementById('uVoucherType')?.value || '확장형';
   const hoursType = document.getElementById('uHoursType').value;
   const transport = document.querySelector('input[name="uTransport"]:checked')?.value || '이용';
 
@@ -410,9 +344,9 @@ function saveUserModal() {
 
   if (editingUserId) {
     const target = users.find(x => x.id === editingUserId);
-    Object.assign(target, { name, birth, startDate, endDate, status, voucherType, hasCustomStdHours, dailyStdHours, hoursType, transport, customSchedule, leaveInfo });
+    Object.assign(target, { name, birth, startDate, endDate, status, voucherType, hoursType, transport, customSchedule, leaveInfo });
   } else {
-    users.push({ id: `u_${Date.now()}`, name, birth, startDate, endDate, status, voucherType, hasCustomStdHours, dailyStdHours, hoursType, transport, customSchedule, leaveInfo });
+    users.push({ id: `u_${Date.now()}`, name, birth, startDate, endDate, status, voucherType, hoursType, transport, customSchedule, leaveInfo });
   }
   saveAll();
   closeUserModal();

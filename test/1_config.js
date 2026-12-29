@@ -43,6 +43,7 @@ let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs'))
 let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
 let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
 let attendanceRecords = JSON.parse(localStorage.getItem('center_attendance_records')) || {};
+let monthlyStdHoursConfigs = JSON.parse(localStorage.getItem('center_monthly_std_hours')) || {};
 
 // 📌 이용인 필터 상태: 'active'(이용중 기본), 'onLeave'(휴원), 'ended'(종료), 'all'(전체)
 let userFilter = 'active';
@@ -98,6 +99,7 @@ function attachFirebaseListener() {
       if (data.extraCosts) extraCosts = data.extraCosts;
       if (data.weeklySchedules) weeklySchedules = data.weeklySchedules;
       attendanceRecords = data.attendanceRecords || {};
+      monthlyStdHoursConfigs = data.monthlyStdHoursConfigs || {};
       if (data.systemPin) systemPin = data.systemPin;
       if (data.adminPass) adminPass = data.adminPass;
       
@@ -109,6 +111,7 @@ function attachFirebaseListener() {
       localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
       localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
       localStorage.setItem('center_attendance_records', JSON.stringify(attendanceRecords));
+      localStorage.setItem('center_monthly_std_hours', JSON.stringify(monthlyStdHoursConfigs));
       localStorage.setItem('center_pin_code', systemPin);
       localStorage.setItem('center_admin_pass', adminPass);
     }
@@ -179,6 +182,7 @@ function saveAll() {
   localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
   localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
   localStorage.setItem('center_attendance_records', JSON.stringify(attendanceRecords));
+  localStorage.setItem('center_monthly_std_hours', JSON.stringify(monthlyStdHoursConfigs));
   localStorage.setItem('center_admin_pass', adminPass);
 
   if (firebaseDb) {
@@ -194,6 +198,7 @@ function saveAll() {
       extraCosts, 
       weeklySchedules, 
       attendanceRecords,
+      monthlyStdHoursConfigs,
       systemPin, 
       adminPass,
       lastUpdated: Date.now()

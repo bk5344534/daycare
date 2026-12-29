@@ -404,13 +404,13 @@
           <div class="swiper-slide">
             <section id="section-attendance" class="main-section space-y-4 pb-2">
 
-              <!-- 1. 상단 월 이동 & 바우처 파일 업로드 / 기준시간 일괄 설정 컨트롤 바 -->
+              <!-- 1. 상단 월 이동 & 바우처 파일 업로드 / 기준시간 설정 컨트롤 바 -->
               <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
                 <div class="flex flex-wrap items-center gap-2.5">
                   <button onclick="changeAttMonth(-1)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 rounded-xl flex items-center justify-center font-bold">
                     <i class="fa-solid fa-chevron-left text-sm"></i>
                   </button>
-                  <h2 id="attMonthTitle" class="text-base sm:text-xl font-black text-slate-900">2026년 12월 출결·바우처 관리</h2>
+                  <h2 id="attMonthTitle" class="text-base sm:text-xl font-black text-slate-900">2026년 12월 바우처관리</h2>
                   <button onclick="changeAttMonth(1)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 rounded-xl flex items-center justify-center font-bold">
                     <i class="fa-solid fa-chevron-right text-sm"></i>
                   </button>
@@ -423,7 +423,7 @@
                     <i class="fa-solid fa-file-excel"></i> 바우처 엑셀 불러오기
                   </button>
                   <button onclick="openAttendanceStdHoursModal()" class="flex-1 sm:flex-none px-3.5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-black text-xs sm:text-sm rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap">
-                    <i class="fa-solid fa-sliders"></i> 구분·기준시간 설정
+                    <i class="fa-solid fa-sliders"></i> 기준시간 설정
                   </button>
                   <button onclick="exportCurrentAttendanceExcel()" class="px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-black text-xs sm:text-sm rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap">
                     <i class="fa-solid fa-download"></i> 엑셀 저장
@@ -437,7 +437,7 @@
               <!-- 2. 월간 핵심 지표 요약 카드 -->
               <div id="attKpiContainer" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
 
-              <!-- 3. 피벗 컨트롤러 (보기 축 전환 / 표시 값 체크박스 / 이상 필터 / 검색) -->
+              <!-- 3. 피벗 컨트롤러 (보기 축 전환 / 제공인력 선택 바 / 표시 값 체크박스 / 이상 필터 / 검색) -->
               <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
                 <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3">
                   <!-- 보기 축 전환 탭 -->
@@ -448,24 +448,31 @@
                     <button id="attViewBtn-user_staff" onclick="setAttPivotView('user_staff')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
                       <i class="fa-solid fa-people-arrows"></i> 이용인×제공인력
                     </button>
-                    <button id="attViewBtn-staff" onclick="setAttPivotView('staff')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
-                      <i class="fa-solid fa-user-check"></i> 제공인력별 일자표
+                    <button id="attViewBtn-by_staff" onclick="setAttPivotView('by_staff')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
+                      <i class="fa-solid fa-user-check"></i> 제공인력별 보기
                     </button>
                     <button id="attViewBtn-summary" onclick="setAttPivotView('summary')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
-                      <i class="fa-solid fa-chart-pie"></i> 월간 소진율 요약
+                      <i class="fa-solid fa-chart-pie"></i> 월간이용율
                     </button>
                   </div>
 
-                  <!-- 표시 항목 체크박스 -->
+                  <!-- 표시 항목 체크박스 (주말 숨김 제거 -> 항상 주말 회색 표시) -->
                   <div id="attMetricToggles" class="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-bold text-slate-700 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200 w-full xl:w-auto">
                     <span class="text-slate-400 font-black text-xs">표시열:</span>
                     <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="attChkNormal" checked onchange="onAttOptionChange()" class="w-4 h-4 accent-blue-600"> 정상</label>
                     <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="attChkTransport" checked onchange="onAttOptionChange()" class="w-4 h-4 accent-blue-600"> 송영</label>
                     <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="attChkRecognized" checked onchange="onAttOptionChange()" class="w-4 h-4 accent-blue-600"> 인정</label>
                     <span class="text-slate-300">|</span>
-                    <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="attChkHideWeekend" checked onchange="onAttOptionChange()" class="w-4 h-4 accent-indigo-600"> 주말 숨김</label>
                     <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="attChkBadges" checked onchange="onAttOptionChange()" class="w-4 h-4 accent-indigo-600"> 상태배지</label>
                   </div>
+                </div>
+
+                <!-- 제공인력별 보기 선택 시 노출되는 제공인력 선택 리스트 바 -->
+                <div id="attStaffPickerBox" class="hidden p-3 bg-blue-50/60 border border-blue-200 rounded-xl space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-black text-blue-900"><i class="fa-solid fa-id-card-clip text-blue-600"></i> 조회할 담당 제공인력을 선택하세요 (매칭된 이용인 및 결석·휴가 시 대체인력 내역이 함께 표시됩니다)</span>
+                  </div>
+                  <div id="attStaffPickerList" class="flex flex-wrap gap-1.5"></div>
                 </div>
 
                 <!-- 상태 필터 버튼 및 검색창 -->

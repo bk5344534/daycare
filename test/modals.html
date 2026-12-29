@@ -63,8 +63,8 @@
           <div>
             <label class="block font-bold text-slate-700 mb-1">구분 (월 바우처 시간) *</label>
             <select id="uVoucherType" onchange="onUserVoucherTypeChange()" class="w-full p-3 border border-blue-200 rounded-xl outline-none font-bold bg-blue-50/40 text-sm">
-              <option value="기본형">기본형 (132시간 / 일 6h)</option>
-              <option value="확장형">확장형 (176시간 / 일 8h)</option>
+              <option value="기본형">기본형 (132시간)</option>
+              <option value="확장형">확장형 (176시간)</option>
             </select>
           </div>
           <div>
@@ -75,37 +75,6 @@
               <option value="12~18">12:00 ~ 18:00 (오후1~오후2)</option>
               <option value="기타">기타 (요일별 선택)</option>
             </select>
-          </div>
-        </div>
-
-        <div class="bg-indigo-50/60 p-3.5 rounded-2xl border border-indigo-200 space-y-2.5">
-          <label class="flex items-center justify-between cursor-pointer">
-            <span class="font-black text-indigo-900 text-xs sm:text-sm flex items-center gap-1.5">
-              <i class="fa-solid fa-sliders text-indigo-600"></i> 요일별 일 기준시간 예외 설정 (출결 판정용)
-            </span>
-            <input type="checkbox" id="uHasCustomStdHours" onchange="toggleUserCustomStdHoursUI()" class="w-4 h-4 accent-indigo-600">
-          </label>
-          <div id="uCustomStdHoursBox" class="hidden grid grid-cols-5 gap-1.5 pt-1">
-            <div class="text-center">
-              <label class="block text-[11px] font-black text-indigo-900 mb-1">월</label>
-              <input type="number" step="0.5" min="0" max="12" id="uStd_월" class="w-full p-2 text-center border border-indigo-300 rounded-xl font-black text-xs bg-white outline-none focus:border-indigo-600">
-            </div>
-            <div class="text-center">
-              <label class="block text-[11px] font-black text-indigo-900 mb-1">화</label>
-              <input type="number" step="0.5" min="0" max="12" id="uStd_화" class="w-full p-2 text-center border border-indigo-300 rounded-xl font-black text-xs bg-white outline-none focus:border-indigo-600">
-            </div>
-            <div class="text-center">
-              <label class="block text-[11px] font-black text-indigo-900 mb-1">수</label>
-              <input type="number" step="0.5" min="0" max="12" id="uStd_수" class="w-full p-2 text-center border border-indigo-300 rounded-xl font-black text-xs bg-white outline-none focus:border-indigo-600">
-            </div>
-            <div class="text-center">
-              <label class="block text-[11px] font-black text-indigo-900 mb-1">목</label>
-              <input type="number" step="0.5" min="0" max="12" id="uStd_목" class="w-full p-2 text-center border border-indigo-300 rounded-xl font-black text-xs bg-white outline-none focus:border-indigo-600">
-            </div>
-            <div class="text-center">
-              <label class="block text-[11px] font-black text-indigo-900 mb-1">금</label>
-              <input type="number" step="0.5" min="0" max="12" id="uStd_금" class="w-full p-2 text-center border border-indigo-300 rounded-xl font-black text-xs bg-white outline-none focus:border-indigo-600">
-            </div>
           </div>
         </div>
 
@@ -732,17 +701,39 @@
     </div>
   </div>
 
-  <!-- 📌 MODAL 20: 이용인별 바우처 구분(132/176h) 및 요일별 기준시간 일괄 설정 팝업 -->
+  <!-- 📌 MODAL 20: 월별 이용인 기준시간 설정 팝업 (구분은 이용인 카드 설정값 읽기전용 표시) -->
   <div id="attendanceStdHoursModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[1000] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col">
-      <div class="flex justify-between items-start pb-3 border-b border-slate-100 shrink-0">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-slate-100 shrink-0">
         <div>
           <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-indigo-600"></i> 이용인별 바우처 구분 · 일 기준시간 일괄 설정
+            <i class="fa-solid fa-sliders text-indigo-600"></i> <span id="stdModalMonthTitle">2026년 12월 기준시간 설정</span>
           </h3>
-          <p class="text-xs font-bold text-slate-500 mt-1">기본형(월 132시간 / 기본 일 6h), 확장형(월 176시간 / 기본 일 8h) 및 요일별 예외 시간(예: 5.5h, 월수금 4h·화목 8h)을 한 번에 관리합니다.</p>
+          <p class="text-xs font-bold text-slate-400 mt-0.5">바우처 구분(기본형/확장형)은 이용인 탭 카드에서 변경하며, 이곳에서는 월별 기본 일 시간 및 예외 이용인 시간을 설정합니다.</p>
         </div>
-        <button onclick="closeAttendanceStdHoursModal()" class="text-slate-400 hover:text-slate-600 text-lg"><i class="fa-solid fa-xmark"></i></button>
+        <div class="flex items-center gap-2 self-end sm:self-auto">
+          <button onclick="copyPrevMonthStdHours()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs border border-slate-200 whitespace-nowrap">
+            <i class="fa-solid fa-copy"></i> 전월 설정 복사
+          </button>
+          <button onclick="closeAttendanceStdHoursModal()" class="text-slate-400 hover:text-slate-600 text-lg px-1"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+
+      <!-- 이 달의 공통 기본 일 기준시간 (예: 특정 월 확장형 8.5시간 등 일괄 적용) -->
+      <div class="mt-3 p-3.5 bg-blue-50/60 border border-blue-200 rounded-2xl flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <span class="text-xs sm:text-sm font-black text-blue-900"><i class="fa-regular fa-calendar-check text-blue-600"></i> 이 달의 공통 일 기준시간</span>
+        <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-bold">
+          <label class="flex items-center gap-1.5 text-emerald-800">
+            <span>기본형(132h): 일</span>
+            <input type="number" step="0.5" min="1" max="12" id="stdMonthDefaultBasic" onchange="onMonthDefaultHoursChange()" class="w-16 p-1.5 text-center border border-emerald-300 rounded-xl bg-white font-black text-emerald-900 outline-none">
+            <span>시간</span>
+          </label>
+          <label class="flex items-center gap-1.5 text-indigo-800">
+            <span>확장형(176h): 일</span>
+            <input type="number" step="0.5" min="1" max="12" id="stdMonthDefaultExt" onchange="onMonthDefaultHoursChange()" class="w-16 p-1.5 text-center border border-indigo-300 rounded-xl bg-white font-black text-indigo-900 outline-none">
+            <span>시간</span>
+          </label>
+        </div>
       </div>
 
       <div class="overflow-y-auto flex-1 my-3 border border-slate-200 rounded-2xl">
@@ -750,8 +741,8 @@
           <thead class="bg-slate-50 text-slate-700 font-black border-b border-slate-200 sticky top-0 z-10">
             <tr>
               <th class="p-2.5 text-left">이용인</th>
-              <th class="p-2.5 text-center">바우처 구분</th>
-              <th class="p-2.5 text-center">예외 적용</th>
+              <th class="p-2.5 text-center">바우처 구분 (고정)</th>
+              <th class="p-2.5 text-center">예외 체크</th>
               <th class="p-2 text-center w-14">월</th>
               <th class="p-2 text-center w-14">화</th>
               <th class="p-2 text-center w-14">수</th>
@@ -765,7 +756,7 @@
 
       <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-100 shrink-0">
         <button onclick="closeAttendanceStdHoursModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs sm:text-sm">취소</button>
-        <button onclick="saveAttendanceStdHoursModal()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-xs sm:text-sm shadow-md">일괄 저장</button>
+        <button onclick="saveAttendanceStdHoursModal()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-xs sm:text-sm shadow-md">이 달 설정 저장</button>
       </div>
     </div>
   </div>
