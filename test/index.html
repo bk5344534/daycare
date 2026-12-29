@@ -449,10 +449,7 @@
                   <!-- 보기 축 전환 탭 -->
                   <div class="flex flex-wrap gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 w-full xl:w-auto">
                     <button id="attViewBtn-user" onclick="setAttPivotView('user')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-black bg-blue-600 text-white shadow-xs whitespace-nowrap">
-                      <i class="fa-solid fa-table-cells"></i> 이용인별 일자표
-                    </button>
-                    <button id="attViewBtn-user_staff" onclick="setAttPivotView('user_staff')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
-                      <i class="fa-solid fa-people-arrows"></i> 이용인×제공인력
+                      <i class="fa-solid fa-table-cells"></i> 이용인별 보기
                     </button>
                     <button id="attViewBtn-by_staff" onclick="setAttPivotView('by_staff')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
                       <i class="fa-solid fa-user-check"></i> 제공인력별 보기
@@ -486,8 +483,7 @@
                   <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">
                     <span class="text-slate-400 font-black mr-1">필터:</span>
                     <button id="attFilter-all" onclick="setAttStatusFilter('all')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-black">전체</button>
-                    <button id="attFilter-short" onclick="setAttStatusFilter('short')" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100">지각/조퇴</button>
-                    <button id="attFilter-absent" onclick="setAttStatusFilter('absent')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">결석</button>
+                    <button id="attFilter-issue" onclick="setAttStatusFilter('issue')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">결석·지각/조퇴</button>
                     <button id="attFilter-sub" onclick="setAttStatusFilter('sub')" class="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 hover:bg-purple-100">대체투입</button>
                     <button id="attFilter-retro" onclick="setAttStatusFilter('retro')" class="px-3 py-1.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100">소급결제</button>
                   </div>

@@ -129,7 +129,7 @@ function changeAttMonth(delta) {
 
 function setAttPivotView(view) {
   attPivotView = view;
-  ['user', 'user_staff', 'by_staff', 'summary'].forEach(v => {
+  ['user', 'by_staff', 'summary'].forEach(v => {
     const btn = document.getElementById(`attViewBtn-${v}`);
     if (!btn) return;
     btn.className = v === view
@@ -162,11 +162,10 @@ function selectAttProvider(staffName) {
 function setAttStatusFilter(filter) {
   attStatusFilter = filter;
   const styles = {
-    all:    { on: "px-3 py-1.5 rounded-lg bg-slate-800 text-white font-black", off: "px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-bold" },
-    short:  { on: "px-3 py-1.5 rounded-lg bg-amber-600 text-white font-black shadow-xs", off: "px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 font-bold" },
-    absent: { on: "px-3 py-1.5 rounded-lg bg-rose-600 text-white font-black shadow-xs", off: "px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-bold" },
-    sub:    { on: "px-3 py-1.5 rounded-lg bg-purple-600 text-white font-black shadow-xs", off: "px-3 py-1.5 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 hover:bg-purple-100 font-bold" },
-    retro:  { on: "px-3 py-1.5 rounded-lg bg-sky-600 text-white font-black shadow-xs", off: "px-3 py-1.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 font-bold" }
+    all:   { on: "px-3 py-1.5 rounded-lg bg-slate-800 text-white font-black", off: "px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-bold" },
+    issue: { on: "px-3 py-1.5 rounded-lg bg-rose-600 text-white font-black shadow-xs", off: "px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-bold" },
+    sub:   { on: "px-3 py-1.5 rounded-lg bg-purple-600 text-white font-black shadow-xs", off: "px-3 py-1.5 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 hover:bg-purple-100 font-bold" },
+    retro: { on: "px-3 py-1.5 rounded-lg bg-sky-600 text-white font-black shadow-xs", off: "px-3 py-1.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 font-bold" }
   };
 
   Object.keys(styles).forEach(k => {
@@ -580,7 +579,13 @@ function buildMonthlyAttendanceModel(year, month) {
 
     const uKey = `${rec.date}__${rec.userName}`;
     if (!cellMap[uKey]) {
-      cellMap[uKey] = { normal: 0, transport: 0, recognized: 0, total: 0, amount: 0, hasSub: false, subStaffs: new Set(), hasRetro: false, records: [] };
+      cellMap[uKey] = {
+        normal: 0, transport: 0, recognized: 0, total: 0, amount: 0,
+        hasSub: false, subStaffs: new Set(),
+        subStaffsByCat: { '정상': new Set(), '송영': new Set(), '인정': new Set() },
+        retroByCat: { '정상': false, '송영': false, '인정': false },
+        hasRetro: false, records: []
+      };
     }
     const uc = cellMap[uKey];
     if (rec.cat === '정상') uc.normal += rec.hours;
@@ -588,8 +593,15 @@ function buildMonthlyAttendanceModel(year, month) {
     else if (rec.cat === '인정') uc.recognized += rec.hours;
     uc.total += rec.hours;
     uc.amount += rec.amount;
-    if (isSub) { uc.hasSub = true; uc.subStaffs.add(rec.staffName); }
-    if (rec.isRetro) uc.hasRetro = true;
+    if (isSub) {
+      uc.hasSub = true;
+      uc.subStaffs.add(rec.staffName);
+      if (uc.subStaffsByCat[rec.cat]) uc.subStaffsByCat[rec.cat].add(rec.staffName);
+    }
+    if (rec.isRetro) {
+      uc.hasRetro = true;
+      if (uc.retroByCat[rec.cat] !== undefined) uc.retroByCat[rec.cat] = true;
+    }
     uc.records.push(enriched);
 
     const pId = `${rec.userName}__${rec.staffName}`;
@@ -826,12 +838,12 @@ function renderAttendanceSection() {
       <div class="text-base sm:text-lg font-black text-indigo-800 mt-0.5">${avgRate}%</div>
       <span class="text-[11px] font-bold text-indigo-500">${fmtHours(model.kpi.totalHours)} / ${totalQuotaSum}h (80% 예측 보기)</span>
     </div>
-    <div onclick="setAttStatusFilter(attStatusFilter === 'short' ? 'all' : 'short')" class="bg-white rounded-2xl p-3.5 border ${attStatusFilter === 'short' ? 'border-amber-500 ring-2 ring-amber-200' : 'border-amber-200'} bg-amber-50/30 shadow-2xs cursor-pointer hover:bg-amber-50 transition-all">
+    <div onclick="setAttStatusFilter(attStatusFilter === 'issue' ? 'all' : 'issue')" class="bg-white rounded-2xl p-3.5 border ${attStatusFilter === 'issue' ? 'border-amber-500 ring-2 ring-amber-200' : 'border-amber-200'} bg-amber-50/30 shadow-2xs cursor-pointer hover:bg-amber-50 transition-all">
       <span class="text-[11px] font-bold text-amber-700 block">지각 / 조퇴 (기준미달)</span>
       <div class="text-base sm:text-lg font-black text-amber-800 mt-0.5">${model.kpi.totalShortCount}건</div>
       <span class="text-[11px] font-bold text-amber-600">클릭하여 필터</span>
     </div>
-    <div onclick="setAttStatusFilter(attStatusFilter === 'absent' ? 'all' : 'absent')" class="bg-white rounded-2xl p-3.5 border ${attStatusFilter === 'absent' ? 'border-rose-500 ring-2 ring-rose-200' : 'border-rose-200'} bg-rose-50/30 shadow-2xs cursor-pointer hover:bg-rose-50 transition-all">
+    <div onclick="setAttStatusFilter(attStatusFilter === 'issue' ? 'all' : 'issue')" class="bg-white rounded-2xl p-3.5 border ${attStatusFilter === 'issue' ? 'border-rose-500 ring-2 ring-rose-200' : 'border-rose-200'} bg-rose-50/30 shadow-2xs cursor-pointer hover:bg-rose-50 transition-all">
       <span class="text-[11px] font-bold text-rose-700 block">결석 (결제 없음)</span>
       <div class="text-base sm:text-lg font-black text-rose-700 mt-0.5">${model.kpi.totalAbsentCount}건</div>
       <span class="text-[11px] font-bold text-rose-500">클릭하여 필터</span>
@@ -923,6 +935,7 @@ function getActiveMetricCols(opts) {
 
 function cellMatchesFilter(cell, filter) {
   if (!cell || filter === 'all') return true;
+  if (filter === 'issue') return cell.status === 'short' || cell.status === 'absent';
   if (filter === 'short') return cell.status === 'short';
   if (filter === 'absent') return cell.status === 'absent';
   if (filter === 'sub') return !!cell.hasSub || !!cell.isSub;
@@ -1040,15 +1053,31 @@ function renderUserDateMatrixHTML(model, opts) {
         const val = cell[mc.key] || 0;
         const isLast = idx === span - 1;
         let badges = '';
-        if (opts.showBadges && idx === 0) {
-          if (cell.status === 'short') badges += `<span class="ml-0.5 text-[9px] font-black text-amber-800 bg-amber-200/80 px-1 rounded" title="기준 ${cell.expected}h 대비 ${cell.diffHours}h">${cell.diffHours}h</span>`;
-          if (cell.hasSub) badges += `<span class="ml-0.5 text-[9px] font-black text-purple-800 bg-purple-200/80 px-1 rounded" title="대체: ${Array.from(cell.subStaffs).join(', ')}">대체</span>`;
-          if (cell.hasRetro) badges += `<span class="ml-0.5 text-[9px] font-black text-sky-800 bg-sky-200/80 px-1 rounded">소급</span>`;
+
+        // 카테고리별 대체인력 이름 표시 (정상 / 송영 / 인정 각각 개별 표시!)
+        const catLabel = mc.label; // '정상' | '송영' | '인정' | '합계'
+        const catSubStaffs = catLabel === '합계'
+          ? (cell.subStaffs ? Array.from(cell.subStaffs) : [])
+          : (cell.subStaffsByCat?.[catLabel] ? Array.from(cell.subStaffsByCat[catLabel]) : []);
+        const catHasRetro = catLabel === '합계' ? cell.hasRetro : !!cell.retroByCat?.[catLabel];
+
+        if (opts.showBadges) {
+          if (idx === 0 && cell.status === 'short') {
+            badges += `<span class="ml-0.5 text-[9px] font-black text-amber-800 bg-amber-200/80 px-1 rounded" title="기준 ${cell.expected}h 대비 ${cell.diffHours}h">${cell.diffHours}h</span>`;
+          }
+          if (catSubStaffs.length > 0) {
+            badges += catSubStaffs.map(sn => `<span class="ml-0.5 text-[9px] font-black text-purple-800 bg-purple-200/80 px-1 rounded" title="대체근무: ${sn}">${sn}</span>`).join('');
+          }
+          if (catHasRetro) {
+            badges += `<span class="ml-0.5 text-[9px] font-black text-sky-800 bg-sky-200/80 px-1 rounded">소급</span>`;
+          }
         }
+
+        const tdBg = catSubStaffs.length > 0 ? 'bg-purple-50/70' : cellBg;
 
         html += `
           <td onclick="openAttendanceDetailModal('${d.dateStr}', '${uName}', '')"
-              class="${cellBg} ${dimClass} px-1.5 py-1.5 ${isLast ? 'border-r-2 border-slate-300' : 'border-r border-slate-100'} cursor-pointer hover:bg-blue-100/50 ${val > 0 ? 'font-black text-slate-900' : 'text-slate-300'}">
+              class="${tdBg} ${dimClass} px-1.5 py-1.5 ${isLast ? 'border-r-2 border-slate-300' : 'border-r border-slate-100'} cursor-pointer hover:bg-blue-100/50 ${val > 0 ? 'font-black text-slate-900' : 'text-slate-300'}">
             ${fmtHours(val)}${badges}
           </td>
         `;
@@ -1086,6 +1115,20 @@ function renderUserDateMatrixHTML(model, opts) {
                 <td colspan="${span}" class="p-2 border-r-2 border-slate-300 text-xs ${over ? 'text-rose-700 bg-rose-100/60' : 'text-indigo-800'}">
                   <div>${sum.usageRate}%</div>
                   <div class="text-[10px] font-bold text-slate-500">(잔여 ${fmtHours(sum.remainHours)}h)</div>
+                </td>
+              `;
+            }).join('')}
+          </tr>
+          <tr class="bg-emerald-50/60 border-t border-slate-200">
+            <td colspan="2" class="sticky left-0 z-20 bg-emerald-50 p-2 border-r-2 border-slate-300 text-emerald-900">예상이용율</td>
+            ${targetUsers.map(uName => {
+              const sum = model.userSummaries[uName];
+              return `
+                <td colspan="${span}" class="p-2 border-r-2 border-slate-300 text-xs ${sum.canReach80 ? 'text-emerald-800' : 'text-rose-700 bg-rose-100/50'}">
+                  <div class="font-black">${sum.projectedRate}%</div>
+                  <div class="text-[10px] font-bold ${sum.canReach80 ? 'text-emerald-700' : 'text-rose-600'}">
+                    ${sum.canReach80 ? `(결석가능 ${fmtHours(sum.allowableAbsentHours)}시간)` : `(80% 미달 ${fmtHours(sum.shortfallTo80)}시간 부족)`}
+                  </div>
                 </td>
               `;
             }).join('')}
@@ -1408,6 +1451,7 @@ function renderMonthlyUsageRateTableHTML(model, opts) {
       if (opts.query) {
         if (!s.userName.toLowerCase().includes(opts.query) && !(s.assignedStaff || '').toLowerCase().includes(opts.query)) return false;
       }
+      if (opts.filter === 'issue') return s.shortCount > 0 || s.absentCount > 0;
       if (opts.filter === 'short') return s.shortCount > 0;
       if (opts.filter === 'absent') return s.absentCount > 0;
       if (opts.filter === 'sub') return s.subCount > 0;
