@@ -1491,32 +1491,32 @@ function renderByProviderUsersMatrixHTML(model, opts) {
     </div>
     ${warningBannerHtml}
     <div class="overflow-auto max-h-[70vh]">
-      <table class="w-auto text-xs border-collapse text-center whitespace-nowrap border-r-2 border-slate-300">
+      <table class="w-auto text-sm border-collapse text-center whitespace-nowrap border-r-2 border-slate-300">
         <thead class="sticky top-0 z-30 bg-slate-100 text-slate-800 shadow-2xs">
           <tr>
-            <th rowspan="3" class="sticky left-0 z-40 bg-slate-100 p-2.5 border-b border-r border-slate-300 font-black w-[70px] min-w-[70px]">날짜</th>
-            <th rowspan="3" class="sticky left-[70px] z-40 bg-slate-100 p-2 border-b border-r border-slate-300 font-black w-[46px] min-w-[46px]">요일</th>
-            <th rowspan="3" class="sticky left-[116px] z-40 bg-slate-100 p-2 border-b border-r-2 border-slate-300 font-black w-[58px] min-w-[58px]">휴가</th>
+            <th rowspan="3" class="sticky left-0 z-40 bg-slate-100 px-2.5 py-2.5 border-b border-r border-slate-300 font-black w-[76px] min-w-[76px]">날짜</th>
+            <th rowspan="3" class="sticky left-[76px] z-40 bg-slate-100 px-2 py-2 border-b border-r border-slate-300 font-black w-[52px] min-w-[52px]">요일</th>
+            <th rowspan="3" class="sticky left-[128px] z-40 bg-slate-100 px-2 py-2 border-b border-r-2 border-slate-300 font-black w-[72px] min-w-[72px]">휴가</th>
             ${userGroups.map(g => {
               const sum = model.userSummaries[g.userName];
               return `
                 <th colspan="${g.cols.length * span}" class="p-2 border-b border-r-2 border-slate-300 bg-slate-50">
-                  <span class="font-black text-slate-900 text-xs sm:text-sm">${g.userName}</span>
-                  <span class="text-[10px] font-bold text-slate-500 ml-1">(${sum?.vInfo?.voucherType || ''} ${sum?.vInfo?.monthlyLimit || ''}h)</span>
+                  <span class="font-black text-slate-900 text-sm sm:text-base">${g.userName}</span>
+                  <span class="text-xs font-bold text-slate-500 ml-1">(${sum?.vInfo?.voucherType || ''} ${sum?.vInfo?.monthlyLimit || ''}h)</span>
                 </th>
               `;
             }).join('')}
           </tr>
           <tr>
             ${flatCols.map(c => `
-              <th colspan="${span}" class="px-2 py-1 border-b border-r-2 border-slate-300 ${c.isSub ? 'bg-purple-100/80 text-purple-900' : 'bg-white text-blue-700'} font-extrabold text-[11px]">
+              <th colspan="${span}" class="px-2 py-1.5 border-b border-r-2 border-slate-300 ${c.isSub ? 'bg-purple-100/80 text-purple-900' : 'bg-white text-blue-700'} font-extrabold text-xs sm:text-sm">
                 ${c.staffName}${c.isSub ? ' (대체)' : ' (담당)'}
               </th>
             `).join('')}
           </tr>
           <tr>
             ${flatCols.map(() => mCols.map((mc, idx) => `
-              <th class="px-2 py-1.5 bg-slate-100 border-b ${idx === span - 1 ? 'border-r-2 border-slate-300' : 'border-r border-slate-200'} text-[11px] font-bold text-slate-600 w-[72px] min-w-[72px]">${mc.label}</th>
+              <th class="px-2 py-1.5 bg-slate-100 border-b ${idx === span - 1 ? 'border-r-2 border-slate-300' : 'border-r border-slate-200'} text-xs font-bold text-slate-600 w-[86px] min-w-[86px]">${mc.label}</th>
             `).join('')).join('')}
           </tr>
         </thead>
@@ -1534,19 +1534,19 @@ function renderByProviderUsersMatrixHTML(model, opts) {
       vacCellHtml = '<span class="text-slate-300">-</span>';
     } else if (rowWarn?.type === 'vac_paid') {
       vacCellBg = 'bg-rose-100';
-      vacCellHtml = `<span class="text-[10px] font-black text-rose-700" title="${rowWarn.msg}"><i class="fa-solid fa-triangle-exclamation"></i> 휴가</span>`;
+      vacCellHtml = `<span class="text-xs font-black text-rose-700" title="${rowWarn.msg}"><i class="fa-solid fa-triangle-exclamation"></i> 휴가</span>`;
     } else if (rowWarn?.type === 'sub_no_vac') {
       vacCellBg = 'bg-amber-100';
-      vacCellHtml = `<span class="text-[10px] font-black text-amber-800" title="${rowWarn.msg}"><i class="fa-solid fa-triangle-exclamation"></i> 미등록</span>`;
+      vacCellHtml = `<span class="text-xs font-black text-amber-800" title="${rowWarn.msg}"><i class="fa-solid fa-triangle-exclamation"></i> 미등록</span>`;
     } else if (providerOnVac) {
       vacCellBg = 'bg-emerald-50';
-      vacCellHtml = `<span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">휴가</span>`;
+      vacCellHtml = `<span class="text-xs font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">휴가</span>`;
     }
 
     html += `<tr class="${st.rowBg}">`;
-    html += `<td class="sticky left-0 z-20 ${st.stickyBg} px-2 py-1.5 border-r border-slate-300/70 font-black w-[70px] min-w-[70px] ${d.isWeekend ? 'text-slate-500' : 'text-slate-800'}">${d.dateStr.slice(5)}</td>`;
-    html += `<td class="sticky left-[70px] z-20 ${st.stickyBg} px-1.5 py-1.5 border-r border-slate-300/70 w-[46px] min-w-[46px] ${st.dayColor}">${d.isHoliday ? '휴무' : d.dayLabel}</td>`;
-    html += `<td class="sticky left-[116px] z-20 ${vacCellBg} px-1 py-1.5 border-r-2 border-slate-300 w-[58px] min-w-[58px]">${vacCellHtml}</td>`;
+    html += `<td class="sticky left-0 z-20 ${st.stickyBg} px-2.5 py-2 border-r border-slate-300/70 font-black w-[76px] min-w-[76px] ${d.isWeekend ? 'text-slate-500' : 'text-slate-800'}">${d.dateStr.slice(5)}</td>`;
+    html += `<td class="sticky left-[76px] z-20 ${st.stickyBg} px-2 py-2 border-r border-slate-300/70 w-[52px] min-w-[52px] ${st.dayColor}">${d.isHoliday ? '휴무' : d.dayLabel}</td>`;
+    html += `<td class="sticky left-[128px] z-20 ${vacCellBg} px-1.5 py-2 border-r-2 border-slate-300 w-[72px] min-w-[72px]">${vacCellHtml}</td>`;
 
     flatCols.forEach(c => {
       const uCell = model.cellMap[`${d.dateStr}__${c.userName}`];
@@ -1555,17 +1555,17 @@ function renderByProviderUsersMatrixHTML(model, opts) {
       if (d.isWeekend && pc.total === 0) {
         mCols.forEach((_, idx) => {
           const isLast = idx === span - 1;
-          html += `<td class="bg-slate-200/70 px-1.5 py-1.5 ${isLast ? 'border-r-2 border-slate-300' : 'border-r border-slate-300/50'} text-slate-400">-</td>`;
+          html += `<td class="bg-slate-200/70 px-2 py-2 ${isLast ? 'border-r-2 border-slate-300' : 'border-r border-slate-300/50'} text-slate-400">-</td>`;
         });
         return;
       }
 
       // 이용인 전체가 결석인 평일은 담당 열에 '결석' 표시 (+ 사유 등록 여부 아이콘)
       const noteObj = (typeof attendanceNotes !== 'undefined' && attendanceNotes) ? attendanceNotes[`${d.dateStr}__${c.userName}`] : null;
-      const noteIcon = noteObj?.reason ? ` <i class="fa-solid fa-comment-dots text-amber-600 text-[10px]" title="${String(noteObj.reason).replace(/"/g, '&quot;')}"></i>` : '';
+      const noteIcon = noteObj?.reason ? ` <i class="fa-solid fa-comment-dots text-amber-600 text-xs" title="${String(noteObj.reason).replace(/"/g, '&quot;')}"></i>` : '';
 
       if (!c.isSub && uCell?.status === 'absent' && opts.showBadges) {
-        html += `<td colspan="${span}" onclick="openAttendanceDetailModal('${d.dateStr}', '${c.userName}', '')" class="bg-rose-50/90 px-1.5 py-1.5 border-r-2 border-slate-300 cursor-pointer"><span class="text-[11px] font-black text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full">결석</span>${noteIcon}</td>`;
+        html += `<td colspan="${span}" onclick="openAttendanceDetailModal('${d.dateStr}', '${c.userName}', '')" class="bg-rose-50/90 px-2 py-2 border-r-2 border-slate-300 cursor-pointer"><span class="text-xs font-black text-rose-600 bg-rose-100 px-2.5 py-0.5 rounded-full">결석</span>${noteIcon}</td>`;
         return;
       }
 
@@ -1578,14 +1578,14 @@ function renderByProviderUsersMatrixHTML(model, opts) {
         const isLast = idx === span - 1;
         let badges = '';
         if (opts.showBadges && idx === 0) {
-          if (pc.total > 0 && uCell?.status === 'short') badges += `<span class="ml-0.5 text-[9px] font-black text-amber-800 bg-amber-200/80 px-1 rounded">${uCell.diffHours}h</span>`;
-          if (pc.total > 0 && pc.hasRetro) badges += `<span class="ml-0.5 text-[9px] font-black text-sky-800 bg-sky-200/80 px-1 rounded">소급</span>`;
+          if (pc.total > 0 && uCell?.status === 'short') badges += `<span class="ml-1 text-[11px] font-black text-amber-800 bg-amber-200/80 px-1.5 py-0.5 rounded">${uCell.diffHours}h</span>`;
+          if (pc.total > 0 && pc.hasRetro) badges += `<span class="ml-1 text-[11px] font-black text-sky-800 bg-sky-200/80 px-1.5 py-0.5 rounded">소급</span>`;
           if (!c.isSub && noteIcon) badges += noteIcon;
         }
 
         html += `
           <td onclick="openAttendanceDetailModal('${d.dateStr}', '${c.userName}', '${c.staffName}')"
-              class="${cellBg} px-1.5 py-1.5 ${isLast ? 'border-r-2 border-slate-300' : 'border-r border-slate-100'} cursor-pointer hover:bg-blue-100/50 ${val > 0 ? 'font-black text-slate-900' : 'text-slate-300'}">
+              class="${cellBg} px-2 py-2 ${isLast ? 'border-r-2 border-slate-300' : 'border-r border-slate-100'} cursor-pointer hover:bg-blue-100/50 ${val > 0 ? 'font-black text-slate-900' : 'text-slate-300'}">
             ${fmtHours(val)}${badges}
           </td>
         `;
