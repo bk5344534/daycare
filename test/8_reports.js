@@ -76,6 +76,40 @@ function getUserSlotsFromDayData(dayData, dateStr, dayName, uName, ym) {
       }
     }
   });
+
+  // 12~18 이용인 중 월/요일 기준시간이 6시간 미만(예: 5.5시간)이면 종료시각(18:00) 기준으로 뒤에서부터 맞춤
+  // 예: 5.5h -> 12:30~13:00 점심(0.5h) + 13:00~18:00(5h)
+  if (uObj && (uObj.hoursType === '12~18' || uObj.hoursType === '12~17') && typeof getUserMonthlyStdHoursInfo === 'function') {
+    const stdInfo = getUserMonthlyStdHoursInfo(uObj, ym);
+    const stdHours = Number(stdInfo?.dailyMap?.[dayName] ?? stdInfo?.baseDaily ?? 6);
+    if (stdHours > 0 && stdHours < 6) {
+      let remainMin = Math.round(stdHours * 60);
+      for (let i = result.length - 1; i >= 0; i--) {
+        const item = result[i];
+        if (!item) continue;
+        if (remainMin <= 0) {
+          result[i] = null;
+          continue;
+        }
+        const sMin = parseTimeStrToMinutes(item.start);
+        const eMin = parseTimeStrToMinutes(item.end);
+        if (sMin === null || eMin === null || eMin <= sMin) continue;
+        const dur = eMin - sMin;
+        if (dur <= remainMin) {
+          remainMin -= dur;
+        } else {
+          result[i] = {
+            ...item,
+            start: formatMinutesToTimeStr(eMin - remainMin),
+            end: formatMinutesToTimeStr(eMin),
+            hours: Math.round((remainMin / 60) * 2) / 2
+          };
+          remainMin = 0;
+        }
+      }
+    }
+  }
+
   return result;
 }
 
