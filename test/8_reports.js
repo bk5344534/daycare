@@ -539,6 +539,8 @@ function buildUserMonthlyReportData(year, month, uName) {
       dayLabel,
       isWeekend,
       isOff,
+      isAbsentDay,
+      providerOnVac,
       providerDisplay,
       rows,
       noteText: notesParts.join(' / '),
@@ -979,10 +981,14 @@ function renderObservationLogPrintHTML(data) {
         <td class="border-l-0 border-r border-r-slate-600 ${topBorderCls} ${bottomBorderCls} px-1 py-0.5 text-left whitespace-nowrap overflow-hidden text-ellipsis">${actName}</td>
       `;
       if (idx === 0) {
+        const autoObs = d.isAbsentDay ? '이용인 결석' : (d.providerOnVac ? '제공인력 휴가' : '');
+        const obsDisplay = autoObs || (log.obs || '');
+        const counselDisplay = autoObs ? '' : (log.counsel || '');
+        const supportDisplay = autoObs ? '' : (log.support || '');
         bodyRowsHtml += `
-          <td rowspan="${rowSpan}" class="border border-slate-600 px-1.5 py-1 text-left align-top whitespace-pre-wrap break-words leading-snug">${(log.obs || '').replace(/</g, '&lt;')}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-600 px-1.5 py-1 text-left align-top whitespace-pre-wrap break-words leading-snug">${(log.counsel || '').replace(/</g, '&lt;')}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-600 px-1.5 py-1 text-left align-top whitespace-pre-wrap break-words leading-snug">${(log.support || '').replace(/</g, '&lt;')}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-1.5 py-1 text-left align-top whitespace-pre-wrap break-words leading-snug">${obsDisplay.replace(/</g, '&lt;')}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-1.5 py-1 text-left align-top whitespace-pre-wrap break-words leading-snug">${counselDisplay.replace(/</g, '&lt;')}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-1.5 py-1 text-left align-top whitespace-pre-wrap break-words leading-snug">${supportDisplay.replace(/</g, '&lt;')}</td>
         `;
       }
       bodyRowsHtml += `</tr>`;

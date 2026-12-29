@@ -151,7 +151,13 @@ function renderObsMissingBar() {
 
     const missingUsers = matchedUsers.filter(uName => {
       const log = observationLogs?.[`${dStr}__${uName}`];
-      return !(log && (log.obs || log.counsel || log.support));
+      if (log && (log.obs || log.counsel || log.support)) return false;
+      // 이용인 결석일은 '이용인 결석' 자동 처리되므로 미작성에서 제외
+      const dayRpt = typeof buildUserMonthlyReportData === 'function'
+        ? buildUserMonthlyReportData(y, m, uName)?.days?.find(x => x.dateStr === dStr)
+        : null;
+      if (dayRpt?.isAbsentDay) return false;
+      return true;
     });
     if (missingUsers.length > 0) {
       missingDates.push({ dStr, label: `${m}/${d}`, count: missingUsers.length });
@@ -267,6 +273,12 @@ function renderObservationSection() {
       ? buildUserMonthlyReportData(y, m, uName)?.days?.find(x => x.dateStr === obsDateStr)
       : null;
 
+    const isAbsentDay = !!dayReport?.isAbsentDay;
+    const isAutoEntry = isAbsentDay || providerOnVac;
+    const autoText = isAbsentDay ? '이용인 결석' : (providerOnVac ? '제공인력 휴가' : '');
+    const displayObs = log.obs || (isAutoEntry ? autoText : '');
+    const isDone = hasSaved || isAutoEntry;
+
     const progTags = [];
     if (dayReport?.rows?.length) {
       dayReport.rows.forEach(r => {
@@ -297,8 +309,8 @@ function renderObservationSection() {
             ${noteBadge}
           </div>
           <div class="flex items-center gap-2">
-            <span id="obsBadge_${safeId}" class="text-xs font-black px-2.5 py-0.5 rounded-full border ${hasSaved ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">
-              ${hasSaved ? '작성완료' : '미작성'}
+            <span id="obsBadge_${safeId}" class="text-xs font-black px-2.5 py-0.5 rounded-full border ${isDone ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">
+              ${isAutoEntry && !hasSaved ? '자동입력' : (hasSaved ? '작성완료' : '미작성')}
             </span>
             <button type="button" onclick="openActivityRecordModal('obs', '${uName}', ${y}, ${m})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold whitespace-nowrap">
               <i class="fa-solid fa-print"></i> 일지출력
@@ -315,29 +327,36 @@ function renderObservationSection() {
         </div>
 
         <!-- 입력 칸 3개 (모바일/PC 공용 큼직한 textarea) -->
-        <div class="space-y-2.5">
-          <div>
-            <label class="block text-xs font-black text-slate-700 mb-1">관찰내용</label>
-            <textarea id="obsText_${safeId}" rows="3" placeholder="활동 참여 태도, 반응, 특이 행동 등을 기록하세요." class="w-full p-3 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 resize-y">${(log.obs || '').replace(/</g, '&lt;')}</textarea>
+        ${isAutoEntry ? `
+          <div class="p-3.5 rounded-xl border ${isAbsentDay ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-900'} text-sm font-black flex items-center gap-2">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>${autoText} — 별도로 입력하지 않아도 일지 출력 시 '${autoText}'으로 자동 표기됩니다.</span>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        ` : `
+          <div class="space-y-2.5">
             <div>
-              <label class="block text-xs font-black text-slate-700 mb-1">상담내용 <span class="text-slate-400 font-bold">(선택)</span></label>
-              <textarea id="obsCounsel_${safeId}" rows="2" placeholder="이용인/보호자 상담 내용 (있을 경우만 입력)" class="w-full p-3 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 resize-y">${(log.counsel || '').replace(/</g, '&lt;')}</textarea>
+              <label class="block text-xs font-black text-slate-700 mb-1">관찰내용</label>
+              <textarea id="obsText_${safeId}" rows="3" placeholder="활동 참여 태도, 반응, 특이 행동 등을 기록하세요." class="w-full p-3 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 resize-y">${displayObs.replace(/</g, '&lt;')}</textarea>
             </div>
-            <div>
-              <label class="block text-xs font-black text-slate-700 mb-1">지원해야 할 내용 <span class="text-slate-400 font-bold">(선택)</span></label>
-              <textarea id="obsSupport_${safeId}" rows="2" placeholder="다음 활동 시 지원·유의 사항" class="w-full p-3 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 resize-y">${(log.support || '').replace(/</g, '&lt;')}</textarea>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-black text-slate-700 mb-1">상담내용</label>
+                <textarea id="obsCounsel_${safeId}" rows="2" placeholder="이용인/보호자 상담 내용" class="w-full p-3 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 resize-y">${(log.counsel || '').replace(/</g, '&lt;')}</textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-black text-slate-700 mb-1">지원해야 할 내용</label>
+                <textarea id="obsSupport_${safeId}" rows="2" placeholder="다음 활동 시 지원·유의 사항" class="w-full p-3 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 resize-y">${(log.support || '').replace(/</g, '&lt;')}</textarea>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- 저장 버튼 -->
-        <div class="flex justify-end pt-1">
-          <button type="button" onclick="saveObservationCard('${obsDateStr}', '${uName}', this)" class="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-sm transition-all">
-            <i class="fa-solid fa-floppy-disk mr-1"></i> 저장
-          </button>
-        </div>
+          <!-- 저장 버튼 -->
+          <div class="flex justify-end pt-1">
+            <button type="button" onclick="saveObservationCard('${obsDateStr}', '${uName}', this)" class="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-sm transition-all">
+              <i class="fa-solid fa-floppy-disk mr-1"></i> 저장
+            </button>
+          </div>
+        `}
       </div>
     `;
   }).join('');
