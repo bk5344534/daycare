@@ -22,10 +22,6 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-  <!-- Swiper.js CDN (좌우 탭 슬라이드 애니메이션) -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
-  <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
-
   <!-- Firebase Legacy SDK (v8.10.1) -->
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
@@ -41,10 +37,8 @@
     .active-day { @apply bg-blue-600 text-white font-black shadow-md border-blue-600; }
     .day-tab { @apply bg-white border border-slate-200 text-slate-800 hover:border-blue-400 transition-all; }
     
-    /* 하단 불필요한 공백 제거를 위해 height: 100% 제거 및 auto 높이 적용 */
-    .swiper { width: 100%; height: auto; }
-    .swiper-wrapper { align-items: flex-start; }
-    .swiper-slide { height: auto !important; }
+    /* 탭 슬라이드 제거: 일반 블록 레이아웃으로 표시 */
+    .swiper, .swiper-wrapper, .swiper-slide { width: 100%; height: auto; display: block; }
 
     /* A4 인쇄 전용 스타일 (활동계획서 / 활동기록지 출력) */
     @media print {

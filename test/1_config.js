@@ -309,65 +309,18 @@ function saveNewPin() {
 
 
 // =========================================================================
-// [SECTION 4] Swiper 슬라이드 초기화 & 메인 탭 전환 제어 (1-11 ~ 1-16) ⭐
+// [SECTION 4] 메인 탭 전환 제어 (PC 친화적 즉시 전환, 슬라이드 비활성화)
 // =========================================================================
 
+let currentMainTab = 'program';
 let slideResizeObserver = null;
 
-// 📌 Swiper 높이 즉시 재계산 공용 헬퍼 함수
-function syncMainSwiperHeight(delay = 30) {
-  if (!mainSwiper) return;
-  setTimeout(() => {
-    if (mainSwiper) {
-      mainSwiper.update();
-      mainSwiper.updateAutoHeight(100);
-    }
-  }, delay);
-}
+// 📌 기존 호출부 호환용 헬퍼 (슬라이드 제거 후 no-op)
+function syncMainSwiperHeight() {}
 
-// 📌 Swiper 슬라이더 초기화 함수 (요일 전환·필터 변경 등 내부 높이 변화 자동 감지)
+// 📌 초기 탭 표시 (기본 탭: 'program')
 function initMainSwiper() {
-  if (typeof Swiper === 'undefined') return;
-
-  const container = document.querySelector('.mainSwiper');
-  if (!container) return;
-
-  if (!mainSwiper) {
-    mainSwiper = new Swiper('.mainSwiper', {
-      initialSlide: 2,      // 기본 시작 탭: 2번 슬라이드 (프로그램 탭)
-      speed: 300,
-      threshold: 10,
-      touchAngle: 45,       // 세로 스크롤과 터치 간섭 방지
-      autoHeight: true,     // 각 슬라이드 실제 내용 높이에 맞춤
-      observer: true,
-      observeParents: true,
-      observeSlideChildren: true,
-      on: {
-        slideChange: function () {
-          const tabNames = ['users', 'staff', 'program', 'cost', 'attendance'];
-          const activeTabName = tabNames[this.activeIndex];
-          
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          updateMainTabUIOnly(activeTabName);
-          syncMainSwiperHeight(50);
-        }
-      }
-    });
-
-    // ⭐ 핵심 보완: 요일 클릭(월~금), 주차 변경, 필터 변경 등으로 내부 섹션 높이가 변할 때마다 즉시 Swiper 높이 자동 갱신
-    if (typeof ResizeObserver !== 'undefined' && !slideResizeObserver) {
-      slideResizeObserver = new ResizeObserver(() => {
-        if (mainSwiper && mainSwiper.updateAutoHeight) {
-          mainSwiper.updateAutoHeight(0);
-        }
-      });
-      container.querySelectorAll('.swiper-slide > section').forEach(sec => {
-        slideResizeObserver.observe(sec);
-      });
-    }
-  } else {
-    syncMainSwiperHeight(30);
-  }
+  switchMainTab(currentMainTab || 'program');
 }
 
 // 📌 1-12. DOM 로드 완료 시 초기 화면 렌더링 호출
@@ -394,17 +347,19 @@ function renderAllScreens() {
   syncMainSwiperHeight(50);
 }
 
-// 📌 1-16. 메인 네비게이션 탭 전환 처리
+// 📌 1-16. 메인 네비게이션 탭 전환 처리 (슬라이드 없이 즉시 전환)
 function switchMainTab(tabName) {
-  const tabMap = { 'users': 0, 'staff': 1, 'program': 2, 'cost': 3, 'attendance': 4 };
-  const targetIndex = tabMap[tabName];
+  currentMainTab = tabName;
+  const tabNames = ['users', 'staff', 'program', 'cost', 'attendance'];
+  tabNames.forEach(name => {
+    const sec = document.getElementById(`section-${name}`);
+    if (sec) {
+      if (name === tabName) sec.classList.remove('hidden');
+      else sec.classList.add('hidden');
+    }
+  });
 
-  if (mainSwiper && targetIndex !== undefined) {
-    mainSwiper.slideTo(targetIndex);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    syncMainSwiperHeight(50);
-  }
-
+  window.scrollTo({ top: 0, behavior: 'auto' });
   updateMainTabUIOnly(tabName);
 }
 
