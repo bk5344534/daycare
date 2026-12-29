@@ -200,6 +200,25 @@ function printActivityReport() {
   window.print();
 }
 
+// 📌 시각 문자열('9:00', '14:30') <-> 분 변환 헬퍼
+function parseTimeStrToMinutes(str) {
+  if (!str) return null;
+  const m = String(str).trim().match(/(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+}
+
+function formatMinutesToTimeStr(mins) {
+  const h = Math.floor(mins / 60);
+  const m = Math.round(mins % 60);
+  return `${h}:${String(m).padStart(2, '0')}`;
+}
+
+function fmtShortHours(val) {
+  const r = Math.round(Number(val || 0) * 100) / 100;
+  return Number.isInteger(r) ? String(r) : String(r);
+}
+
 // 📌 월간 활동기록지(서식) / 활동계획서(달력) 통합 데이터 빌드
 function buildUserMonthlyReportData(year, month, uName) {
   const ym = `${year}-${String(month).padStart(2, '0')}`;
@@ -219,10 +238,17 @@ function buildUserMonthlyReportData(year, month, uName) {
   const hasLockedPlan = !!(planObj && planObj.dates);
   const reductionReason = planObj?.reductionReasons?.[uName] || '';
 
-  // 바우처 승인 데이터 인덱싱
-  const voucherRecords = Array.isArray(attendanceRecords?.[ym])
-    ? attendanceRecords[ym].filter(r => !r.isCancel && r.userName === uName)
+  // 해당 월 전체 바우처 승인 내역의 최종 집계일 계산 (결석 판정 기준)
+  const monthAllVouchers = Array.isArray(attendanceRecords?.[ym])
+    ? attendanceRecords[ym].filter(r => !r.isCancel)
     : [];
+  let maxUploadedDate = '';
+  monthAllVouchers.forEach(r => {
+    if (r.date && r.date > maxUploadedDate) maxUploadedDate = r.date;
+  });
+
+  // 바우처 승인 데이터 인덱싱
+  const voucherRecords = monthAllVouchers.filter(r => r.userName === uName);
   const voucherByDate = {};
   const subStaffSet = new Set();
   voucherRecords.forEach(r => {
@@ -260,7 +286,9 @@ function buildUserMonthlyReportData(year, month, uName) {
 
     // 일별 바우처 집계 및 대체인력 감지
     const dayVouchers = voucherByDate[dateStr] || [];
+    const nonRecognizedVouchers = dayVouchers.filter(r => r.cat !== '인정');
     const voucherTransport = dayVouchers.filter(r => r.cat === '송영').reduce((s, r) => s + Number(r.hours || 0), 0);
+    const voucherActualTotal = Math.round(nonRecognizedVouchers.reduce((s, r) => s + Number(r.hours || 0), 0) * 100) / 100;
     const daySubStaffs = [...new Set(dayVouchers.filter(r => assignedStaffName && r.staffName && r.staffName !== assignedStaffName).map(r => r.staffName))];
     const providerOnVac = !isWeekend && assignedStaffName && typeof isStaffOnVacationOnDate === 'function'
       ? isStaffOnVacationOnDate(assignedStaffName, dateStr)
@@ -269,7 +297,67 @@ function buildUserMonthlyReportData(year, month, uName) {
     const noteSaved = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[`${dateStr}__${uName}`]?.reason) || '';
     const notesParts = [];
     if (isOff) notesParts.push(offNote || '센터 휴무');
-    if (noteSaved) notesParts.push(noteSaved);
+
+    // 계획 시간 계산 (당일 이용 예정 여부 및 지각/조퇴/결석 판별)
+    let dayPlannedHours = 0;
+    let planStartMin = null;
+    let planEndMin = null;
+    if (!isWeekend && !isOff) {
+      TIME_SLOTS.forEach((slot, sIdx) => {
+        const p = planSlots[sIdx];
+        if (p && p.name) {
+          dayPlannedHours += p.hours;
+          const sMin = parseTimeStrToMinutes(p.start);
+          const eMin = parseTimeStrToMinutes(p.end);
+          if (sMin !== null && (planStartMin === null || sMin < planStartMin)) planStartMin = sMin;
+          if (eMin !== null && (planEndMin === null || eMin > planEndMin)) planEndMin = eMin;
+        }
+      });
+    }
+
+    const isAbsentDay = !isWeekend && !isOff && dayPlannedHours > 0 && !!maxUploadedDate && dateStr <= maxUploadedDate && voucherActualTotal <= 0;
+    const isShortDay = !isWeekend && !isOff && dayPlannedHours > 0 && voucherActualTotal > 0 && (voucherActualTotal + 0.001 < dayPlannedHours);
+
+    // 지각/조퇴 시각 범위 계산 (정상 바우처 승인 시작/종료 시각 기준)
+    let actualStartMin = null;
+    let actualEndMin = null;
+    let shortTagLabel = '';
+    if (isShortDay) {
+      const timeSource = nonRecognizedVouchers.filter(r => r.cat === '정상' && r.startTime && r.endTime);
+      const list = timeSource.length > 0 ? timeSource : nonRecognizedVouchers.filter(r => r.startTime && r.endTime);
+      list.forEach(r => {
+        const sMin = parseTimeStrToMinutes(r.startTime);
+        const eMin = parseTimeStrToMinutes(r.endTime);
+        if (sMin !== null && (actualStartMin === null || sMin < actualStartMin)) actualStartMin = sMin;
+        if (eMin !== null && (actualEndMin === null || eMin > actualEndMin)) actualEndMin = eMin;
+      });
+
+      const diffHours = Math.round((dayPlannedHours - voucherActualTotal) * 100) / 100;
+      if (actualStartMin !== null && actualEndMin !== null && planStartMin !== null && planEndMin !== null) {
+        const lateMin = Math.max(0, actualStartMin - planStartMin);
+        const earlyMin = Math.max(0, planEndMin - actualEndMin);
+        if (lateMin > 0 && earlyMin > 0) {
+          shortTagLabel = `${fmtShortHours(lateMin / 60)}시간지각/${fmtShortHours(earlyMin / 60)}시간조퇴`;
+        } else if (lateMin > 0) {
+          shortTagLabel = `${fmtShortHours(lateMin / 60)}시간지각`;
+        } else if (earlyMin > 0) {
+          shortTagLabel = `${fmtShortHours(earlyMin / 60)}시간조퇴`;
+        } else {
+          shortTagLabel = `${fmtShortHours(diffHours)}시간조퇴`;
+        }
+      } else {
+        shortTagLabel = `${fmtShortHours(diffHours)}시간조퇴`;
+      }
+    }
+
+    if (isAbsentDay) {
+      notesParts.push(noteSaved ? `결석(${noteSaved})` : '결석');
+    } else if (isShortDay) {
+      notesParts.push(noteSaved ? `${shortTagLabel}(${noteSaved})` : shortTagLabel);
+    } else if (noteSaved) {
+      notesParts.push(noteSaved);
+    }
+
     if (providerOnVac && daySubStaffs.length > 0) {
       notesParts.push(`제공인력연차 / 대체인력(${daySubStaffs.join(', ')})근무`);
     } else if (daySubStaffs.length > 0) {
@@ -284,14 +372,43 @@ function buildUserMonthlyReportData(year, month, uName) {
     if (!isWeekend && !isOff) {
       TIME_SLOTS.forEach((slot, sIdx) => {
         const p = planSlots[sIdx];
-        const a = actualSlots[sIdx];
+        let a = actualSlots[sIdx];
         if (!p && !a) return;
 
         if (p && p.name) {
           totalPlanHours += p.hours;
           if (!firstUseDateStr) firstUseDateStr = `${year}년 ${month}월 ${d}일`;
         }
-        const effectiveActual = a || (p ? { ...p } : null);
+
+        // 결석일: 계획은 그대로 표시, 실제 기록은 모두 공란 처리
+        if (isAbsentDay) {
+          a = null;
+        } else if (isShortDay) {
+          // 지각/조퇴일: 바우처 승인 시각 [actualStartMin, actualEndMin]에 겹치는 구간만 실제 기록
+          const baseActual = a || (p ? { ...p } : null);
+          if (baseActual && baseActual.name && actualStartMin !== null && actualEndMin !== null) {
+            const sMin = parseTimeStrToMinutes(baseActual.start);
+            const eMin = parseTimeStrToMinutes(baseActual.end);
+            if (sMin !== null && eMin !== null) {
+              const ovStart = Math.max(sMin, actualStartMin);
+              const ovEnd = Math.min(eMin, actualEndMin);
+              if (ovEnd <= ovStart) {
+                a = null;
+              } else {
+                a = {
+                  ...baseActual,
+                  start: formatMinutesToTimeStr(ovStart),
+                  end: formatMinutesToTimeStr(ovEnd),
+                  hours: Math.round(((ovEnd - ovStart) / 60) * 100) / 100
+                };
+              }
+            }
+          } else {
+            a = null;
+          }
+        }
+
+        const effectiveActual = isAbsentDay ? null : (isShortDay ? a : (a || (p ? { ...p } : null)));
         if (effectiveActual && effectiveActual.name) {
           if (effectiveActual.locType === '송영') slotTransport += effectiveActual.hours;
           else if (effectiveActual.locType === '외부') dayExternal += effectiveActual.hours;
@@ -299,7 +416,7 @@ function buildUserMonthlyReportData(year, month, uName) {
           else dayInternal += effectiveActual.hours;
         }
 
-        if (hasLockedPlan && p && a && (p.name !== a.name || p.locType !== a.locType)) {
+        if (!isAbsentDay && hasLockedPlan && p && a && (p.name !== a.name || p.locType !== a.locType)) {
           notesParts.push(`${slot.shortName} 변경(${p.name || '미입력'}→${a.name || '미입력'})`);
         }
 
@@ -310,8 +427,8 @@ function buildUserMonthlyReportData(year, month, uName) {
       });
     }
 
-    // 바우처 승인 데이터가 있으면 바우처 송영시간을 우선, 미업로드 일자는 일정의 송영시간을 반영
-    const dayTransport = dayVouchers.length > 0 ? voucherTransport : slotTransport;
+    // 바우처 승인 데이터가 있으면 바우처 송영시간을 우선, 결석일은 0, 미업로드 일자는 일정의 송영시간을 반영
+    const dayTransport = isAbsentDay ? 0 : (dayVouchers.length > 0 ? voucherTransport : slotTransport);
 
     totalInternal += dayInternal;
     totalExternal += dayExternal;

@@ -1911,24 +1911,28 @@ function openAttendanceDetailModal(dateStr, userName, staffName) {
     ? `담당교사: ${assigned} | 일 기준시간: ${cell?.expected ?? '-'}시간 | 실제 결제합계: ${fmtHours(cell?.total || 0)}시간`
     : `총 결제시간: ${fmtHours(cell?.total || 0)}시간 (${records.length}건)`;
 
-  // 결석/조퇴/지각 사유(특이사항) 편집 영역 (활동기록지 자동 반영)
+  // 결석/조퇴/지각 사유(특이사항) 편집 영역 — 정상 결제일은 숨김, 미달·결석일만 노출
+  const userDayCell = userName ? lastAttendanceModel.cellMap[`${dateStr}__${userName}`] : null;
+  const isIssueDay = userDayCell && (userDayCell.status === 'absent' || userDayCell.status === 'short');
+
   let noteEditorHtml = '';
-  if (userName) {
+  if (userName && isIssueDay) {
     const noteKey = `${dateStr}__${userName}`;
     const savedReason = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[noteKey]?.reason) || '';
     const safeReason = String(savedReason).replace(/"/g, '&quot;');
+    const issueLabel = userDayCell.status === 'absent' ? '결석 사유' : `지각·조퇴 사유 (${fmtHours(userDayCell.diffHours)}h)`;
     const presets = ['개인 사정', '병원 진료', '컨디션 난조', '가정 행사', '교통 사정', '학교/기관 일정'];
     noteEditorHtml = `
       <div class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2 mb-3">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-black text-amber-900"><i class="fa-solid fa-pen-to-square text-amber-600"></i> 특이사항 / 결석·조퇴·지각 사유 (활동기록지 자동 연동)</span>
+          <span class="text-xs font-black text-amber-900"><i class="fa-solid fa-pen-to-square text-amber-600"></i> 특이사항 / ${issueLabel} (활동기록지 자동 연동)</span>
           ${savedReason ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">저장됨</span>` : ''}
         </div>
         <div class="flex flex-wrap gap-1.5">
           ${presets.map(p => `<button type="button" onclick="applyAttNotePreset('${p}')" class="px-2 py-1 bg-white hover:bg-amber-100 border border-amber-200 rounded-lg text-[11px] font-bold text-amber-900">${p}</button>`).join('')}
         </div>
         <div class="flex gap-2">
-          <input type="text" id="attDetailNoteInput" value="${safeReason}" placeholder="예: 병원 진료로 조퇴, 개인 사정으로 결석 등" class="flex-1 px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs font-bold outline-none focus:border-amber-500">
+          <input type="text" id="attDetailNoteInput" value="${safeReason}" placeholder="${userDayCell.status === 'absent' ? '예: 병원 진료, 개인 사정 등' : '예: 병원 진료로 조퇴, 늦은 등원 등'}" class="flex-1 px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs font-bold outline-none focus:border-amber-500">
           <button type="button" onclick="saveAttDetailNote('${dateStr}', '${userName}')" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-xl shrink-0">사유 저장</button>
         </div>
       </div>
