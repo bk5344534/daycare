@@ -2134,6 +2134,7 @@ function saveAttendanceStdHoursModal() {
   saveAll();
   closeAttendanceStdHoursModal();
   renderAttendanceSection();
+  if (typeof renderProgramSchedule === 'function') renderProgramSchedule();
 }
 
 // 📌 현재 화면의 피벗 테이블 엑셀(.xlsx) 내보내기

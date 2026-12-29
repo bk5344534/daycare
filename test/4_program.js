@@ -221,6 +221,7 @@ function getSubSlotUserAssignment(dayData, slotIdx, uObj, uName, dayName, dateSt
   }
 
   if (slot.key === '하원') {
+    if (!attending) return null;
     for (let gIdx = 0; gIdx < groups.length; gIdx++) {
       const g = groups[gIdx];
       if ((g.customUserNames || []).includes(uName)) {
@@ -431,7 +432,16 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   }
 
   if (u.hoursType === '09~17') {
-    if (slotKey === '하원') return false;
+    if (slotKey === '하원') {
+      // 출결관리 기준시간 설정에서 해당 월·요일 기준시간이 8시간 초과(8.5h, 9h 등)로 설정된 경우 17~18시 개방
+      if (currentDateStr && typeof getUserMonthlyStdHoursInfo === 'function') {
+        const ym = currentDateStr.substring(0, 7);
+        const stdInfo = getUserMonthlyStdHoursInfo(u, ym);
+        const dayStd = Number(stdInfo?.dailyMap?.[dayName] ?? stdInfo?.baseDaily ?? 8);
+        return dayStd > 8;
+      }
+      return false;
+    }
   } else if (u.hoursType === '09~15') {
     if (slotKey === '오후2' || slotKey === '하원') return false;
   } else if (u.hoursType === '12~18' || u.hoursType === '12~17') {
@@ -570,7 +580,7 @@ function renderProgramSchedule() {
       slotData.groups.forEach((group, gIdx) => {
         if (slot.key === '등원' && gIdx === 0) return;
         (group.customUserNames || []).forEach(uName => {
-          if (activeUsersToday.some(u => u.name === uName)) assignedUserSet.add(uName);
+          if (attendingUsersToday.some(u => u.name === uName)) assignedUserSet.add(uName);
         });
       });
 
@@ -618,7 +628,7 @@ function renderProgramSchedule() {
 
         const displayUsers = isFixedTransport
           ? transportUsersToday.map(u => u.name)
-          : (group.customUserNames || []).filter(uName => activeUsersToday.some(u => u.name === uName) && !transportUserNameSet.has(uName));
+          : (group.customUserNames || []).filter(uName => attendingUsersToday.some(u => u.name === uName) && !transportUserNameSet.has(uName));
 
         const displayTitle = isFixedTransport
           ? `<span class="text-sky-900"><i class="fa-solid fa-van-shuttle text-sky-600 mr-1"></i>송영</span>`
@@ -1058,15 +1068,15 @@ function renderModalMatchingGroups() {
       (g.customUserNames || []).forEach(uName => { takenByOtherGroup[uName] = `그룹 ${g.id}`; });
     });
 
-    const targetUsers = slotKey === '등원' ? attendingUsersToday : activeUsersToday;
+    const targetUsers = attendingUsersToday;
     if (targetUsers.length === 0) {
-      container.innerHTML = `<div class="text-center py-4 text-xs sm:text-sm font-bold text-slate-400">배치 가능한 이용인이 없습니다.</div>`;
+      container.innerHTML = `<div class="text-center py-4 text-xs sm:text-sm font-bold text-slate-400">배치 가능한 이용인이 없습니다.${slotKey === '하원' ? '<br><span class="text-[11px] font-normal">(12~18시 이용인 또는 해당 월 기준시간이 8시간 초과인 이용인만 표시됩니다)</span>' : ''}</div>`;
       return;
     }
 
     container.innerHTML = `
       <div class="text-[11px] font-black text-slate-500 mb-2">
-        ${slotKey === '등원' ? '송영 고정 이용인을 제외한 나머지 이용인을 선택하세요.' : '17~18시에 참여하는 이용인을 선택하세요.'}
+        ${slotKey === '등원' ? '송영 고정 이용인을 제외한 나머지 이용인을 선택하세요.' : '12~18시 이용인 및 해당 월 기준시간이 8시간 초과(예외 등록)인 이용인만 표시됩니다.'}
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         ${targetUsers.map(u => {
@@ -1074,7 +1084,13 @@ function renderModalMatchingGroups() {
           const otherGrp = takenByOtherGroup[u.name] || '';
           const isDisabled = isTransportFixed || !!otherGrp;
           const isChecked = !isTransportFixed && tempGroupUserNames.includes(u.name);
-          const hint = isTransportFixed ? '(송영 고정)' : (otherGrp ? `(${otherGrp})` : '');
+          let extraTag = '';
+          if (slotKey === '하원' && u.hoursType === '09~17' && typeof getUserMonthlyStdHoursInfo === 'function') {
+            const stdInfo = getUserMonthlyStdHoursInfo(u, currentYM);
+            const dayStd = Number(stdInfo?.dailyMap?.[dayName] ?? stdInfo?.baseDaily ?? 8);
+            if (dayStd > 8) extraTag = ` (${dayStd}h)`;
+          }
+          const hint = isTransportFixed ? '(송영 고정)' : (otherGrp ? `(${otherGrp})` : extraTag);
           return `
             <label class="flex items-center gap-2 p-2 rounded-xl border text-xs sm:text-sm font-bold ${isDisabled ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed' : (isChecked ? 'bg-blue-50 border-blue-300 text-slate-900 cursor-pointer' : 'bg-white border-slate-200 text-slate-800 cursor-pointer hover:border-blue-300')}">
               <input type="checkbox" onchange="toggleModalIndividualUser('${u.name}')" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} class="w-4 h-4 accent-blue-600">
