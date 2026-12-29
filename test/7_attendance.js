@@ -1695,6 +1695,22 @@ function renderVoucherSettlementTableHTML(model, opts) {
   `;
 }
 
+// 📌 기준시간 기준 결석 가능 시간 -> 'N일 M시간' 변환 헬퍼 (미설정/요일별 상이 시 'X시간' 유지)
+function formatAllowableAbsentDuration(hours, vInfo) {
+  const num = Math.max(0, Number(hours || 0));
+  const vals = DAY_NAMES.map(d => Number(vInfo?.dailyMap?.[d] ?? vInfo?.baseDaily ?? 0));
+  const uniqueVals = [...new Set(vals)];
+  if (uniqueVals.length !== 1 || !uniqueVals[0] || uniqueVals[0] <= 0) {
+    return `${fmtHours(num)}시간`;
+  }
+  const daily = uniqueVals[0];
+  const days = Math.floor((num + 0.001) / daily);
+  const rem = Math.round((num - days * daily) * 100) / 100;
+  if (days <= 0) return `${fmtHours(num)}시간`;
+  if (rem < 0.01) return `${days}일`;
+  return `${days}일 ${fmtHours(rem)}시간`;
+}
+
 // 📌 [VIEW 4] 월간이용율 (80% 인정결제 충족 예측 & 앞으로 결석 가능 시간 확인표)
 function renderMonthlyUsageRateTableHTML(model, opts) {
   const rows = model.userNames
@@ -1747,14 +1763,15 @@ function renderMonthlyUsageRateTableHTML(model, opts) {
             const barWidth = Math.min(100, Math.max(0, s.projectedRate));
             const barColor = s.canReach80 ? (s.projectedRate >= 90 ? 'bg-emerald-600' : 'bg-blue-600') : 'bg-rose-600';
 
+            const absentLabel = formatAllowableAbsentDuration(s.allowableAbsentHours, s.vInfo);
             let absentAllowBadge = '';
             if (!s.canReach80) {
               absentAllowBadge = `<span class="px-2.5 py-1 rounded-xl bg-rose-100 text-rose-700 font-black text-xs">불가 (${fmtHours(s.shortfallTo80)}h 부족)</span>`;
             } else if (s.alreadyReached80) {
-              absentAllowBadge = `<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-black text-xs">${fmtHours(s.allowableAbsentHours)}시간 <span class="text-[10px]">(80% 달성)</span></span>`;
+              absentAllowBadge = `<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-black text-xs">${absentLabel} <span class="text-[10px]">(80% 달성)</span></span>`;
             } else {
               const warnLow = s.allowableAbsentHours < s.vInfo.baseDaily;
-              absentAllowBadge = `<span class="px-2.5 py-1 rounded-xl ${warnLow ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-800'} font-black text-xs">최대 ${fmtHours(s.allowableAbsentHours)}시간</span>`;
+              absentAllowBadge = `<span class="px-2.5 py-1 rounded-xl ${warnLow ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-800'} font-black text-xs">최대 ${absentLabel}</span>`;
             }
 
             return `
