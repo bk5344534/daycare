@@ -559,7 +559,17 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
       return false;
     }
   } else if (u.hoursType === '09~15') {
-    if (slotKey === '오후2' || slotKey === '하원') return false;
+    if (slotKey === '오후2' || slotKey === '하원') {
+      // 9~15 이용자도 기준시간이 6시간 초과(7h, 8h 등)로 늘어나면 뒤 시간대 개방
+      if (currentDateStr && typeof getUserMonthlyStdHoursInfo === 'function') {
+        const ym = currentDateStr.substring(0, 7);
+        const stdInfo = getUserMonthlyStdHoursInfo(u, ym);
+        const dayStd = Number(stdInfo?.dailyMap?.[dayName] ?? stdInfo?.baseDaily ?? 6);
+        if (slotKey === '오후2') return dayStd > 6;
+        if (slotKey === '하원') return dayStd > 8;
+      }
+      return false;
+    }
   } else if (u.hoursType === '12~18' || u.hoursType === '12~17') {
     if (slotKey === '등원' || slotKey === '오전') return false;
   } else if (u.hoursType === '기타') {

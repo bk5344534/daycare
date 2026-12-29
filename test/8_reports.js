@@ -77,20 +77,19 @@ function getUserSlotsFromDayData(dayData, dateStr, dayName, uName, ym) {
     }
   });
 
-  // 12~18 이용인 중 월/요일 기준시간이 6시간 미만(예: 5.5시간)이면 종료시각(18:00) 기준으로 뒤에서부터 맞춤
-  // 예: 5.5h -> 12:30~13:00 점심(0.5h) + 13:00~18:00(5h)
-  if (uObj && (uObj.hoursType === '12~18' || uObj.hoursType === '12~17') && typeof getUserMonthlyStdHoursInfo === 'function') {
+  // 기준시간 예외에 따른 계획/실제 슬롯 시간 자동 맞춤
+  if (uObj && typeof getUserMonthlyStdHoursInfo === 'function') {
     const stdInfo = getUserMonthlyStdHoursInfo(uObj, ym);
-    const stdHours = Number(stdInfo?.dailyMap?.[dayName] ?? stdInfo?.baseDaily ?? 6);
-    if (stdHours > 0 && stdHours < 6) {
+    const defaultStd = (uObj.hoursType === '09~17') ? 8 : 6;
+    const stdHours = Number(stdInfo?.dailyMap?.[dayName] ?? stdInfo?.baseDaily ?? defaultStd);
+
+    if ((uObj.hoursType === '12~18' || uObj.hoursType === '12~17') && stdHours > 0 && stdHours < 6) {
+      // 12~18 이용인: 기준시간 6시간 미만 -> 종료시각(18:00) 기준으로 뒤에서부터 맞춤 (예: 5.5h -> 12:30~18:00)
       let remainMin = Math.round(stdHours * 60);
       for (let i = result.length - 1; i >= 0; i--) {
         const item = result[i];
         if (!item) continue;
-        if (remainMin <= 0) {
-          result[i] = null;
-          continue;
-        }
+        if (remainMin <= 0) { result[i] = null; continue; }
         const sMin = parseTimeStrToMinutes(item.start);
         const eMin = parseTimeStrToMinutes(item.end);
         if (sMin === null || eMin === null || eMin <= sMin) continue;
@@ -102,6 +101,29 @@ function getUserSlotsFromDayData(dayData, dateStr, dayName, uName, ym) {
             ...item,
             start: formatMinutesToTimeStr(eMin - remainMin),
             end: formatMinutesToTimeStr(eMin),
+            hours: Math.round((remainMin / 60) * 2) / 2
+          };
+          remainMin = 0;
+        }
+      }
+    } else if ((uObj.hoursType === '09~17' || uObj.hoursType === '09~15') && stdHours > 0) {
+      // 09~17(기본 8h) / 09~15(기본 6h) 이용인: 시작시각(09:00) 기준으로 앞에서부터 맞춤 (예: 9h -> 9~18, 8.5h -> 9~17:30, 7h -> 9~16)
+      let remainMin = Math.round(stdHours * 60);
+      for (let i = 0; i < result.length; i++) {
+        const item = result[i];
+        if (!item) continue;
+        if (remainMin <= 0) { result[i] = null; continue; }
+        const sMin = parseTimeStrToMinutes(item.start);
+        const eMin = parseTimeStrToMinutes(item.end);
+        if (sMin === null || eMin === null || eMin <= sMin) continue;
+        const dur = eMin - sMin;
+        if (dur <= remainMin) {
+          remainMin -= dur;
+        } else {
+          result[i] = {
+            ...item,
+            start: formatMinutesToTimeStr(sMin),
+            end: formatMinutesToTimeStr(sMin + remainMin),
             hours: Math.round((remainMin / 60) * 2) / 2
           };
           remainMin = 0;
