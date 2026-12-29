@@ -1466,16 +1466,30 @@ function renderByProviderUsersMatrixHTML(model, opts) {
       vacWarnings.push({ type: 'sub_no_vac', msg });
       rowWarnMap[d.dateStr] = { type: 'sub_no_vac', msg };
     }
+
+    // 결석 / 지각·조퇴인데 특이사항(사유)이 미입력된 이용인 경고 추가
+    matchedUsers.forEach(uName => {
+      const uCell = model.cellMap[`${d.dateStr}__${uName}`];
+      if (!uCell || (uCell.status !== 'absent' && uCell.status !== 'short')) return;
+      const savedNote = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[`${d.dateStr}__${uName}`]?.reason) || '';
+      if (!String(savedNote).trim()) {
+        const statusLabel = uCell.status === 'absent' ? '결석' : `지각/조퇴(${uCell.diffHours}h)`;
+        vacWarnings.push({
+          type: 'no_note',
+          msg: `${d.dateStr.slice(5)}(${d.dayLabel}) ${uName}: ${statusLabel} 사유 미입력`
+        });
+      }
+    });
   });
 
   const warningBannerHtml = vacWarnings.length > 0 ? `
-    <div class="px-4 py-2.5 bg-rose-50 border-b border-rose-200 text-xs font-bold text-rose-800 space-y-1">
+    <div class="px-4 py-2.5 bg-rose-50 border-b border-rose-200 text-xs sm:text-sm font-bold text-rose-800 space-y-1">
       <div class="font-black text-rose-700 flex items-center gap-1.5">
         <i class="fa-solid fa-triangle-exclamation"></i>
-        휴가 / 대체 결제 불일치 경고 (${vacWarnings.length}건)
+        확인 필요 경고 — 휴가·대체 불일치 / 사유 미입력 (${vacWarnings.length}건)
       </div>
-      <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] font-bold">
-        ${vacWarnings.map(w => `<span>• ${w.msg}</span>`).join('')}
+      <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-xs font-bold">
+        ${vacWarnings.map(w => `<span class="${w.type === 'no_note' ? 'text-amber-800' : 'text-rose-700'}">• ${w.msg}</span>`).join('')}
       </div>
     </div>
   ` : '';
