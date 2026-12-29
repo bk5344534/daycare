@@ -42,14 +42,16 @@ let paidProgramMasterList = JSON.parse(localStorage.getItem('center_paid_master'
 let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs')) || {};
 let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
 let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
+let attendanceRecords = JSON.parse(localStorage.getItem('center_attendance_records')) || {};
 
 // 📌 이용인 필터 상태: 'active'(이용중 기본), 'onLeave'(휴원), 'ended'(종료), 'all'(전체)
 let userFilter = 'active';
 
-// 📌 달력 및 비용 월별 기준 연/월 변수
+// 📌 달력, 비용 및 출결 월별 기준 연/월 변수
 const _now = new Date();
 let calYear = _now.getFullYear(), calMonth = _now.getMonth() + 1;
 let costYear = _now.getFullYear(), costMonth = _now.getMonth() + 1;
+let attYear = _now.getFullYear(), attMonth = _now.getMonth() + 1;
 
 // 📌 주차 산정을 위한 기준월요일(BASE_MONDAY) 기준 앵커 계산
 const BASE_MONDAY = new Date(2027, 0, 4); 
@@ -95,6 +97,7 @@ function attachFirebaseListener() {
       if (data.paidProgramConfigs) paidProgramConfigs = data.paidProgramConfigs;
       if (data.extraCosts) extraCosts = data.extraCosts;
       if (data.weeklySchedules) weeklySchedules = data.weeklySchedules;
+      attendanceRecords = data.attendanceRecords || {};
       if (data.systemPin) systemPin = data.systemPin;
       if (data.adminPass) adminPass = data.adminPass;
       
@@ -105,6 +108,7 @@ function attachFirebaseListener() {
       localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
       localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
       localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
+      localStorage.setItem('center_attendance_records', JSON.stringify(attendanceRecords));
       localStorage.setItem('center_pin_code', systemPin);
       localStorage.setItem('center_admin_pass', adminPass);
     }
@@ -174,6 +178,7 @@ function saveAll() {
   localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
   localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
   localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
+  localStorage.setItem('center_attendance_records', JSON.stringify(attendanceRecords));
   localStorage.setItem('center_admin_pass', adminPass);
 
   if (firebaseDb) {
@@ -188,6 +193,7 @@ function saveAll() {
       paidProgramConfigs, 
       extraCosts, 
       weeklySchedules, 
+      attendanceRecords,
       systemPin, 
       adminPass,
       lastUpdated: Date.now()
@@ -315,7 +321,7 @@ function initMainSwiper() {
       observeSlideChildren: true,
       on: {
         slideChange: function () {
-          const tabNames = ['users', 'staff', 'program', 'cost'];
+          const tabNames = ['users', 'staff', 'program', 'cost', 'attendance'];
           const activeTabName = tabNames[this.activeIndex];
           
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -359,6 +365,7 @@ function renderAllScreens() {
   if (typeof renderVacationCalendar === 'function') renderVacationCalendar();
   if (typeof renderProgramSchedule === 'function') renderProgramSchedule();
   if (typeof renderCostSection === 'function') renderCostSection();
+  if (typeof renderAttendanceSection === 'function') renderAttendanceSection();
   if (typeof selectDay === 'function') selectDay(currentDayIdx);
 
   syncMainSwiperHeight(50);
@@ -366,7 +373,7 @@ function renderAllScreens() {
 
 // 📌 1-16. 메인 네비게이션 탭 전환 처리
 function switchMainTab(tabName) {
-  const tabMap = { 'users': 0, 'staff': 1, 'program': 2, 'cost': 3 };
+  const tabMap = { 'users': 0, 'staff': 1, 'program': 2, 'cost': 3, 'attendance': 4 };
   const targetIndex = tabMap[tabName];
 
   if (mainSwiper && targetIndex !== undefined) {
@@ -380,13 +387,13 @@ function switchMainTab(tabName) {
 
 // 📌 선택된 탭을 '파란 바탕 + 흰 글씨'로 강조하는 UI 갱신 헬퍼 함수
 function updateMainTabUIOnly(tabName) {
-  document.querySelectorAll('nav button').forEach(btn => {
-    btn.className = "w-full md:w-auto px-1 md:px-5 py-2.5 sm:py-3 text-sm sm:text-lg font-bold rounded-xl transition-all text-slate-600 hover:text-blue-700 flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap";
+  document.querySelectorAll('header nav button').forEach(btn => {
+    btn.className = "w-full md:w-auto px-1 md:px-4 py-2.5 sm:py-3 text-xs sm:text-base font-bold rounded-xl transition-all text-slate-600 hover:text-blue-700 flex items-center justify-center gap-1 sm:gap-2 whitespace-nowrap";
   });
 
   const activeBtn = document.getElementById(`mainTab-${tabName}`);
   if (activeBtn) {
-    activeBtn.className = "w-full md:w-auto px-1 md:px-5 py-2.5 sm:py-3 text-sm sm:text-lg font-black rounded-xl transition-all bg-blue-600 text-white shadow-md border border-blue-600 flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap";
+    activeBtn.className = "w-full md:w-auto px-1 md:px-4 py-2.5 sm:py-3 text-xs sm:text-base font-black rounded-xl transition-all bg-blue-600 text-white shadow-md border border-blue-600 flex items-center justify-center gap-1 sm:gap-2 whitespace-nowrap";
   }
 }
 
