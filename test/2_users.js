@@ -154,7 +154,7 @@ function renderUsersList() {
     const staffAssigned = staff.find(s => getStaffMatchedUsersForMonth(s, currentYM).includes(u.name))?.name || '미매칭';
     const autoRatio = getUserRatioText(u.name, currentYM);
     const vInfo = getUserVoucherInfo(u);
-    let hoursDesc = u.hoursType;
+    let hoursDesc = u.hoursType === '12~17' ? '12~18' : u.hoursType;
     if (u.hoursType === '기타') hoursDesc = '기타(맞춤)';
     
     // 배지 스타일 및 상단 배지 텍스트
@@ -229,7 +229,7 @@ function openUserModal(id = null) {
   document.getElementById('uStartDate').value = u.startDate || todayStr;
   document.getElementById('uEndDate').value = u.endDate || '';
   document.getElementById('uStatus').value = u.status || '이용중';
-  document.getElementById('uHoursType').value = u.hoursType || '09~17';
+  document.getElementById('uHoursType').value = (u.hoursType === '12~17' ? '12~18' : u.hoursType) || '09~17';
 
   const vTypeEl = document.getElementById('uVoucherType');
   if (vTypeEl) vTypeEl.value = vInfo.voucherType;
