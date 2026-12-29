@@ -512,6 +512,9 @@ function buildUserMonthlyReportData(year, month, uName) {
       ? ''
       : (daySubStaffs.length > 0 ? daySubStaffs.join(', ') : assignedStaffName);
 
+    // 일자별 기록지 합계 vs 바우처 실제 결제시간(정상+송영) 저장
+    const dayTotal = Math.round((dayInternal + dayExternal + dayCoop + dayTransport) * 100) / 100;
+
     days.push({
       day: d,
       dateStr,
@@ -526,9 +529,31 @@ function buildUserMonthlyReportData(year, month, uName) {
       dayExternal,
       dayCoop,
       dayTransport,
-      dayTotal: dayInternal + dayExternal + dayCoop + dayTransport
+      dayTotal,
+      voucherActualTotal
     });
   }
+
+  // 월간 대조 검증 요약 (최종 업로드일 이전 또는 바우처 결제 내역이 존재하는 일자 기준)
+  let verifiedSheetTotal = 0;
+  let verifiedVoucherTotal = 0;
+  const mismatchDays = [];
+  days.forEach(d => {
+    const shouldCompare = (!!maxUploadedDate && d.dateStr <= maxUploadedDate) || d.voucherActualTotal > 0;
+    if (!shouldCompare) return;
+    verifiedSheetTotal += d.dayTotal;
+    verifiedVoucherTotal += d.voucherActualTotal;
+    if (Math.abs(d.dayTotal - d.voucherActualTotal) > 0.01) {
+      mismatchDays.push({
+        shortDate: d.shortDate,
+        dayLabel: d.dayLabel,
+        sheetH: d.dayTotal,
+        voucherH: d.voucherActualTotal
+      });
+    }
+  });
+  verifiedSheetTotal = Math.round(verifiedSheetTotal * 100) / 100;
+  verifiedVoucherTotal = Math.round(verifiedVoucherTotal * 100) / 100;
 
   const grandTotal = totalInternal + totalExternal + totalCoop + totalTransport;
   return {
@@ -545,6 +570,10 @@ function buildUserMonthlyReportData(year, month, uName) {
     totalCoop,
     totalTransport,
     grandTotal,
+    maxUploadedDate,
+    verifiedSheetTotal,
+    verifiedVoucherTotal,
+    mismatchDays,
     pctInternal: limit > 0 ? ((totalInternal / limit) * 100).toFixed(1) : '0.0',
     pctExternal: limit > 0 ? ((totalExternal / limit) * 100).toFixed(1) : '0.0',
     pctCoop: limit > 0 ? ((totalCoop / limit) * 100).toFixed(1) : '0.0',
@@ -582,6 +611,25 @@ function renderActivityReportContent() {
 
   const redInp = document.getElementById('rptReductionReasonInput');
   if (redInp) redInp.value = data.reductionReason || '';
+
+  // 기록지 시간 vs 바우처 결제시간(정상+송영) 자동 대조 검증 바 렌더링
+  const verifyBar = document.getElementById('rptVerifyBar');
+  if (verifyBar) {
+    if (!data.maxUploadedDate) {
+      verifyBar.className = 'no-print mt-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold shrink-0';
+      verifyBar.innerHTML = `<i class="fa-regular fa-clock mr-1"></i> ${data.month}월 바우처 승인 데이터가 아직 업로드되지 않았습니다. (프로그램 예정 시간 기준 표시 중)`;
+    } else if (data.mismatchDays.length === 0) {
+      verifyBar.className = 'no-print mt-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-black shrink-0';
+      verifyBar.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> 바우처 결제시간(정상+송영)과 일치 — 집계 기준(${data.maxUploadedDate.slice(5)}까지): 기록지 ${fmtShortHours(data.verifiedSheetTotal)}h = 바우처 ${fmtShortHours(data.verifiedVoucherTotal)}h`;
+    } else {
+      verifyBar.className = 'no-print mt-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs font-bold shrink-0 space-y-1';
+      const detail = data.mismatchDays.map(m => `• ${m.shortDate}(${m.dayLabel}) 기록지 ${fmtShortHours(m.sheetH)}h ≠ 바우처 ${fmtShortHours(m.voucherH)}h`).join(' &nbsp; ');
+      verifyBar.innerHTML = `
+        <div class="font-black text-rose-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i> 시간 불일치 ${data.mismatchDays.length}건 — 집계 기준(${data.maxUploadedDate.slice(5)}까지): 기록지 ${fmtShortHours(data.verifiedSheetTotal)}h ≠ 바우처 ${fmtShortHours(data.verifiedVoucherTotal)}h</div>
+        <div class="text-[11px] font-bold">${detail}</div>
+      `;
+    }
+  }
 
   if (rptView === 'plan') {
     container.innerHTML = renderMonthlyPlanPrintHTML(data);

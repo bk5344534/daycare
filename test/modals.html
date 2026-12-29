@@ -810,6 +810,9 @@
         <button onclick="saveReportReductionReason()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-lg whitespace-nowrap">사유 저장</button>
       </div>
 
+      <!-- 기록지 시간 vs 바우처 결제시간 자동 대조 검증 바 (인쇄 시 숨김) -->
+      <div id="rptVerifyBar" class="no-print hidden mt-2 px-3 py-2 rounded-xl border text-xs font-bold shrink-0"></div>
+
       <!-- 실제 인쇄 대상 미리보기 영역 -->
       <div id="activityReportPrintArea" class="flex-1 overflow-auto bg-slate-100 p-2 sm:p-4 rounded-2xl mt-2"></div>
     </div>
