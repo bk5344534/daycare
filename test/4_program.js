@@ -1465,16 +1465,21 @@ function calcHolidayWeekOffset(dateStr) {
 }
 
 // 📌 4-25. 휴일 관리 모달창 열기
-function openHolidayManageModal() {
-  const weekInfo = getWeekInfo(currentWeekOffset);
-  const currentRefDate = weekInfo.dayFullDates[currentDayIdx];
-  if (currentRefDate) {
-    const [y, m] = currentRefDate.split('-').map(Number);
-    holYear = y;
-    holMonth = m;
+function openHolidayManageModal(targetYear = null, targetMonth = null) {
+  if (targetYear && targetMonth) {
+    holYear = targetYear;
+    holMonth = targetMonth;
   } else {
-    holYear = _now.getFullYear();
-    holMonth = _now.getMonth() + 1;
+    const weekInfo = getWeekInfo(currentWeekOffset);
+    const currentRefDate = weekInfo.dayFullDates[currentDayIdx];
+    if (currentRefDate) {
+      const [y, m] = currentRefDate.split('-').map(Number);
+      holYear = y;
+      holMonth = m;
+    } else {
+      holYear = _now.getFullYear();
+      holMonth = _now.getMonth() + 1;
+    }
   }
   renderHolidayCalendar();
   document.getElementById('holidayManageModal').classList.remove('hidden');
@@ -1581,6 +1586,8 @@ function toggleHolidayDate(dateStr, checked) {
     renderHolidayCalendar();
     renderProgramSchedule();
     renderCostSection();
+    if (typeof renderVacationCalendar === 'function') renderVacationCalendar();
+    if (typeof renderAttendanceSection === 'function') renderAttendanceSection();
   }
 }
 
@@ -1599,6 +1606,7 @@ function updateHolidayNote(dateStr, noteText) {
     weeklySchedules[offset][dayIdx].offNote = noteText.trim();
     saveAll();
     renderProgramSchedule();
+    if (typeof renderVacationCalendar === 'function') renderVacationCalendar();
   }
 }
 
