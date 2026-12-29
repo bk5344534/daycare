@@ -925,8 +925,7 @@ function renderAttendanceSection() {
   if (titleEl) titleEl.innerText = `${attYear}년 ${attMonth}월 바우처관리`;
 
   const wrapper = document.getElementById('attPivotTableWrapper');
-  const kpiBox = document.getElementById('attKpiContainer');
-  if (!wrapper || !kpiBox) return;
+  if (!wrapper) return;
 
   const model = buildMonthlyAttendanceModel(attYear, attMonth);
   lastAttendanceModel = model;
@@ -938,44 +937,6 @@ function renderAttendanceSection() {
 
   // 제공인력별 보기용 제공인력 선택 버튼 바 렌더링
   renderAttStaffPickerUI(model);
-
-  const activeUsersForAvg = model.userNames.map(n => model.userSummaries[n]).filter(s => s.total > 0 || s.uObj);
-  const totalQuotaSum = activeUsersForAvg.reduce((a, s) => a + (s.vInfo?.monthlyLimit || 132), 0);
-  const totalActualSum = activeUsersForAvg.reduce((a, s) => a + (s.actualHours || 0), 0);
-  const avgRate = totalQuotaSum > 0 ? Math.round((totalActualSum / totalQuotaSum) * 1000) / 10 : 0;
-
-  kpiBox.innerHTML = `
-    <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs">
-      <span class="text-[11px] font-bold text-slate-400 block">총 결제시간 (정상/송영/인정)</span>
-      <div class="text-base sm:text-lg font-black text-blue-700 mt-0.5">${fmtHours(model.kpi.totalHours)}시간</div>
-      <span class="text-[11px] font-bold text-slate-500">${fmtHours(model.kpi.totalNormal)} / ${fmtHours(model.kpi.totalTransport)} / ${fmtHours(model.kpi.totalRecognized)}</span>
-    </div>
-    <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs">
-      <span class="text-[11px] font-bold text-slate-400 block">승인 건수 · 총 금액</span>
-      <div class="text-base sm:text-lg font-black text-slate-900 mt-0.5">${model.kpi.totalAmount.toLocaleString()}원</div>
-      <span class="text-[11px] font-bold text-slate-500">유효 ${model.validCount}건${model.cancelCount ? ` (취소 ${model.cancelCount}건 제외)` : ''}</span>
-    </div>
-    <div onclick="setAttPivotView('summary')" class="bg-white rounded-2xl p-3.5 border border-indigo-200 bg-indigo-50/30 shadow-2xs cursor-pointer hover:bg-indigo-50 transition-all">
-      <span class="text-[11px] font-bold text-indigo-600 block">평균 월간이용율</span>
-      <div class="text-base sm:text-lg font-black text-indigo-800 mt-0.5">${avgRate}%</div>
-      <span class="text-[11px] font-bold text-indigo-500">${fmtHours(model.kpi.totalHours)} / ${totalQuotaSum}h (80% 예측 보기)</span>
-    </div>
-    <div onclick="setAttStatusFilter(attStatusFilter === 'issue' ? 'all' : 'issue')" class="bg-white rounded-2xl p-3.5 border ${attStatusFilter === 'issue' ? 'border-amber-500 ring-2 ring-amber-200' : 'border-amber-200'} bg-amber-50/30 shadow-2xs cursor-pointer hover:bg-amber-50 transition-all">
-      <span class="text-[11px] font-bold text-amber-700 block">지각 / 조퇴 (기준미달)</span>
-      <div class="text-base sm:text-lg font-black text-amber-800 mt-0.5">${model.kpi.totalShortCount}건</div>
-      <span class="text-[11px] font-bold text-amber-600">클릭하여 필터</span>
-    </div>
-    <div onclick="setAttStatusFilter(attStatusFilter === 'issue' ? 'all' : 'issue')" class="bg-white rounded-2xl p-3.5 border ${attStatusFilter === 'issue' ? 'border-rose-500 ring-2 ring-rose-200' : 'border-rose-200'} bg-rose-50/30 shadow-2xs cursor-pointer hover:bg-rose-50 transition-all">
-      <span class="text-[11px] font-bold text-rose-700 block">결석 (결제 없음)</span>
-      <div class="text-base sm:text-lg font-black text-rose-700 mt-0.5">${model.kpi.totalAbsentCount}건</div>
-      <span class="text-[11px] font-bold text-rose-500">클릭하여 필터</span>
-    </div>
-    <div onclick="setAttStatusFilter(attStatusFilter === 'sub' ? 'all' : 'sub')" class="bg-white rounded-2xl p-3.5 border ${attStatusFilter === 'sub' ? 'border-purple-500 ring-2 ring-purple-200' : 'border-purple-200'} bg-purple-50/30 shadow-2xs cursor-pointer hover:bg-purple-50 transition-all">
-      <span class="text-[11px] font-bold text-purple-700 block">대체투입 · 소급결제</span>
-      <div class="text-base sm:text-lg font-black text-purple-800 mt-0.5">대체 ${model.kpi.totalSubCount} · 소급 ${model.kpi.totalRetroCount}</div>
-      <span class="text-[11px] font-bold text-purple-600">클릭하여 대체 필터</span>
-    </div>
-  `;
 
   const opts = {
     showNormal: document.getElementById('attChkNormal')?.checked ?? true,
