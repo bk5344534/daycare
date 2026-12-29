@@ -60,10 +60,118 @@ function getLockedPlanDay(dateStr) {
   return activityPlans?.[ym]?.dates?.[dateStr] || null;
 }
 
+// 📌 매월 1일~말일 평일 중 미배정 이용인/제공인력이 남아있는 슬롯 검증
+function findUnassignedSlotsInMonth(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  const lastDay = new Date(y, m, 0).getDate();
+  const issues = [];
+
+  for (let d = 1; d <= lastDay; d++) {
+    const dt = new Date(y, m - 1, d);
+    const dow = dt.getDay();
+    if (dow === 0 || dow === 6) continue;
+
+    const dateStr = `${ym}-${String(d).padStart(2, '0')}`;
+    const dayName = DAY_NAMES[dow - 1];
+    const offset = calcHolidayWeekOffset(dateStr);
+    const dayIdx = dow - 1;
+    initScheduleForWeek(offset);
+    const dayData = weeklySchedules[offset]?.[dayIdx];
+    if (!dayData || dayData.isOffDay) continue;
+
+    const activeUsersToday = getActiveUsersOnDate(dateStr);
+
+    TIME_SLOTS.forEach((slot, slotIdx) => {
+      if (slot.key === '점심') return; // 전원 자동 '점심식사, 휴식'
+      const slotData = dayData.slots?.[slotIdx];
+      if (!slotData) return;
+
+      if (slot.key === '등원' || slot.key === '하원') {
+        const attendingUsersToday = activeUsersToday.filter(u => isUserAttendingSlot(u, dayName, slot.key, dateStr));
+        if (attendingUsersToday.length === 0) return;
+
+        const assignedUserSet = new Set();
+        if (slot.key === '등원') {
+          attendingUsersToday.forEach(u => {
+            if (isUserTransportEnabled(u)) assignedUserSet.add(u.name);
+          });
+        }
+        (slotData.groups || []).forEach((g, gIdx) => {
+          if (slot.key === '등원' && gIdx === 0) return;
+          (g.customUserNames || []).forEach(uName => {
+            if (attendingUsersToday.some(u => u.name === uName)) assignedUserSet.add(uName);
+          });
+        });
+
+        const missingUsers = attendingUsersToday
+          .filter(u => !assignedUserSet.has(u.name))
+          .map(u => u.name);
+        if (missingUsers.length > 0) {
+          issues.push(`${m}/${String(d).padStart(2, '0')}(${dayName}) ${slot.shortName}: ${missingUsers.join(', ')}`);
+        }
+        return;
+      }
+
+      // 메인 프로그램 슬롯 (오전 / 오후1 / 오후2)
+      const attendingUserSet = new Set();
+      staff.forEach(st => {
+        if (st.role === '전담인력') return;
+        if (st.resignDate && st.resignDate <= dateStr) return;
+        if (isStaffOnVacationOnDate(st.name, dateStr)) return;
+        getStaffMatchedUsersForMonth(st, ym).forEach(uName => {
+          const uObj = users.find(x => x.name === uName);
+          if (uObj && isUserAttendingSlot(uObj, dayName, slot.key, dateStr)) {
+            attendingUserSet.add(uName);
+          }
+        });
+      });
+      if (attendingUserSet.size === 0) return;
+
+      const assignedUserSet = new Set();
+      (slotData.groups || []).forEach(group => {
+        (group.matchedStaffNames || []).forEach(sName => {
+          const isSeparated = (group.separatedStaffNames || []).includes(sName);
+          const st = staff.find(x => x.name === sName);
+          const rawUsers = st ? getStaffMatchedUsersForMonth(st, ym) : [];
+          rawUsers.forEach(uName => {
+            const uObj = users.find(x => x.name === uName);
+            if (!uObj || !isUserAttendingSlot(uObj, dayName, slot.key, dateStr)) return;
+            if (isSeparated && !(group.customUserNames || []).includes(uName)) return;
+            assignedUserSet.add(uName);
+          });
+        });
+        (group.customUserNames || []).forEach(uName => {
+          const uObj = users.find(x => x.name === uName);
+          if (uObj && isUserAttendingSlot(uObj, dayName, slot.key, dateStr)) {
+            assignedUserSet.add(uName);
+          }
+        });
+      });
+
+      const missingUsers = Array.from(attendingUserSet).filter(uName => !assignedUserSet.has(uName));
+      if (missingUsers.length > 0) {
+        issues.push(`${m}/${String(d).padStart(2, '0')}(${dayName}) ${slot.shortName}: ${missingUsers.join(', ')}`);
+      }
+    });
+  }
+
+  return issues;
+}
+
 // 📌 월초(또는 수시) 현재 주간일정(weeklySchedules)을 해당 월 '확정 계획(activityPlans[ym])'으로 스냅샷 저장
 async function confirmMonthlyActivityPlan() {
   const ym = getCurrentProgramMonthYM();
   const [y, m] = ym.split('-').map(Number);
+
+  // 1일~말일 모든 이용인 배정 완료 여부 검증
+  const unassignedIssues = findUnassignedSlotsInMonth(ym);
+  if (unassignedIssues.length > 0) {
+    const preview = unassignedIssues.slice(0, 10).map(s => `• ${s}`).join('\n');
+    const more = unassignedIssues.length > 10 ? `\n...외 ${unassignedIssues.length - 10}건` : '';
+    alert(`${y}년 ${m}월 실제 일정에 미배정된 이용인이 있어 계획 확정을 실행할 수 없습니다.\n\n[미배정 내역 - 총 ${unassignedIssues.length}건]\n${preview}${more}\n\n1일부터 말일까지 모든 이용인 배정을 완료한 후 다시 시도해 주세요.`);
+    return;
+  }
+
   const existing = activityPlans?.[ym];
 
   const msg = existing
@@ -179,11 +287,19 @@ function getActiveUsersOnDate(dateStr) {
 }
 
 // 📌 점심시간(12~13) 내부/외부 1클릭 전환
-function setLunchLocType(slotIdx, locType) {
+async function setLunchLocType(slotIdx, locType) {
   const weekInfo = getWeekInfo(currentWeekOffset);
   const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
   const dayData = getEditableDayData(currentDateStr, currentWeekOffset, currentDayIdx);
   if (!dayData?.slots?.[slotIdx]?.groups?.[0]) return;
+
+  if (programEditMode === 'plan') {
+    const ok = typeof showCustomConfirm === 'function'
+      ? await showCustomConfirm('확정계획을 수정하시겠습니까?')
+      : confirm('확정계획을 수정하시겠습니까?');
+    if (!ok) return;
+  }
+
   dayData.slots[slotIdx].groups[0].name = '점심식사, 휴식';
   dayData.slots[slotIdx].groups[0].locType = locType === '외부' ? '외부' : '내부';
   saveAll();
@@ -1296,8 +1412,15 @@ function toggleModalIndividualUser(uName) {
 }
 
 // 📌 4-15. 수정된 그룹 프로그램 정보 및 배정 데이터 저장
-function saveGroupModal() {
+async function saveGroupModal() {
   if (editingSlotIdx === null || editingGroupIdx === null) return;
+
+  if (programEditMode === 'plan') {
+    const ok = typeof showCustomConfirm === 'function'
+      ? await showCustomConfirm('확정계획을 수정하시겠습니까?')
+      : confirm('확정계획을 수정하시겠습니까?');
+    if (!ok) return;
+  }
 
   const weekInfo = getWeekInfo(currentWeekOffset);
   const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
