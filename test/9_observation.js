@@ -116,12 +116,20 @@ function renderObsMissingBar() {
 
   const ym = obsDateStr.substring(0, 7);
   const [y, m] = ym.split('-').map(Number);
-  const todayStr = getDefaultObsDateStr();
-  const limitDate = todayStr.startsWith(ym) ? todayStr : `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
-  if (todayStr < `${ym}-01`) {
+
+  // 바우처 데이터가 존재하는 마지막 날짜까지만 미작성 검사
+  const monthVouchers = (typeof attendanceRecords !== 'undefined' && Array.isArray(attendanceRecords?.[ym]))
+    ? attendanceRecords[ym].filter(r => !r.isCancel)
+    : [];
+  let maxUploadedDate = '';
+  monthVouchers.forEach(r => {
+    if (r.date && r.date > maxUploadedDate) maxUploadedDate = r.date;
+  });
+  if (!maxUploadedDate) {
     bar.classList.add('hidden');
     return;
   }
+  const limitDate = maxUploadedDate;
 
   const stObj = (staff || []).find(s => s.name === obsSelectedStaff);
   const matchedUsers = stObj && typeof getStaffMatchedUsersForMonth === 'function'
