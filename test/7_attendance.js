@@ -1711,6 +1711,44 @@ function formatAllowableAbsentDuration(hours, vInfo) {
   return `${days}일 ${fmtHours(rem)}시간`;
 }
 
+// 📌 월간이용율 정렬 상태 및 토글
+let attSummarySortKey = '';
+let attSummarySortDir = 'asc'; // 'asc' | 'desc'
+
+function toggleAttSummarySort(key) {
+  if (attSummarySortKey === key) {
+    attSummarySortDir = attSummarySortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    attSummarySortKey = key;
+    attSummarySortDir = 'asc';
+  }
+  renderAttendanceSection();
+}
+
+function getAttSummarySortValue(s, key) {
+  switch (key) {
+    case 'userName': return s.userName || '';
+    case 'voucher': return Number(s.vInfo?.monthlyLimit || 0);
+    case 'stdDaily': return Number(s.vInfo?.baseDaily || 0);
+    case 'assignedStaff': return s.assignedStaff || '';
+    case 'attendDays': return Number(s.attendDays || 0);
+    case 'normal': return Number(s.normal || 0);
+    case 'transport': return Number(s.transport || 0);
+    case 'actualHours': return Number(s.actualHours || 0);
+    case 'remExpectedHours': return Number(s.remExpectedHours || 0);
+    case 'projectedRate': return Number(s.projectedRate || 0);
+    case 'allowableAbsentHours': return s.canReach80 ? Number(s.allowableAbsentHours || 0) : -Number(s.shortfallTo80 || 0);
+    default: return '';
+  }
+}
+
+function attSummarySortIcon(key) {
+  if (attSummarySortKey !== key) return '<span class="ml-0.5 text-[10px] text-slate-300">↕</span>';
+  return attSummarySortDir === 'asc'
+    ? '<span class="ml-0.5 text-[10px] text-blue-600">▲</span>'
+    : '<span class="ml-0.5 text-[10px] text-blue-600">▼</span>';
+}
+
 // 📌 [VIEW 4] 월간이용율 (80% 인정결제 충족 예측 & 앞으로 결석 가능 시간 확인표)
 function renderMonthlyUsageRateTableHTML(model, opts) {
   const rows = model.userNames
@@ -1726,6 +1764,21 @@ function renderMonthlyUsageRateTableHTML(model, opts) {
       if (opts.filter === 'retro') return s.retroCount > 0;
       return true;
     });
+
+  if (attSummarySortKey) {
+    const dir = attSummarySortDir === 'asc' ? 1 : -1;
+    rows.sort((a, b) => {
+      const va = getAttSummarySortValue(a, attSummarySortKey);
+      const vb = getAttSummarySortValue(b, attSummarySortKey);
+      if (typeof va === 'number' && typeof vb === 'number') {
+        if (va !== vb) return (va - vb) * dir;
+      } else {
+        const cmp = String(va).localeCompare(String(vb), 'ko-KR');
+        if (cmp !== 0) return cmp * dir;
+      }
+      return (a.userName || '').localeCompare(b.userName || '', 'ko-KR');
+    });
+  }
 
   if (rows.length === 0) {
     return `<div class="p-8 text-center text-slate-400 font-bold">조건에 해당하는 이용인이 없습니다.</div>`;
@@ -1743,25 +1796,25 @@ function renderMonthlyUsageRateTableHTML(model, opts) {
     </div>
     <div class="overflow-x-auto">
       <table class="w-full text-xs sm:text-sm border-collapse text-center whitespace-nowrap">
-        <thead class="bg-slate-50 text-slate-700 font-black border-b border-slate-200">
+        <thead class="bg-slate-50 text-slate-700 font-black border-b border-slate-200 select-none">
           <tr>
-            <th class="p-3 text-left">이용인</th>
-            <th class="p-3">바우처 구분 (80%기준)</th>
-            <th class="p-3">이달 기준시간</th>
-            <th class="p-3">담당교사</th>
-            <th class="p-3">출석 / 조퇴·지각 / 결석</th>
-            <th class="p-3">정상</th>
-            <th class="p-3">송영</th>
-            <th class="p-3 text-blue-700">현재 이용 (이용률)</th>
-            <th class="p-3">남은 예정시간</th>
-            <th class="p-3 min-w-[190px] bg-indigo-50/60 text-indigo-900">정상 이용 시 예상 이용률</th>
-            <th class="p-3 bg-emerald-50/60 text-emerald-900">앞으로 결석 가능 시간</th>
+            <th onclick="toggleAttSummarySort('userName')" class="p-3 text-left cursor-pointer hover:bg-slate-100">이용인${attSummarySortIcon('userName')}</th>
+            <th onclick="toggleAttSummarySort('voucher')" class="p-3 cursor-pointer hover:bg-slate-100">바우처 구분 (80%기준)${attSummarySortIcon('voucher')}</th>
+            <th onclick="toggleAttSummarySort('stdDaily')" class="p-3 cursor-pointer hover:bg-slate-100">이달 기준시간${attSummarySortIcon('stdDaily')}</th>
+            <th onclick="toggleAttSummarySort('assignedStaff')" class="p-3 cursor-pointer hover:bg-slate-100">담당교사${attSummarySortIcon('assignedStaff')}</th>
+            <th onclick="toggleAttSummarySort('attendDays')" class="p-3 cursor-pointer hover:bg-slate-100">출석 / 조퇴·지각 / 결석${attSummarySortIcon('attendDays')}</th>
+            <th onclick="toggleAttSummarySort('normal')" class="p-3 cursor-pointer hover:bg-slate-100">정상${attSummarySortIcon('normal')}</th>
+            <th onclick="toggleAttSummarySort('transport')" class="p-3 cursor-pointer hover:bg-slate-100">송영${attSummarySortIcon('transport')}</th>
+            <th onclick="toggleAttSummarySort('actualHours')" class="p-3 text-blue-700 cursor-pointer hover:bg-slate-100">현재 이용 (이용률)${attSummarySortIcon('actualHours')}</th>
+            <th onclick="toggleAttSummarySort('remExpectedHours')" class="p-3 cursor-pointer hover:bg-slate-100">남은 예정시간${attSummarySortIcon('remExpectedHours')}</th>
+            <th onclick="toggleAttSummarySort('projectedRate')" class="p-3 min-w-[190px] bg-indigo-50/60 text-indigo-900 cursor-pointer hover:bg-indigo-100/70">정상 이용 시 예상 이용률${attSummarySortIcon('projectedRate')}</th>
+            <th onclick="toggleAttSummarySort('allowableAbsentHours')" class="p-3 bg-emerald-50/60 text-emerald-900 cursor-pointer hover:bg-emerald-100/70">앞으로 결석 가능 시간${attSummarySortIcon('allowableAbsentHours')}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100 font-bold">
           ${rows.map(s => {
             const barWidth = Math.min(100, Math.max(0, s.projectedRate));
-            const barColor = s.canReach80 ? (s.projectedRate >= 90 ? 'bg-emerald-600' : 'bg-blue-600') : 'bg-rose-600';
+            const barColor = s.canReach80 ? 'bg-emerald-600' : 'bg-rose-600';
 
             const absentLabel = formatAllowableAbsentDuration(s.allowableAbsentHours, s.vInfo);
             let absentAllowBadge = '';
