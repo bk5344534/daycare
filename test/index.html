@@ -523,22 +523,6 @@
                   </div>
                   <div id="attStaffPickerList" class="flex flex-wrap gap-1.5"></div>
                 </div>
-
-                <!-- 상태 필터 버튼 및 검색창 -->
-                <div class="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5 pt-2 border-t border-slate-100">
-                  <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">
-                    <span class="text-slate-400 font-black mr-1">필터:</span>
-                    <button id="attFilter-all" onclick="setAttStatusFilter('all')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-black">전체</button>
-                    <button id="attFilter-issue" onclick="setAttStatusFilter('issue')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">결석·지각/조퇴</button>
-                    <button id="attFilter-sub" onclick="setAttStatusFilter('sub')" class="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 hover:bg-purple-100">대체투입</button>
-                    <button id="attFilter-retro" onclick="setAttStatusFilter('retro')" class="px-3 py-1.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100">소급결제</button>
-                  </div>
-
-                  <div class="relative w-full sm:w-64">
-                    <input type="text" id="attSearchInput" oninput="renderAttendanceSection()" placeholder="이용인 / 제공인력 검색..." class="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-xl outline-none focus:border-blue-600 font-bold">
-                    <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-slate-400 text-xs"></i>
-                  </div>
-                </div>
               </div>
 
               <!-- 4. 피벗 테이블 렌더링 영역 -->
