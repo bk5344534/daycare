@@ -319,37 +319,14 @@ function buildUserMonthlyReportData(year, month, uName) {
     const isAbsentDay = !isWeekend && !isOff && dayPlannedHours > 0 && !!maxUploadedDate && dateStr <= maxUploadedDate && voucherActualTotal <= 0;
     const isShortDay = !isWeekend && !isOff && dayPlannedHours > 0 && voucherActualTotal > 0 && (voucherActualTotal + 0.001 < dayPlannedHours);
 
-    // 지각/조퇴 시각 범위 계산 (정상 바우처 승인 시작/종료 시각 기준)
-    let actualStartMin = null;
-    let actualEndMin = null;
-    let shortTagLabel = '';
-    if (isShortDay) {
-      const timeSource = nonRecognizedVouchers.filter(r => r.cat === '정상' && r.startTime && r.endTime);
-      const list = timeSource.length > 0 ? timeSource : nonRecognizedVouchers.filter(r => r.startTime && r.endTime);
-      list.forEach(r => {
-        const sMin = parseTimeStrToMinutes(r.startTime);
-        const eMin = parseTimeStrToMinutes(r.endTime);
-        if (sMin !== null && (actualStartMin === null || sMin < actualStartMin)) actualStartMin = sMin;
-        if (eMin !== null && (actualEndMin === null || eMin > actualEndMin)) actualEndMin = eMin;
-      });
-
-      const diffHours = Math.round((dayPlannedHours - voucherActualTotal) * 100) / 100;
-      if (actualStartMin !== null && actualEndMin !== null && planStartMin !== null && planEndMin !== null) {
-        const lateMin = Math.max(0, actualStartMin - planStartMin);
-        const earlyMin = Math.max(0, planEndMin - actualEndMin);
-        if (lateMin > 0 && earlyMin > 0) {
-          shortTagLabel = `${fmtShortHours(lateMin / 60)}시간지각/${fmtShortHours(earlyMin / 60)}시간조퇴`;
-        } else if (lateMin > 0) {
-          shortTagLabel = `${fmtShortHours(lateMin / 60)}시간지각`;
-        } else if (earlyMin > 0) {
-          shortTagLabel = `${fmtShortHours(earlyMin / 60)}시간조퇴`;
-        } else {
-          shortTagLabel = `${fmtShortHours(diffHours)}시간조퇴`;
-        }
-      } else {
-        shortTagLabel = `${fmtShortHours(diffHours)}시간조퇴`;
-      }
-    }
+    // 30분(0.5시간) 단위 반올림 및 지각/조퇴 구분(라디오 선택값 기준, 미선택 시 조퇴 기본)
+    const savedNoteObj = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[`${dateStr}__${uName}`]) || null;
+    const shortType = savedNoteObj?.type === 'late' ? 'late' : 'early'; // 'late'(지각) | 'early'(조퇴)
+    const usedHoursHalf = Math.round(voucherActualTotal * 2) / 2;
+    const diffHoursHalf = Math.round(Math.max(0, dayPlannedHours - usedHoursHalf) * 2) / 2;
+    const shortTagLabel = isShortDay
+      ? `${fmtShortHours(diffHoursHalf)}시간${shortType === 'late' ? '지각' : '조퇴'}`
+      : '';
 
     if (isAbsentDay) {
       notesParts.push(noteSaved ? `결석(${noteSaved})` : '결석');
@@ -373,7 +350,7 @@ function buildUserMonthlyReportData(year, month, uName) {
     if (!isWeekend && !isOff) {
       TIME_SLOTS.forEach((slot, sIdx) => {
         const p = planSlots[sIdx];
-        let a = actualSlots[sIdx];
+        const a = actualSlots[sIdx];
         if (!p && !a) return;
 
         if (p && p.name) {
@@ -381,34 +358,78 @@ function buildUserMonthlyReportData(year, month, uName) {
           if (!firstUseDateStr) firstUseDateStr = `${year}년 ${month}월 ${d}일`;
         }
 
-        // 결석일: 계획은 그대로 표시, 실제 기록은 모두 공란 처리
-        if (isAbsentDay) {
-          a = null;
-        } else if (isShortDay) {
-          // 지각/조퇴일: 바우처 승인 시각 [actualStartMin, actualEndMin]에 겹치는 구간만 실제 기록
-          const baseActual = a || (p ? { ...p } : null);
-          if (baseActual && baseActual.name && actualStartMin !== null && actualEndMin !== null) {
-            const sMin = parseTimeStrToMinutes(baseActual.start);
-            const eMin = parseTimeStrToMinutes(baseActual.end);
-            if (sMin !== null && eMin !== null) {
-              const ovStart = Math.max(sMin, actualStartMin);
-              const ovEnd = Math.min(eMin, actualEndMin);
-              if (ovEnd <= ovStart) {
-                a = null;
-              } else {
-                a = {
-                  ...baseActual,
-                  start: formatMinutesToTimeStr(ovStart),
-                  end: formatMinutesToTimeStr(ovEnd),
-                  hours: Math.round(((ovEnd - ovStart) / 60) * 100) / 100
-                };
-              }
+        rows.push({
+          plan: p,
+          actual: isAbsentDay ? null : a
+        });
+      });
+
+      // 지각/조퇴일: 바우처 승인시각 대신 지각(뒤에서 N시간 유지) / 조퇴(앞에서 N시간 유지) 기준으로 30분 단위 절단
+      if (isShortDay) {
+        let remainMin = Math.round(usedHoursHalf * 60);
+        if (shortType === 'late') {
+          // 지각: 앞에서부터 빠지고 뒤에서 usedHoursHalf만큼 이용 (예: 9~17 중 3h 이용 -> 14:00~17:00)
+          for (let i = rows.length - 1; i >= 0; i--) {
+            const base = rows[i].actual || (rows[i].plan ? { ...rows[i].plan } : null);
+            if (!base || !base.name || remainMin <= 0) {
+              rows[i].actual = null;
+              continue;
             }
-          } else {
-            a = null;
+            const sMin = parseTimeStrToMinutes(base.start);
+            const eMin = parseTimeStrToMinutes(base.end);
+            if (sMin === null || eMin === null || eMin <= sMin) {
+              rows[i].actual = null;
+              continue;
+            }
+            const dur = eMin - sMin;
+            if (dur <= remainMin) {
+              rows[i].actual = { ...base, hours: Math.round((dur / 60) * 2) / 2 };
+              remainMin -= dur;
+            } else {
+              rows[i].actual = {
+                ...base,
+                start: formatMinutesToTimeStr(eMin - remainMin),
+                end: formatMinutesToTimeStr(eMin),
+                hours: Math.round((remainMin / 60) * 2) / 2
+              };
+              remainMin = 0;
+            }
+          }
+        } else {
+          // 조퇴: 뒤에서부터 빠지고 앞에서 usedHoursHalf만큼 이용 (예: 9~17 중 3h 이용 -> 9:00~12:00)
+          for (let i = 0; i < rows.length; i++) {
+            const base = rows[i].actual || (rows[i].plan ? { ...rows[i].plan } : null);
+            if (!base || !base.name || remainMin <= 0) {
+              rows[i].actual = null;
+              continue;
+            }
+            const sMin = parseTimeStrToMinutes(base.start);
+            const eMin = parseTimeStrToMinutes(base.end);
+            if (sMin === null || eMin === null || eMin <= sMin) {
+              rows[i].actual = null;
+              continue;
+            }
+            const dur = eMin - sMin;
+            if (dur <= remainMin) {
+              rows[i].actual = { ...base, hours: Math.round((dur / 60) * 2) / 2 };
+              remainMin -= dur;
+            } else {
+              rows[i].actual = {
+                ...base,
+                start: formatMinutesToTimeStr(sMin),
+                end: formatMinutesToTimeStr(sMin + remainMin),
+                hours: Math.round((remainMin / 60) * 2) / 2
+              };
+              remainMin = 0;
+            }
           }
         }
+      }
 
+      // 일별 내부/외부/협력/송영 시간 집계 및 프로그램 변경 특이사항 기재
+      rows.forEach((row) => {
+        const p = row.plan;
+        const a = row.actual;
         const effectiveActual = isAbsentDay ? null : (isShortDay ? a : (a || (p ? { ...p } : null)));
         if (effectiveActual && effectiveActual.name) {
           if (effectiveActual.locType === '송영') slotTransport += effectiveActual.hours;
@@ -416,21 +437,15 @@ function buildUserMonthlyReportData(year, month, uName) {
           else if (effectiveActual.locType === '협력') dayCoop += effectiveActual.hours;
           else dayInternal += effectiveActual.hours;
         }
-
         if (!isAbsentDay && hasLockedPlan && p && a && (p.name !== a.name || p.locType !== a.locType)) {
           const reasonSuffix = a.changeReason ? `, ${a.changeReason}` : '';
-          notesParts.push(`${slot.shortName} 변경(${p.name || '미입력'}→${a.name || '미입력'}${reasonSuffix})`);
+          notesParts.push(`변경(${p.name || '미입력'}→${a.name || '미입력'}${reasonSuffix})`);
         }
-
-        rows.push({
-          plan: p,
-          actual: a
-        });
       });
     }
 
-    // 바우처 승인 데이터가 있으면 바우처 송영시간을 우선, 결석일은 0, 미업로드 일자는 일정의 송영시간을 반영
-    const dayTransport = isAbsentDay ? 0 : (dayVouchers.length > 0 ? voucherTransport : slotTransport);
+    // 바우처 승인 데이터가 있으면 바우처 송영시간을 우선, 결석일은 0, 지각/조퇴일은 절단된 송영시간, 미업로드 일자는 일정 송영시간
+    const dayTransport = isAbsentDay ? 0 : (isShortDay ? slotTransport : (dayVouchers.length > 0 ? voucherTransport : slotTransport));
 
     totalInternal += dayInternal;
     totalExternal += dayExternal;

@@ -1995,21 +1995,37 @@ function openAttendanceDetailModal(dateStr, userName, staffName) {
   let noteEditorHtml = '';
   if (userName && isIssueDay) {
     const noteKey = `${dateStr}__${userName}`;
-    const savedReason = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[noteKey]?.reason) || '';
+    const savedNoteObj = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[noteKey]) || null;
+    const savedReason = savedNoteObj?.reason || '';
+    const savedType = savedNoteObj?.type === 'late' ? 'late' : 'early';
     const safeReason = String(savedReason).replace(/"/g, '&quot;');
-    const issueLabel = userDayCell.status === 'absent' ? '결석 사유' : `지각·조퇴 사유 (${fmtHours(userDayCell.diffHours)}h)`;
+    const isShort = userDayCell.status === 'short';
+    const issueLabel = isShort ? `지각·조퇴 사유 (${fmtHours(userDayCell.diffHours)}h)` : '결석 사유';
     const presets = ['개인 사정', '병원 진료', '컨디션 난조', '가정 행사', '교통 사정', '학교/기관 일정'];
+    const typeRadioHtml = isShort ? `
+      <div class="flex items-center gap-2 bg-white px-2.5 py-1 rounded-lg border border-amber-300 text-xs font-black">
+        <label class="flex items-center gap-1 cursor-pointer text-amber-900">
+          <input type="radio" name="attDetailNoteType" value="late" ${savedType === 'late' ? 'checked' : ''} class="w-3.5 h-3.5 accent-amber-600"> 지각
+        </label>
+        <label class="flex items-center gap-1 cursor-pointer text-amber-900">
+          <input type="radio" name="attDetailNoteType" value="early" ${savedType !== 'late' ? 'checked' : ''} class="w-3.5 h-3.5 accent-amber-600"> 조퇴
+        </label>
+      </div>
+    ` : '';
     noteEditorHtml = `
       <div class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2 mb-3">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-black text-amber-900"><i class="fa-solid fa-pen-to-square text-amber-600"></i> 특이사항 / ${issueLabel} (활동기록지 자동 연동)</span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-black text-amber-900"><i class="fa-solid fa-pen-to-square text-amber-600"></i> 특이사항 / ${issueLabel}</span>
+            ${typeRadioHtml}
+          </div>
           ${savedReason ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">저장됨</span>` : ''}
         </div>
         <div class="flex flex-wrap gap-1.5">
           ${presets.map(p => `<button type="button" onclick="applyAttNotePreset('${p}')" class="px-2 py-1 bg-white hover:bg-amber-100 border border-amber-200 rounded-lg text-[11px] font-bold text-amber-900">${p}</button>`).join('')}
         </div>
         <div class="flex gap-2">
-          <input type="text" id="attDetailNoteInput" value="${safeReason}" placeholder="${userDayCell.status === 'absent' ? '예: 병원 진료, 개인 사정 등' : '예: 병원 진료로 조퇴, 늦은 등원 등'}" class="flex-1 px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs font-bold outline-none focus:border-amber-500">
+          <input type="text" id="attDetailNoteInput" value="${safeReason}" placeholder="${isShort ? '예: 병원 진료로 조퇴, 늦은 등원 등' : '예: 병원 진료, 개인 사정 등'}" class="flex-1 px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs font-bold outline-none focus:border-amber-500">
           <button type="button" onclick="saveAttDetailNote('${dateStr}', '${userName}')" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-xl shrink-0">사유 저장</button>
         </div>
       </div>
@@ -2058,20 +2074,23 @@ function saveAttDetailNote(dateStr, userName) {
   const inp = document.getElementById('attDetailNoteInput');
   if (!inp) return;
   const reason = inp.value.trim();
+  const typeRadio = document.querySelector('input[name="attDetailNoteType"]:checked');
+  const noteType = typeRadio ? typeRadio.value : null;
   const key = `${dateStr}__${userName}`;
   if (typeof attendanceNotes === 'undefined' || !attendanceNotes) attendanceNotes = {};
 
-  if (!reason) {
+  if (!reason && !noteType) {
     delete attendanceNotes[key];
   } else {
     attendanceNotes[key] = {
       reason,
+      ...(noteType ? { type: noteType } : {}),
       updatedAt: new Date().toISOString().slice(0, 10)
     };
   }
   saveAll();
   renderAttendanceSection();
-  alert(reason ? '특이사항/사유가 저장되었습니다.' : '특이사항/사유가 삭제되었습니다.');
+  alert((reason || noteType) ? '특이사항/구분이 저장되었습니다.' : '특이사항/사유가 삭제되었습니다.');
   closeAttendanceDetailModal();
 }
 
