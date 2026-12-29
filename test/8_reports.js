@@ -16,7 +16,7 @@ let rptView = 'record'; // 'record'(활동기록지 서식) | 'plan'(활동계�
 let rptUserName = '';
 
 // 📌 특정 날짜/이용인 기준, 지정 dayData(계획 또는 실제)에서 6개 슬롯별 배정 프로그램 추출
-function getUserSlotsFromDayData(dayData, dateStr, dayName, uName, ym) {
+function getUserSlotsFromDayData(dayData, dateStr, dayName, uName, ym, allowExtraOverride = false) {
   const result = TIME_SLOTS.map(() => null);
   if (!dayData || dayData.isOffDay) return result;
 
@@ -25,6 +25,7 @@ function getUserSlotsFromDayData(dayData, dateStr, dayName, uName, ym) {
     : (dayData.slots || []);
 
   const uObj = (users || []).find(x => x.name === uName);
+  let hasExtraAssigned = false;
 
   TIME_SLOTS.forEach((slot, sIdx) => {
     if (slot.isSub && typeof getSubSlotUserAssignment === 'function') {
@@ -42,25 +43,31 @@ function getUserSlotsFromDayData(dayData, dateStr, dayName, uName, ym) {
       return;
     }
 
-    if (uObj && typeof isUserAttendingSlot === 'function' && !isUserAttendingSlot(uObj, dayName, slot.key, dateStr)) {
-      return;
-    }
     const groups = effectiveSlots[sIdx]?.groups || [];
+    const attending = uObj && typeof isUserAttendingSlot === 'function'
+      ? isUserAttendingSlot(uObj, dayName, slot.key, dateStr)
+      : true;
+
     for (const g of groups) {
       let matched = false;
-      for (const stName of (g.matchedStaffNames || [])) {
-        if ((g.separatedStaffNames || []).includes(stName)) continue;
-        const st = (staff || []).find(x => x.name === stName);
-        const rawUsers = st && typeof getStaffMatchedUsersForMonth === 'function'
-          ? getStaffMatchedUsersForMonth(st, ym)
-          : [];
-        if (rawUsers.includes(uName)) {
-          matched = true;
-          break;
+      if (attending) {
+        for (const stName of (g.matchedStaffNames || [])) {
+          if ((g.separatedStaffNames || []).includes(stName)) continue;
+          const st = (staff || []).find(x => x.name === stName);
+          const rawUsers = st && typeof getStaffMatchedUsersForMonth === 'function'
+            ? getStaffMatchedUsersForMonth(st, ym)
+            : [];
+          if (rawUsers.includes(uName)) {
+            matched = true;
+            break;
+          }
         }
       }
       if (!matched && (g.customUserNames || []).includes(uName)) {
-        matched = true;
+        if (attending || allowExtraOverride) {
+          matched = true;
+          if (!attending) hasExtraAssigned = true;
+        }
       }
       if (matched) {
         result[sIdx] = {
@@ -77,8 +84,8 @@ function getUserSlotsFromDayData(dayData, dateStr, dayName, uName, ym) {
     }
   });
 
-  // 기준시간 예외에 따른 계획/실제 슬롯 시간 자동 맞춤
-  if (uObj && typeof getUserMonthlyStdHoursInfo === 'function') {
+  // 기준시간 예외에 따른 계획/실제 슬롯 시간 자동 맞춤 (단, 실제 일정에 추가이용 배정이 있으면 절단하지 않고 그대로 유지)
+  if (!hasExtraAssigned && uObj && typeof getUserMonthlyStdHoursInfo === 'function') {
     const stdInfo = getUserMonthlyStdHoursInfo(uObj, ym);
     const defaultStd = (uObj.hoursType === '09~17') ? 8 : 6;
     const stdHours = Number(stdInfo?.dailyMap?.[dayName] ?? stdInfo?.baseDaily ?? defaultStd);
@@ -338,8 +345,8 @@ function buildUserMonthlyReportData(year, month, uName) {
     const isOff = !!(actualDay?.isOffDay || planDay?.isOffDay);
     const offNote = actualDay?.offNote || planDay?.offNote || '';
 
-    const planSlots = (!isWeekend && !isOff) ? getUserSlotsFromDayData(planDay, dateStr, dayName, uName, ym) : [];
-    const actualSlots = (!isWeekend && !isOff) ? getUserSlotsFromDayData(actualDay, dateStr, dayName, uName, ym) : [];
+    const planSlots = (!isWeekend && !isOff) ? getUserSlotsFromDayData(planDay, dateStr, dayName, uName, ym, false) : [];
+    const actualSlots = (!isWeekend && !isOff) ? getUserSlotsFromDayData(actualDay, dateStr, dayName, uName, ym, true) : [];
 
     // 일별 바우처 집계 및 대체인력 감지
     const dayVouchers = voucherByDate[dateStr] || [];
@@ -374,12 +381,14 @@ function buildUserMonthlyReportData(year, month, uName) {
 
     const isAbsentDay = !isWeekend && !isOff && dayPlannedHours > 0 && !!maxUploadedDate && dateStr <= maxUploadedDate && voucherActualTotal <= 0;
     const isShortDay = !isWeekend && !isOff && dayPlannedHours > 0 && voucherActualTotal > 0 && (voucherActualTotal + 0.001 < dayPlannedHours);
+    const isExtraDay = !isWeekend && !isOff && dayPlannedHours > 0 && voucherActualTotal > dayPlannedHours + 0.001;
 
-    // 30분(0.5시간) 단위 반올림 및 지각/조퇴 구분(라디오 선택값 기준, 미선택 시 조퇴 기본)
+    // 30분(0.5시간) 단위 반올림 및 지각/조퇴/추가이용 구분
     const savedNoteObj = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[`${dateStr}__${uName}`]) || null;
     const shortType = savedNoteObj?.type === 'late' ? 'late' : 'early'; // 'late'(지각) | 'early'(조퇴)
     const usedHoursHalf = Math.round(voucherActualTotal * 2) / 2;
     const diffHoursHalf = Math.round(Math.max(0, dayPlannedHours - usedHoursHalf) * 2) / 2;
+    const extraHoursHalf = Math.round(Math.max(0, usedHoursHalf - dayPlannedHours) * 2) / 2;
     const shortTagLabel = isShortDay
       ? `${fmtShortHours(diffHoursHalf)}시간${shortType === 'late' ? '지각' : '조퇴'}`
       : '';
@@ -388,6 +397,8 @@ function buildUserMonthlyReportData(year, month, uName) {
       notesParts.push(noteSaved ? `결석(${noteSaved})` : '결석');
     } else if (isShortDay) {
       notesParts.push(noteSaved ? `${shortTagLabel}(${noteSaved})` : shortTagLabel);
+    } else if (isExtraDay) {
+      notesParts.push(noteSaved ? `${fmtShortHours(extraHoursHalf)}시간 추가이용(${noteSaved})` : `${fmtShortHours(extraHoursHalf)}시간 추가이용`);
     } else if (noteSaved) {
       notesParts.push(noteSaved);
     }
@@ -545,6 +556,7 @@ function buildUserMonthlyReportData(year, month, uName) {
     verifiedVoucherTotal += d.voucherActualTotal;
     if (Math.abs(d.dayTotal - d.voucherActualTotal) > 0.01) {
       mismatchDays.push({
+        dateStr: d.dateStr,
         shortDate: d.shortDate,
         dayLabel: d.dayLabel,
         sheetH: d.dayTotal,
@@ -623,10 +635,15 @@ function renderActivityReportContent() {
       verifyBar.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> 바우처 결제시간(정상+송영)과 일치 — 집계 기준(${data.maxUploadedDate.slice(5)}까지): 기록지 ${fmtShortHours(data.verifiedSheetTotal)}h = 바우처 ${fmtShortHours(data.verifiedVoucherTotal)}h`;
     } else {
       verifyBar.className = 'no-print mt-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs font-bold shrink-0 space-y-1';
-      const detail = data.mismatchDays.map(m => `• ${m.shortDate}(${m.dayLabel}) 기록지 ${fmtShortHours(m.sheetH)}h ≠ 바우처 ${fmtShortHours(m.voucherH)}h`).join(' &nbsp; ');
+      const detail = data.mismatchDays.map(m => {
+        const extraBtn = m.voucherH > m.sheetH
+          ? ` <button type="button" onclick="jumpToProgramDate('${m.dateStr}')" class="ml-1 px-2 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md text-[10px] font-black">+ 추가이용 등록</button>`
+          : '';
+        return `<span class="inline-flex items-center mr-3">• ${m.shortDate}(${m.dayLabel}) 기록지 ${fmtShortHours(m.sheetH)}h ≠ 바우처 ${fmtShortHours(m.voucherH)}h${extraBtn}</span>`;
+      }).join('');
       verifyBar.innerHTML = `
         <div class="font-black text-rose-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i> 시간 불일치 ${data.mismatchDays.length}건 — 집계 기준(${data.maxUploadedDate.slice(5)}까지): 기록지 ${fmtShortHours(data.verifiedSheetTotal)}h ≠ 바우처 ${fmtShortHours(data.verifiedVoucherTotal)}h</div>
-        <div class="text-[11px] font-bold">${detail}</div>
+        <div class="text-[11px] font-bold flex flex-wrap gap-y-1 mt-0.5">${detail}</div>
       `;
     }
   }

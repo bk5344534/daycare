@@ -587,6 +587,23 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
   return true;
 }
 
+// 📌 활동기록지 검증 바에서 해당 날짜의 프로그램 탭(실제 일정)으로 즉시 이동
+function jumpToProgramDate(dateStr) {
+  if (!dateStr) return;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const dow = dt.getDay();
+  if (dow === 0 || dow === 6) return;
+
+  if (typeof closeActivityRecordModal === 'function') closeActivityRecordModal();
+  programEditMode = 'actual';
+  currentWeekOffset = calcHolidayWeekOffset(dateStr);
+  currentDayIdx = dow - 1;
+  initScheduleForWeek(currentWeekOffset);
+  if (typeof switchMainTab === 'function') switchMainTab('program');
+  renderProgramSchedule();
+}
+
 // 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (분리/개별 배정 및 중복 표기 방어 완벽 반영)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
@@ -944,12 +961,12 @@ function renderProgramSchedule() {
         `;
       });
 
-      // 2. 다른 그룹에서 이탈하여 해당 그룹으로 개별 배정된 이용인 렌더링
+      // 2. 다른 그룹에서 이탈하거나 추가이용으로 개별 배정된 이용인 렌더링
       const standaloneUsers = (group.customUserNames || []).filter(uName => {
         if (groupDisplayedUsersSet.has(uName)) return false;
 
         const uObj = users.find(x => x.name === uName);
-        if (!uObj || !isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr)) return false;
+        if (!uObj || uObj.status === '종료') return false;
         
         return !(group.matchedStaffNames || []).some(sName => {
           const isSeparated = (group.separatedStaffNames || []).includes(sName);
@@ -962,12 +979,14 @@ function renderProgramSchedule() {
       if (standaloneUsers.length > 0) {
         groupUsersCount += standaloneUsers.length;
         standaloneUsers.forEach(uName => {
+          const uObj = users.find(x => x.name === uName);
+          const isExtra = uObj && !isUserAttendingSlot(uObj, dayName, slot.key, currentDateStr);
           assignedGroupsHtml += `
-            <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border border-amber-200/90 mb-1 flex items-center gap-2 shadow-2xs">
-              <i class="fa-regular fa-square-check text-amber-500 font-bold text-xs"></i>
+            <div class="text-base bg-white p-1.5 sm:p-2 rounded-xl border ${isExtra ? 'border-indigo-300' : 'border-amber-200/90'} mb-1 flex items-center gap-2 shadow-2xs">
+              <i class="fa-regular fa-square-check ${isExtra ? 'text-indigo-600' : 'text-amber-500'} font-bold text-xs"></i>
               <div class="flex-1 truncate">
                 <strong class="font-black text-slate-900 text-base sm:text-lg">${uName}</strong> 
-                <span class="text-amber-600 font-bold text-xs sm:text-sm ml-1">(개별배정)</span>
+                <span class="${isExtra ? 'text-indigo-600' : 'text-amber-600'} font-bold text-xs sm:text-sm ml-1">${isExtra ? '(추가이용)' : '(개별배정)'}</span>
               </div>
             </div>
           `;
@@ -1367,6 +1386,35 @@ function renderModalMatchingGroups() {
         </div>
       </div>
     `;
+  }
+
+  // 추가이용 개별 배정 (기본 시간유형 외의 이용인도 실제 일정에서 선택 가능 — 예: 오명준 월/수/금 4h→8h)
+  if (programEditMode === 'actual') {
+    const extraCandidateUsers = getActiveUsersOnDate(currentDateStr).filter(u => {
+      if (isUserAttendingSlot(u, dayName, slotKey, currentDateStr)) return false;
+      if (takenUsersByOtherGroups.has(u.name)) return false;
+      return true;
+    });
+    if (extraCandidateUsers.length > 0) {
+      html += `
+        <div class="mt-3 p-3 bg-indigo-50/60 rounded-xl border border-indigo-200 space-y-2">
+          <div class="text-xs font-black text-indigo-900 border-b border-indigo-200 pb-1">
+            <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i> 추가이용 이용인 배정 (기본 시간표 외 참여)
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            ${extraCandidateUsers.map(u => {
+              const isUserChecked = tempGroupUserNames.includes(u.name);
+              return `
+                <label class="flex items-center gap-2 cursor-pointer text-xs sm:text-sm bg-white p-2 rounded-lg border ${isUserChecked ? 'border-indigo-400 bg-indigo-50/50' : 'border-indigo-200'}">
+                  <input type="checkbox" onchange="toggleModalIndividualUser('${u.name}')" ${isUserChecked ? 'checked' : ''} class="w-3.5 h-3.5 accent-indigo-600">
+                  <span class="text-slate-900 font-black truncate">${u.name}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
   }
 
   container.innerHTML = html;
