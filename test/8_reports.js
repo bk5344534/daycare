@@ -1,0 +1,634 @@
+// =========================================================================
+// [8번 모듈] 활동계획서 및 활동기록지 출력 (Monthly Plan & Record Print)
+// =========================================================================
+// 💡 모듈 역할:
+// 1. 월별 이용인별 [활동계획서 및 활동기록지 (서식)] 미리보기 & A4 인쇄
+// 2. 월별 이용인별 [주간활동서비스 활동계획서 (달력)] 미리보기 & A4 인쇄
+// 3. 확정 계획(activityPlans) vs 실제 일정(weeklySchedules) 비교 및 특이사항 자동 반영
+//    - 제공인력 연차 / 대체인력(OOO) 근무 자동 기재
+//    - 바우처관리 → 제공인력별 보기에서 입력한 결석/조퇴/지각 사유(attendanceNotes) 연동
+//    - 계획과 실제 프로그램명/장소구분 차이 자동 감지
+// =========================================================================
+
+let rptYear = _now.getFullYear();
+let rptMonth = _now.getMonth() + 1;
+let rptView = 'record'; // 'record'(활동기록지 서식) | 'plan'(활동계획서 달력)
+let rptUserName = '';
+
+// 📌 특정 날짜/이용인 기준, 지정 dayData(계획 또는 실제)에서 6개 슬롯별 배정 프로그램 추출
+function getUserSlotsFromDayData(dayData, dateStr, dayName, uName, ym) {
+  const result = TIME_SLOTS.map(() => null);
+  if (!dayData || dayData.isOffDay) return result;
+
+  const effectiveSlots = (dayData.slots && dayData.slots.length === 3)
+    ? [createEmptyProgramSlot(), dayData.slots[0], createEmptyProgramSlot(), dayData.slots[1], dayData.slots[2], createEmptyProgramSlot()]
+    : (dayData.slots || []);
+
+  const uObj = (users || []).find(x => x.name === uName);
+
+  TIME_SLOTS.forEach((slot, sIdx) => {
+    if (uObj && typeof isUserAttendingSlot === 'function' && !isUserAttendingSlot(uObj, dayName, slot.key, dateStr)) {
+      return;
+    }
+    const groups = effectiveSlots[sIdx]?.groups || [];
+    for (const g of groups) {
+      let matched = false;
+      for (const stName of (g.matchedStaffNames || [])) {
+        if ((g.separatedStaffNames || []).includes(stName)) continue;
+        const st = (staff || []).find(x => x.name === stName);
+        const rawUsers = st && typeof getStaffMatchedUsersForMonth === 'function'
+          ? getStaffMatchedUsersForMonth(st, ym)
+          : [];
+        if (rawUsers.includes(uName)) {
+          matched = true;
+          break;
+        }
+      }
+      if (!matched && (g.customUserNames || []).includes(uName)) {
+        matched = true;
+      }
+      if (matched) {
+        result[sIdx] = {
+          start: slot.start,
+          end: slot.end,
+          hours: slot.hours,
+          name: (g.name || '').trim(),
+          locType: g.locType || '내부',
+          isSub: !!slot.isSub
+        };
+        break;
+      }
+    }
+  });
+  return result;
+}
+
+// 📌 특정 날짜의 실제 주간일정(weeklySchedules) dayData 조회
+function getActualDayDataByDate(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const dow = dt.getDay();
+  if (dow === 0 || dow === 6) return null;
+  const offset = calcHolidayWeekOffset(dateStr);
+  if (typeof initScheduleForWeek === 'function' && weeklySchedules[offset]) {
+    initScheduleForWeek(offset);
+  }
+  return weeklySchedules[offset]?.[dow - 1] || null;
+}
+
+// 📌 활동계획서 및 활동기록지 모달 열기
+function openActivityRecordModal(preferredView = 'record', preferredUser = '', preferredYear = null, preferredMonth = null) {
+  rptView = preferredView || 'record';
+  rptYear = preferredYear || ttYear || attYear || _now.getFullYear();
+  rptMonth = preferredMonth || ttMonth || attMonth || (_now.getMonth() + 1);
+  rptUserName = preferredUser || document.getElementById('ttUserSelect')?.value || '';
+
+  populateReportUserSelect(rptUserName);
+  updateReportViewToggleUI();
+  renderActivityReportContent();
+
+  document.getElementById('activityRecordModal')?.classList.remove('hidden');
+}
+
+function closeActivityRecordModal() {
+  document.getElementById('activityRecordModal')?.classList.add('hidden');
+}
+
+function setReportViewMode(mode) {
+  rptView = mode;
+  updateReportViewToggleUI();
+  renderActivityReportContent();
+}
+
+function updateReportViewToggleUI() {
+  const btnRec = document.getElementById('rptViewBtn-record');
+  const btnPlan = document.getElementById('rptViewBtn-plan');
+  if (btnRec) {
+    btnRec.className = rptView === 'record'
+      ? 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-black bg-blue-600 text-white shadow-2xs whitespace-nowrap'
+      : 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap';
+  }
+  if (btnPlan) {
+    btnPlan.className = rptView === 'plan'
+      ? 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-black bg-indigo-600 text-white shadow-2xs whitespace-nowrap'
+      : 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-indigo-700 whitespace-nowrap';
+  }
+}
+
+function changeReportMonth(delta) {
+  rptMonth += delta;
+  if (rptMonth < 1) { rptMonth = 12; rptYear--; }
+  else if (rptMonth > 12) { rptMonth = 1; rptYear++; }
+  const prev = document.getElementById('rptUserSelect')?.value || rptUserName;
+  populateReportUserSelect(prev);
+  renderActivityReportContent();
+}
+
+function onReportUserChange() {
+  rptUserName = document.getElementById('rptUserSelect')?.value || '';
+  renderActivityReportContent();
+}
+
+function populateReportUserSelect(preserveName = '') {
+  const sel = document.getElementById('rptUserSelect');
+  if (!sel) return;
+  const monthFirstDate = new Date(rptYear, rptMonth - 1, 1);
+  const monthLastDate = new Date(rptYear, rptMonth, 0, 23, 59, 59);
+
+  const activeUsers = (users || []).filter(u => {
+    if (u.status === '종료' && !u.endDate) return false;
+    if (u.startDate && new Date(u.startDate) > monthLastDate) return false;
+    if (u.endDate && new Date(u.endDate) < monthFirstDate) return false;
+    const lStart = u.leaveStart || u.leaveInfo?.start;
+    const lEnd = u.leaveEnd || u.leaveInfo?.end;
+    if (lStart && lEnd) {
+      if (new Date(lStart) <= monthFirstDate && new Date(lEnd) >= monthLastDate) return false;
+    } else if (u.status === '휴원' && !lStart) {
+      return false;
+    }
+    return true;
+  }).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+
+  sel.innerHTML = `<option value="">-- 이용인 선택 --</option>` +
+    activeUsers.map(u => `<option value="${u.name}">${u.name}</option>`).join('');
+
+  if (preserveName && activeUsers.some(u => u.name === preserveName)) {
+    sel.value = preserveName;
+    rptUserName = preserveName;
+  } else if (activeUsers.length > 0) {
+    sel.value = activeUsers[0].name;
+    rptUserName = activeUsers[0].name;
+  } else {
+    rptUserName = '';
+  }
+}
+
+function saveReportReductionReason() {
+  const inp = document.getElementById('rptReductionReasonInput');
+  if (!inp || !rptUserName) return;
+  const ym = `${rptYear}-${String(rptMonth).padStart(2, '0')}`;
+  if (!activityPlans || typeof activityPlans !== 'object') activityPlans = {};
+  if (!activityPlans[ym]) activityPlans[ym] = { lockedAt: '', dates: null, reductionReasons: {} };
+  if (!activityPlans[ym].reductionReasons) activityPlans[ym].reductionReasons = {};
+
+  const val = inp.value.trim();
+  if (!val) delete activityPlans[ym].reductionReasons[rptUserName];
+  else activityPlans[ym].reductionReasons[rptUserName] = val;
+
+  saveAll();
+  renderActivityReportContent();
+}
+
+function printActivityReport() {
+  const area = document.getElementById('activityReportPrintArea');
+  if (!area) return;
+  window.print();
+}
+
+// 📌 월간 활동기록지(서식) / 활동계획서(달력) 통합 데이터 빌드
+function buildUserMonthlyReportData(year, month, uName) {
+  const ym = `${year}-${String(month).padStart(2, '0')}`;
+  const lastDay = new Date(year, month, 0).getDate();
+  const uObj = (users || []).find(u => u.name === uName) || null;
+  const vType = typeof getUserBaseVoucherType === 'function' ? getUserBaseVoucherType(uObj) : (uObj?.voucherType || '기본형');
+  const limit = vType === '확장형' ? 176 : 132;
+
+  const assignedStaffObj = (staff || []).find(s =>
+    s.role !== '전담인력' &&
+    typeof getStaffMatchedUsersForMonth === 'function' &&
+    getStaffMatchedUsersForMonth(s, ym).includes(uName)
+  );
+  const assignedStaffName = assignedStaffObj?.name || '';
+
+  const planObj = activityPlans?.[ym] || null;
+  const hasLockedPlan = !!(planObj && planObj.dates);
+  const reductionReason = planObj?.reductionReasons?.[uName] || '';
+
+  // 바우처 승인 데이터 인덱싱
+  const voucherRecords = Array.isArray(attendanceRecords?.[ym])
+    ? attendanceRecords[ym].filter(r => !r.isCancel && r.userName === uName)
+    : [];
+  const voucherByDate = {};
+  const subStaffSet = new Set();
+  voucherRecords.forEach(r => {
+    if (!voucherByDate[r.date]) voucherByDate[r.date] = [];
+    voucherByDate[r.date].push(r);
+    if (assignedStaffName && r.staffName && r.staffName !== assignedStaffName) {
+      subStaffSet.add(r.staffName);
+    }
+  });
+
+  const dayLabels = ['일', '월', '화', '수', '목', '금', '토'];
+  let firstUseDateStr = '';
+  let totalPlanHours = 0;
+  let totalInternal = 0;
+  let totalExternal = 0;
+  let totalCoop = 0;
+  let totalTransport = 0;
+  const days = [];
+
+  for (let d = 1; d <= lastDay; d++) {
+    const dt = new Date(year, month - 1, d);
+    const dow = dt.getDay();
+    const isWeekend = (dow === 0 || dow === 6);
+    const dateStr = `${ym}-${String(d).padStart(2, '0')}`;
+    const dayLabel = dayLabels[dow];
+    const dayName = isWeekend ? '' : DAY_NAMES[dow - 1];
+
+    const actualDay = isWeekend ? null : getActualDayDataByDate(dateStr);
+    const planDay = isWeekend ? null : (hasLockedPlan ? (planObj.dates[dateStr] || null) : actualDay);
+    const isOff = !!(actualDay?.isOffDay || planDay?.isOffDay);
+    const offNote = actualDay?.offNote || planDay?.offNote || '';
+
+    const planSlots = (!isWeekend && !isOff) ? getUserSlotsFromDayData(planDay, dateStr, dayName, uName, ym) : [];
+    const actualSlots = (!isWeekend && !isOff) ? getUserSlotsFromDayData(actualDay, dateStr, dayName, uName, ym) : [];
+
+    // 일별 바우처 집계 및 대체인력 감지
+    const dayVouchers = voucherByDate[dateStr] || [];
+    const dayTransport = dayVouchers.filter(r => r.cat === '송영').reduce((s, r) => s + Number(r.hours || 0), 0);
+    const daySubStaffs = [...new Set(dayVouchers.filter(r => assignedStaffName && r.staffName && r.staffName !== assignedStaffName).map(r => r.staffName))];
+    const providerOnVac = !isWeekend && assignedStaffName && typeof isStaffOnVacationOnDate === 'function'
+      ? isStaffOnVacationOnDate(assignedStaffName, dateStr)
+      : false;
+
+    const noteSaved = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[`${dateStr}__${uName}`]?.reason) || '';
+    const notesParts = [];
+    if (isOff) notesParts.push(offNote || '센터 휴무');
+    if (noteSaved) notesParts.push(noteSaved);
+    if (providerOnVac && daySubStaffs.length > 0) {
+      notesParts.push(`제공인력연차 / 대체인력(${daySubStaffs.join(', ')})근무`);
+    } else if (daySubStaffs.length > 0) {
+      notesParts.push(`대체인력(${daySubStaffs.join(', ')})근무`);
+    } else if (providerOnVac) {
+      notesParts.push('제공인력 연차');
+    }
+
+    let dayInternal = 0, dayExternal = 0, dayCoop = 0;
+    const rows = [];
+
+    if (!isWeekend && !isOff) {
+      TIME_SLOTS.forEach((slot, sIdx) => {
+        const p = planSlots[sIdx];
+        const a = actualSlots[sIdx];
+        if (!p && !a) return;
+
+        if (p && p.name) {
+          totalPlanHours += p.hours;
+          if (!firstUseDateStr) firstUseDateStr = `${year}년 ${month}월 ${d}일`;
+        }
+        const effectiveActual = a || (p ? { ...p } : null);
+        if (effectiveActual && effectiveActual.name) {
+          if (effectiveActual.locType === '외부') dayExternal += effectiveActual.hours;
+          else if (effectiveActual.locType === '협력') dayCoop += effectiveActual.hours;
+          else dayInternal += effectiveActual.hours;
+        }
+
+        if (hasLockedPlan && p && a && (p.name !== a.name || p.locType !== a.locType)) {
+          notesParts.push(`${slot.shortName} 변경(${p.name || '미입력'}→${a.name || '미입력'})`);
+        }
+
+        rows.push({
+          plan: p,
+          actual: a
+        });
+      });
+    }
+
+    totalInternal += dayInternal;
+    totalExternal += dayExternal;
+    totalCoop += dayCoop;
+    totalTransport += dayTransport;
+
+    const providerDisplay = isWeekend || isOff
+      ? ''
+      : (daySubStaffs.length > 0 ? daySubStaffs.join(', ') : assignedStaffName);
+
+    days.push({
+      day: d,
+      dateStr,
+      shortDate: `${month}/${d}`,
+      dayLabel,
+      isWeekend,
+      isOff,
+      providerDisplay,
+      rows,
+      noteText: notesParts.join(' / '),
+      dayInternal,
+      dayExternal,
+      dayCoop,
+      dayTransport,
+      dayTotal: dayInternal + dayExternal + dayCoop + dayTransport
+    });
+  }
+
+  const grandTotal = totalInternal + totalExternal + totalCoop + totalTransport;
+  return {
+    year, month, ym, lastDay, uName, vType, limit,
+    assignedStaffName,
+    subStaffList: Array.from(subStaffSet),
+    hasLockedPlan,
+    lockedAt: planObj?.lockedAt || '',
+    reductionReason,
+    firstUseDateStr: firstUseDateStr || `${year}년 ${month}월 1일`,
+    totalPlanHours,
+    totalInternal,
+    totalExternal,
+    totalCoop,
+    totalTransport,
+    grandTotal,
+    pctInternal: limit > 0 ? ((totalInternal / limit) * 100).toFixed(1) : '0.0',
+    pctExternal: limit > 0 ? ((totalExternal / limit) * 100).toFixed(1) : '0.0',
+    pctCoop: limit > 0 ? ((totalCoop / limit) * 100).toFixed(1) : '0.0',
+    pctTransport: limit > 0 ? ((totalTransport / limit) * 100).toFixed(1) : '0.0',
+    pctGrand: limit > 0 ? ((grandTotal / limit) * 100).toFixed(1) : '0.0',
+    days
+  };
+}
+
+// 📌 미리보기 영역 렌더링
+function renderActivityReportContent() {
+  const titleEl = document.getElementById('rptMonthTitle');
+  if (titleEl) titleEl.innerText = `${rptYear}년 ${rptMonth}월`;
+
+  const container = document.getElementById('activityReportPrintArea');
+  if (!container) return;
+
+  if (!rptUserName) {
+    container.innerHTML = `<div class="py-16 text-center text-slate-400 font-bold text-sm">상단에서 출력할 이용인을 선택해 주세요.</div>`;
+    return;
+  }
+
+  const data = buildUserMonthlyReportData(rptYear, rptMonth, rptUserName);
+
+  const badgeEl = document.getElementById('rptPlanStatusBadge');
+  if (badgeEl) {
+    if (data.hasLockedPlan) {
+      badgeEl.className = 'text-[11px] font-black px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap';
+      badgeEl.innerHTML = `<i class="fa-solid fa-lock"></i> 확정계획 기반 (${data.lockedAt.slice(0, 10)})`;
+    } else {
+      badgeEl.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap';
+      badgeEl.innerHTML = `<i class="fa-regular fa-clock"></i> 계획 미확정 (현재 일정 기준)`;
+    }
+  }
+
+  const redInp = document.getElementById('rptReductionReasonInput');
+  if (redInp) redInp.value = data.reductionReason || '';
+
+  if (rptView === 'plan') {
+    container.innerHTML = renderMonthlyPlanPrintHTML(data);
+  } else {
+    container.innerHTML = renderActivityRecordSheetHTML(data);
+  }
+}
+
+// 📌 [양식 1] 주간활동서비스 활동계획서 및 활동기록지 (서식)
+function renderActivityRecordSheetHTML(data) {
+  const fmtN = (n) => (Math.round(n * 100) / 100);
+  const subText = data.subStaffList.length > 0 ? data.subStaffList.join(', ') : '-';
+  const check132 = data.limit === 132 ? '☑' : '☐';
+  const check176 = data.limit === 176 ? '☑' : '☐';
+
+  let bodyRowsHtml = '';
+  data.days.forEach(d => {
+    const rowList = d.rows.length > 0 ? d.rows : [{ plan: null, actual: null }];
+    const rowSpan = rowList.length;
+    const rowBg = d.isWeekend ? 'bg-slate-100/70' : (d.isOff ? 'bg-rose-50/40' : '');
+
+    rowList.forEach((item, idx) => {
+      const p = item.plan;
+      const a = item.actual;
+      const pTime = p ? `${p.start} ~ ${p.end}` : '';
+      const aTime = a ? `${a.start} ~ ${a.end}` : '';
+
+      bodyRowsHtml += `<tr class="${rowBg}">`;
+      if (idx === 0) {
+        bodyRowsHtml += `
+          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center font-bold">${d.shortDate}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center ${d.dayLabel === '일' ? 'text-rose-600' : (d.dayLabel === '토' ? 'text-blue-600' : '')}">${d.dayLabel}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center">${d.providerDisplay}</td>
+        `;
+      }
+
+      bodyRowsHtml += `
+        <td class="border border-slate-400 px-1 py-0.5 text-center whitespace-nowrap">${pTime}</td>
+        <td class="border border-slate-400 px-1.5 py-0.5 text-left">${p?.name || ''}</td>
+        <td class="border border-slate-400 px-1 py-0.5 text-center">${p?.name ? p.locType : ''}</td>
+        <td class="border border-slate-400 px-1 py-0.5 text-center whitespace-nowrap">${aTime}</td>
+        <td class="border border-slate-400 px-1.5 py-0.5 text-left">${a?.name || ''}</td>
+        <td class="border border-slate-400 px-1 py-0.5 text-center">${a?.name ? a.locType : ''}</td>
+      `;
+
+      if (idx === 0) {
+        bodyRowsHtml += `
+          <td rowspan="${rowSpan}" class="border border-slate-400 px-1.5 py-0.5 text-left text-[10px] leading-tight">${d.noteText || ''}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayInternal)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayExternal)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayCoop)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayTransport)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center font-bold">${d.isWeekend ? '' : fmtN(d.dayTotal)}</td>
+        `;
+      }
+      bodyRowsHtml += `</tr>`;
+    });
+  });
+
+  return `
+    <div class="report-sheet bg-white text-slate-900 mx-auto max-w-[960px] p-4 sm:p-6">
+      <h2 class="text-center text-lg sm:text-xl font-black tracking-tight mb-3">
+        주간활동서비스 (${data.year}년 ${data.month}월) 활동계획서 및 활동기록지
+      </h2>
+
+      <!-- 상단 메타 요약 표 (기존 서식 원형 유지) -->
+      <table class="w-full border-collapse border border-slate-700 text-[11px] mb-3">
+        <tbody>
+          <tr>
+            <th class="border border-slate-500 bg-slate-100 px-2 py-1 w-[12%]">작성자</th>
+            <td class="border border-slate-500 px-2 py-1 w-[38%]">${data.assignedStaffName || '-'}</td>
+            <th class="border border-slate-500 bg-slate-100 px-2 py-1 w-[20%]">작성일자</th>
+            <td colspan="2" class="border border-slate-500 px-2 py-1 text-center">${data.firstUseDateStr}</td>
+          </tr>
+          <tr>
+            <th class="border border-slate-500 bg-slate-100 px-2 py-1">수급자(성명)</th>
+            <td class="border border-slate-500 px-2 py-1 font-bold">${data.uName}</td>
+            <th class="border border-slate-500 bg-emerald-100/80 px-2 py-1">프로그램 구분</th>
+            <td class="border border-slate-500 bg-emerald-100/80 px-2 py-1 text-center">이용시간(계)</td>
+            <td class="border border-slate-500 bg-emerald-100/80 px-2 py-1 text-center font-bold">${data.vType}</td>
+          </tr>
+          <tr>
+            <th class="border border-slate-500 bg-slate-100 px-2 py-1">서비스 제공자</th>
+            <td class="border border-slate-500 px-2 py-1">(제공인력) ${data.assignedStaffName || '-'} &nbsp;&nbsp; (대체인력) ${subText}</td>
+            <th class="border border-slate-500 bg-slate-100 px-2 py-1">자체내부 프로그램</th>
+            <td class="border border-slate-500 px-2 py-1 text-center">월 ( ${fmtN(data.totalInternal)} ) 시간</td>
+            <td class="border border-slate-500 px-2 py-1 text-center">${data.pctInternal}%</td>
+          </tr>
+          <tr>
+            <th class="border border-slate-500 bg-slate-100 px-2 py-1">수급시간</th>
+            <td class="border border-slate-500 px-2 py-1">${check132} 월 132 시간 &nbsp;&nbsp;&nbsp; ${check176} 월 176 시간</td>
+            <th class="border border-slate-500 bg-emerald-50 px-2 py-1">자체외부 프로그램</th>
+            <td class="border border-slate-500 bg-emerald-50 px-2 py-1 text-center">월 ( ${fmtN(data.totalExternal)} ) 시간</td>
+            <td class="border border-slate-500 bg-emerald-50 px-2 py-1 text-center">${data.pctExternal}%</td>
+          </tr>
+          <tr>
+            <th class="border border-slate-500 bg-slate-100 px-2 py-1">총 계획시간</th>
+            <td class="border border-slate-500 px-2 py-1 font-bold">월 ( ${fmtN(data.totalPlanHours)} ) 시간</td>
+            <th class="border border-slate-500 bg-emerald-50 px-2 py-1">협력기관 프로그램</th>
+            <td class="border border-slate-500 bg-emerald-50 px-2 py-1 text-center">월 ( ${fmtN(data.totalCoop)} ) 시간</td>
+            <td class="border border-slate-500 bg-emerald-50 px-2 py-1 text-center">${data.pctCoop}%</td>
+          </tr>
+          <tr>
+            <th rowspan="2" class="border border-slate-500 bg-slate-100 px-2 py-1">계획시간<br>축소사유</th>
+            <td rowspan="2" class="border border-slate-500 px-2 py-1 align-middle">${data.reductionReason || ''}</td>
+            <th class="border border-slate-500 bg-slate-100 px-2 py-1">송영서비스 (최대 22시간)</th>
+            <td class="border border-slate-500 px-2 py-1 text-center">월 ( ${fmtN(data.totalTransport)} ) 시간</td>
+            <td class="border border-slate-500 px-2 py-1 text-center">${data.pctTransport}%</td>
+          </tr>
+          <tr>
+            <th class="border border-slate-500 bg-slate-200/80 px-2 py-1 font-bold">합계</th>
+            <td class="border border-slate-500 bg-slate-200/80 px-2 py-1 text-center font-bold">월 ( ${fmtN(data.grandTotal)} ) 시간</td>
+            <td class="border border-slate-500 bg-slate-200/80 px-2 py-1 text-center font-bold">${data.pctGrand}%</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- 일자별 활동계획 및 활동기록 표 -->
+      <table class="w-full border-collapse border border-slate-700 text-[10px]">
+        <thead class="bg-slate-200/80 font-bold">
+          <tr>
+            <th rowspan="2" class="border border-slate-500 px-1 py-1 w-[42px]">날짜</th>
+            <th rowspan="2" class="border border-slate-500 px-1 py-1 w-[26px]">요일</th>
+            <th rowspan="2" class="border border-slate-500 px-1 py-1 w-[52px]">서비스<br>제공자</th>
+            <th colspan="3" class="border border-slate-500 px-1 py-1">활동계획</th>
+            <th colspan="3" class="border border-slate-500 px-1 py-1">활동기록</th>
+            <th rowspan="2" class="border border-slate-500 px-1 py-1 w-[130px]">특이사항</th>
+            <th colspan="5" class="border border-slate-500 px-1 py-1">활동시간</th>
+          </tr>
+          <tr>
+            <th class="border border-slate-500 px-1 py-0.5 w-[72px]">시간</th>
+            <th class="border border-slate-500 px-1 py-0.5">프로그램명</th>
+            <th class="border border-slate-500 px-1 py-0.5 w-[32px]">구분</th>
+            <th class="border border-slate-500 px-1 py-0.5 w-[72px]">시간</th>
+            <th class="border border-slate-500 px-1 py-0.5">프로그램명</th>
+            <th class="border border-slate-500 px-1 py-0.5 w-[32px]">구분</th>
+            <th class="border border-slate-500 px-1 py-0.5 w-[28px]">내부</th>
+            <th class="border border-slate-500 px-1 py-0.5 w-[28px]">외부</th>
+            <th class="border border-slate-500 px-1 py-0.5 w-[28px]">협력</th>
+            <th class="border border-slate-500 px-1 py-0.5 w-[28px]">송영</th>
+            <th class="border border-slate-500 px-1 py-0.5 w-[32px]">합계</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${bodyRowsHtml}
+        </tbody>
+        <tfoot class="bg-slate-200/80 font-black">
+          <tr>
+            <td colspan="10" class="border border-slate-500 px-2 py-1 text-center">합계</td>
+            <td class="border border-slate-500 px-1 py-1 text-center">${fmtN(data.totalInternal)}</td>
+            <td class="border border-slate-500 px-1 py-1 text-center">${fmtN(data.totalExternal)}</td>
+            <td class="border border-slate-500 px-1 py-1 text-center">${fmtN(data.totalCoop)}</td>
+            <td class="border border-slate-500 px-1 py-1 text-center">${fmtN(data.totalTransport)}</td>
+            <td class="border border-slate-500 px-1 py-1 text-center">${fmtN(data.grandTotal)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- 하단 안내 문구 및 서명란 -->
+      <div class="mt-3 text-[10.5px] leading-relaxed text-slate-800 space-y-0.5">
+        <p>※ 협력기관 이용 프로그램은 구분이 가능하도록 프로그램 옆에 (협) 표시를 해야합니다.</p>
+        <p>※ 활동계획 변경 시 특이사항 란에 기재해야 합니다. (이용자 불참, 제공인력 변경, 프로그램 변경 등)</p>
+        <p>※ 외부활동 계산: (자체 외부프로그램 + 협력기관 ) / 총 수급시간 &nbsp;&nbsp; * 계획시간 축소와 관계 없이 총 수급시간의 30% 이상 외부활동 실시</p>
+      </div>
+
+      <div class="mt-5 text-center text-sm font-bold">${data.year}년 ${data.month}월 ${data.lastDay}일</div>
+      <div class="mt-3 flex flex-col items-end gap-1.5 text-sm font-bold pr-4">
+        <div>제공기관명 : &nbsp; 안성시 발달장애인 활동센터 &nbsp;&nbsp; (인)</div>
+        <div>이용자(혹은 보호자)명 : &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; (인)</div>
+      </div>
+    </div>
+  `;
+}
+
+// 📌 [양식 2] 주간활동서비스 월간 활동계획서 (달력형)
+function renderMonthlyPlanPrintHTML(data) {
+  const ym = data.ym;
+  const firstDay = new Date(data.year, data.month - 1, 1);
+  const lastDay = data.lastDay;
+  const firstDow = firstDay.getDay();
+  let emptyCells = 0;
+  if (firstDow >= 2 && firstDow <= 5) emptyCells = firstDow - 1;
+
+  const planObj = activityPlans?.[ym] || null;
+  const hasLockedPlan = !!(planObj && planObj.dates);
+
+  let cellsHtml = '';
+  for (let i = 0; i < emptyCells; i++) {
+    cellsHtml += `<div class="border border-slate-300 bg-slate-50 min-h-[120px]"></div>`;
+  }
+
+  for (let d = 1; d <= lastDay; d++) {
+    const dt = new Date(data.year, data.month - 1, d);
+    const dow = dt.getDay();
+    if (dow === 0 || dow === 6) continue;
+
+    const dateStr = `${ym}-${String(d).padStart(2, '0')}`;
+    const dayName = DAY_NAMES[dow - 1];
+    const actualDay = getActualDayDataByDate(dateStr);
+    const planDay = hasLockedPlan ? (planObj.dates[dateStr] || null) : actualDay;
+    const isOff = !!(planDay?.isOffDay || actualDay?.isOffDay);
+    const offNote = planDay?.offNote || actualDay?.offNote || '';
+
+    const slots = !isOff ? getUserSlotsFromDayData(planDay, dateStr, dayName, data.uName, ym) : [];
+
+    let bodyHtml = '';
+    if (isOff) {
+      bodyHtml = `<div class="text-center text-rose-600 font-bold text-xs py-6">${offNote || '휴무'}</div>`;
+    } else {
+      bodyHtml = TIME_SLOTS.map((slot, sIdx) => {
+        const p = slots[sIdx];
+        if (!p || !p.name) return '';
+        return `
+          <div class="border-b border-slate-200/70 last:border-b-0 py-0.5 leading-tight">
+            <div class="text-[9.5px] font-bold text-slate-500">${p.start} ~ ${p.end} (${p.hours})</div>
+            <div class="text-[11px] font-bold text-slate-900 truncate">${p.name}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    cellsHtml += `
+      <div class="border border-slate-400 p-1.5 min-h-[125px] flex flex-col bg-white">
+        <div class="text-[11px] font-black text-slate-800 border-b border-slate-300 pb-0.5 mb-1">${data.month}/${d}</div>
+        <div class="flex-1">${bodyHtml}</div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="report-sheet bg-white text-slate-900 mx-auto max-w-[960px] p-4 sm:p-6">
+      <h2 class="text-center text-lg sm:text-xl font-black tracking-tight mb-4">
+        주간활동서비스 (${data.year}년 ${data.month}월) 활동계획서
+      </h2>
+
+      <table class="border-collapse border border-slate-600 text-xs mb-4 w-72">
+        <tr>
+          <th class="border border-slate-600 bg-slate-200/80 px-3 py-1.5 w-24">대상자</th>
+          <td class="border border-slate-600 px-3 py-1.5 font-black">${data.uName}</td>
+        </tr>
+        <tr>
+          <th class="border border-slate-600 bg-slate-200/80 px-3 py-1.5">수급시간</th>
+          <td class="border border-slate-600 px-3 py-1.5 font-bold">월 ${data.limit}시간</td>
+        </tr>
+      </table>
+
+      <div class="grid grid-cols-5 border-t border-l border-r border-slate-600 bg-sky-100/80 font-black text-xs text-center">
+        <div class="py-1.5 border-r border-slate-400">월</div>
+        <div class="py-1.5 border-r border-slate-400">화</div>
+        <div class="py-1.5 border-r border-slate-400">수</div>
+        <div class="py-1.5 border-r border-slate-400">목</div>
+        <div class="py-1.5">금</div>
+      </div>
+      <div class="grid grid-cols-5 border-l border-b border-r border-slate-600">
+        ${cellsHtml}
+      </div>
+    </div>
+  `;
+}

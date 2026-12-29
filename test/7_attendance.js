@@ -1536,9 +1536,12 @@ function renderByProviderUsersMatrixHTML(model, opts) {
         return;
       }
 
-      // 이용인 전체가 결석인 평일은 담당 열에 '결석' 표시
+      // 이용인 전체가 결석인 평일은 담당 열에 '결석' 표시 (+ 사유 등록 여부 아이콘)
+      const noteObj = (typeof attendanceNotes !== 'undefined' && attendanceNotes) ? attendanceNotes[`${d.dateStr}__${c.userName}`] : null;
+      const noteIcon = noteObj?.reason ? ` <i class="fa-solid fa-comment-dots text-amber-600 text-[10px]" title="${String(noteObj.reason).replace(/"/g, '&quot;')}"></i>` : '';
+
       if (!c.isSub && uCell?.status === 'absent' && opts.showBadges) {
-        html += `<td colspan="${span}" onclick="openAttendanceDetailModal('${d.dateStr}', '${c.userName}', '')" class="bg-rose-50/90 px-1.5 py-1.5 border-r-2 border-slate-300 cursor-pointer"><span class="text-[11px] font-black text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full">결석</span></td>`;
+        html += `<td colspan="${span}" onclick="openAttendanceDetailModal('${d.dateStr}', '${c.userName}', '')" class="bg-rose-50/90 px-1.5 py-1.5 border-r-2 border-slate-300 cursor-pointer"><span class="text-[11px] font-black text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full">결석</span>${noteIcon}</td>`;
         return;
       }
 
@@ -1550,9 +1553,10 @@ function renderByProviderUsersMatrixHTML(model, opts) {
         const val = pc[mc.key] || 0;
         const isLast = idx === span - 1;
         let badges = '';
-        if (opts.showBadges && idx === 0 && pc.total > 0) {
-          if (uCell?.status === 'short') badges += `<span class="ml-0.5 text-[9px] font-black text-amber-800 bg-amber-200/80 px-1 rounded">${uCell.diffHours}h</span>`;
-          if (pc.hasRetro) badges += `<span class="ml-0.5 text-[9px] font-black text-sky-800 bg-sky-200/80 px-1 rounded">소급</span>`;
+        if (opts.showBadges && idx === 0) {
+          if (pc.total > 0 && uCell?.status === 'short') badges += `<span class="ml-0.5 text-[9px] font-black text-amber-800 bg-amber-200/80 px-1 rounded">${uCell.diffHours}h</span>`;
+          if (pc.total > 0 && pc.hasRetro) badges += `<span class="ml-0.5 text-[9px] font-black text-sky-800 bg-sky-200/80 px-1 rounded">소급</span>`;
+          if (!c.isSub && noteIcon) badges += noteIcon;
         }
 
         html += `
@@ -1876,13 +1880,37 @@ function openAttendanceDetailModal(dateStr, userName, staffName) {
     ? `담당교사: ${assigned} | 일 기준시간: ${cell?.expected ?? '-'}시간 | 실제 결제합계: ${fmtHours(cell?.total || 0)}시간`
     : `총 결제시간: ${fmtHours(cell?.total || 0)}시간 (${records.length}건)`;
 
+  // 결석/조퇴/지각 사유(특이사항) 편집 영역 (활동기록지 자동 반영)
+  let noteEditorHtml = '';
+  if (userName) {
+    const noteKey = `${dateStr}__${userName}`;
+    const savedReason = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[noteKey]?.reason) || '';
+    const safeReason = String(savedReason).replace(/"/g, '&quot;');
+    const presets = ['개인 사정', '병원 진료', '컨디션 난조', '가정 행사', '교통 사정', '학교/기관 일정'];
+    noteEditorHtml = `
+      <div class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2 mb-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-black text-amber-900"><i class="fa-solid fa-pen-to-square text-amber-600"></i> 특이사항 / 결석·조퇴·지각 사유 (활동기록지 자동 연동)</span>
+          ${savedReason ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">저장됨</span>` : ''}
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          ${presets.map(p => `<button type="button" onclick="applyAttNotePreset('${p}')" class="px-2 py-1 bg-white hover:bg-amber-100 border border-amber-200 rounded-lg text-[11px] font-bold text-amber-900">${p}</button>`).join('')}
+        </div>
+        <div class="flex gap-2">
+          <input type="text" id="attDetailNoteInput" value="${safeReason}" placeholder="예: 병원 진료로 조퇴, 개인 사정으로 결석 등" class="flex-1 px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs font-bold outline-none focus:border-amber-500">
+          <button type="button" onclick="saveAttDetailNote('${dateStr}', '${userName}')" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-xl shrink-0">사유 저장</button>
+        </div>
+      </div>
+    `;
+  }
+
+  let recordsHtml = '';
   if (records.length === 0) {
-    const statusMsg = cell?.status === 'absent'
+    recordsHtml = cell?.status === 'absent'
       ? `<div class="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 font-bold">해당 평일에 승인된 바우처 결제 내역이 없어 <strong>결석</strong>으로 판정되었습니다. (일 기준시간: ${cell.expected}시간)</div>`
       : `<div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-slate-500 font-bold">승인 내역이 없습니다. ${cell?.inactiveReason ? `(사유: ${cell.inactiveReason})` : ''}</div>`;
-    bodyEl.innerHTML = statusMsg;
   } else {
-    bodyEl.innerHTML = records.map(r => `
+    recordsHtml = records.map(r => `
       <div class="p-3.5 rounded-2xl border ${r.isSub ? 'border-purple-200 bg-purple-50/40' : 'border-slate-200 bg-slate-50/50'} space-y-1.5">
         <div class="flex flex-wrap justify-between items-center gap-2">
           <div class="flex items-center gap-1.5">
@@ -1902,8 +1930,37 @@ function openAttendanceDetailModal(dateStr, userName, staffName) {
       </div>
     `).join('');
   }
+  bodyEl.innerHTML = noteEditorHtml + recordsHtml;
 
   modal.classList.remove('hidden');
+}
+
+function applyAttNotePreset(text) {
+  const inp = document.getElementById('attDetailNoteInput');
+  if (!inp) return;
+  inp.value = text;
+  inp.focus();
+}
+
+function saveAttDetailNote(dateStr, userName) {
+  const inp = document.getElementById('attDetailNoteInput');
+  if (!inp) return;
+  const reason = inp.value.trim();
+  const key = `${dateStr}__${userName}`;
+  if (typeof attendanceNotes === 'undefined' || !attendanceNotes) attendanceNotes = {};
+
+  if (!reason) {
+    delete attendanceNotes[key];
+  } else {
+    attendanceNotes[key] = {
+      reason,
+      updatedAt: new Date().toISOString().slice(0, 10)
+    };
+  }
+  saveAll();
+  renderAttendanceSection();
+  alert(reason ? '특이사항/사유가 저장되었습니다.' : '특이사항/사유가 삭제되었습니다.');
+  closeAttendanceDetailModal();
 }
 
 function closeAttendanceDetailModal() {

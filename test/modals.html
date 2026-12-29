@@ -229,7 +229,7 @@
           </div>
 
           <div id="modalProgFreeBox">
-            <input type="text" id="modalProgName" placeholder="예: 인지재활 미술치료, 자율 신체활동" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm focus:border-blue-500">
+            <input type="text" id="modalProgName" oninput="onModalProgNameInput(this.value)" placeholder="예: 인지재활 미술치료, 자율 신체활동" class="w-full p-3 border border-slate-200 rounded-xl outline-none font-bold text-sm focus:border-blue-500">
           </div>
 
           <div id="modalProgPaidBox" class="hidden">
@@ -440,6 +440,12 @@
             <select id="ttStaffSelect" onchange="onTimetableStaffChange()" class="p-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-emerald-600">
             </select>
           </div>
+          <button onclick="openActivityRecordModal('plan', document.getElementById('ttUserSelect')?.value || '', ttYear, ttMonth)" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl shadow-2xs flex items-center gap-1 whitespace-nowrap">
+            <i class="fa-solid fa-print"></i> 계획서 인쇄
+          </button>
+          <button onclick="openActivityRecordModal('record', document.getElementById('ttUserSelect')?.value || '', ttYear, ttMonth)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-2xs flex items-center gap-1 whitespace-nowrap">
+            <i class="fa-solid fa-file-lines"></i> 활동기록지
+          </button>
           <button onclick="closeUserTimetableModal()" class="w-9 h-9 text-slate-400 hover:text-slate-600 rounded-lg flex items-center justify-center"><i class="fa-solid fa-xmark text-xl"></i></button>
         </div>
       </div>
@@ -765,6 +771,48 @@
         <button onclick="closeAttendanceStdHoursModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs sm:text-sm">취소</button>
         <button onclick="saveAttendanceStdHoursModal()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-xs sm:text-sm shadow-md">이 달 설정 저장</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 📌 MODAL 21: 월별 활동계획서(달력) & 활동기록지(서식) 출력 팝업 -->
+  <div id="activityRecordModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[1005] hidden flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-6xl w-full p-4 sm:p-6 shadow-2xl border border-slate-100 h-[92vh] flex flex-col">
+      <!-- 상단 툴바 (인쇄 시 숨김) -->
+      <div class="no-print flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2.5 pb-3 border-b border-slate-100 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-file-signature text-emerald-600"></i> 활동계획서 · 기록지 출력
+          </h3>
+          <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+            <button id="rptViewBtn-record" onclick="setReportViewMode('record')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-black bg-blue-600 text-white shadow-2xs whitespace-nowrap">활동기록지 (서식)</button>
+            <button id="rptViewBtn-plan" onclick="setReportViewMode('plan')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-indigo-700 whitespace-nowrap">활동계획서 (달력)</button>
+          </div>
+          <span id="rptPlanStatusBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">계획 미확정</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+          <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-1.5 py-1">
+            <button onclick="changeReportMonth(-1)" class="w-7 h-7 bg-white hover:bg-slate-100 rounded-lg text-xs font-bold"><i class="fa-solid fa-chevron-left"></i></button>
+            <span id="rptMonthTitle" class="text-xs sm:text-sm font-black text-slate-800 px-2">2026년 12월</span>
+            <button onclick="changeReportMonth(1)" class="w-7 h-7 bg-white hover:bg-slate-100 rounded-lg text-xs font-bold"><i class="fa-solid fa-chevron-right"></i></button>
+          </div>
+          <select id="rptUserSelect" onchange="onReportUserChange()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-800 outline-none"></select>
+          <button onclick="printActivityReport()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-md flex items-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-print"></i> A4 인쇄
+          </button>
+          <button onclick="closeActivityRecordModal()" class="w-8 h-8 text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+        </div>
+      </div>
+
+      <!-- 계획시간 축소사유 입력 바 (인쇄 시 숨김) -->
+      <div class="no-print flex flex-wrap items-center gap-2 py-2 border-b border-slate-100 text-xs shrink-0">
+        <span class="font-black text-slate-600 whitespace-nowrap">계획시간 축소사유 (선택):</span>
+        <input type="text" id="rptReductionReasonInput" placeholder="예: 이용인 개인 사정 및 병원 진료로 일 5.5시간 이용" class="flex-1 min-w-[200px] px-3 py-1.5 border border-slate-200 rounded-lg font-bold outline-none focus:border-blue-500">
+        <button onclick="saveReportReductionReason()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-lg whitespace-nowrap">사유 저장</button>
+      </div>
+
+      <!-- 실제 인쇄 대상 미리보기 영역 -->
+      <div id="activityReportPrintArea" class="flex-1 overflow-auto bg-slate-100 p-2 sm:p-4 rounded-2xl mt-2"></div>
     </div>
   </div>
 

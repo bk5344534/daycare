@@ -42,7 +42,9 @@ let paidProgramMasterList = JSON.parse(localStorage.getItem('center_paid_master'
 let paidProgramConfigs = JSON.parse(localStorage.getItem('center_paid_configs')) || {};
 let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
 let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
+let activityPlans = JSON.parse(localStorage.getItem('center_activity_plans')) || {};
 let attendanceRecords = JSON.parse(localStorage.getItem('center_attendance_records')) || {};
+let attendanceNotes = JSON.parse(localStorage.getItem('center_attendance_notes')) || {};
 let monthlyStdHoursConfigs = JSON.parse(localStorage.getItem('center_monthly_std_hours')) || {};
 let voucherSettings = JSON.parse(localStorage.getItem('center_voucher_settings')) || { baseUnitPrice: 17270, providerOrder: [] };
 
@@ -68,9 +70,12 @@ let currentWeekOffset = Math.round((_thisMonday - _anchorMon) / (7 * 24 * 60 * 6
 let currentDayIdx = (_todayDay >= 1 && _todayDay <= 5) ? (_todayDay - 1) : 0;
 
 const TIME_SLOTS = [
-  { id: 'T1', name: '10:00 ~ 12:00 (오전)', key: '오전' },
-  { id: 'T2', name: '13:00 ~ 15:00 (오후1)', key: '오후1' },
-  { id: 'T3', name: '15:00 ~ 17:00 (오후2)', key: '오후2' }
+  { id: 'T0',   name: '09:00 ~ 10:00 (등원/준비)', shortName: '09~10', start: '9:00',  end: '10:00', hours: 1, key: '등원',  isSub: true },
+  { id: 'T1',   name: '10:00 ~ 12:00 (오전)',      shortName: '10~12', start: '10:00', end: '12:00', hours: 2, key: '오전',  isSub: false },
+  { id: 'T1_5', name: '12:00 ~ 13:00 (점심/휴식)', shortName: '12~13', start: '12:00', end: '13:00', hours: 1, key: '점심',  isSub: true },
+  { id: 'T2',   name: '13:00 ~ 15:00 (오후1)',     shortName: '13~15', start: '13:00', end: '15:00', hours: 2, key: '오후1', isSub: false },
+  { id: 'T3',   name: '15:00 ~ 17:00 (오후2)',     shortName: '15~17', start: '15:00', end: '17:00', hours: 2, key: '오후2', isSub: false },
+  { id: 'T4',   name: '17:00 ~ 18:00 (마무리/하원)', shortName: '17~18', start: '17:00', end: '18:00', hours: 1, key: '하원',  isSub: true }
 ];
 const DAY_NAMES = ['월', '화', '수', '목', '금'];
 
@@ -99,7 +104,9 @@ function attachFirebaseListener() {
       if (data.paidProgramConfigs) paidProgramConfigs = data.paidProgramConfigs;
       if (data.extraCosts) extraCosts = data.extraCosts;
       if (data.weeklySchedules) weeklySchedules = data.weeklySchedules;
+      activityPlans = data.activityPlans || {};
       attendanceRecords = data.attendanceRecords || {};
+      attendanceNotes = data.attendanceNotes || {};
       monthlyStdHoursConfigs = data.monthlyStdHoursConfigs || {};
       if (data.voucherSettings) voucherSettings = data.voucherSettings;
       if (data.systemPin) systemPin = data.systemPin;
@@ -112,7 +119,9 @@ function attachFirebaseListener() {
       localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
       localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
       localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
+      localStorage.setItem('center_activity_plans', JSON.stringify(activityPlans));
       localStorage.setItem('center_attendance_records', JSON.stringify(attendanceRecords));
+      localStorage.setItem('center_attendance_notes', JSON.stringify(attendanceNotes));
       localStorage.setItem('center_monthly_std_hours', JSON.stringify(monthlyStdHoursConfigs));
       localStorage.setItem('center_voucher_settings', JSON.stringify(voucherSettings));
       localStorage.setItem('center_pin_code', systemPin);
@@ -184,7 +193,9 @@ function saveAll() {
   localStorage.setItem('center_paid_configs', JSON.stringify(paidProgramConfigs));
   localStorage.setItem('center_extra_costs', JSON.stringify(extraCosts));
   localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
+  localStorage.setItem('center_activity_plans', JSON.stringify(activityPlans));
   localStorage.setItem('center_attendance_records', JSON.stringify(attendanceRecords));
+  localStorage.setItem('center_attendance_notes', JSON.stringify(attendanceNotes));
   localStorage.setItem('center_monthly_std_hours', JSON.stringify(monthlyStdHoursConfigs));
   localStorage.setItem('center_voucher_settings', JSON.stringify(voucherSettings));
   localStorage.setItem('center_admin_pass', adminPass);
@@ -200,8 +211,10 @@ function saveAll() {
       paidProgramMasterList,
       paidProgramConfigs, 
       extraCosts, 
-      weeklySchedules, 
+      weeklySchedules,
+      activityPlans,
       attendanceRecords,
+      attendanceNotes,
       monthlyStdHoursConfigs,
       voucherSettings,
       systemPin, 

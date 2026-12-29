@@ -20,6 +20,152 @@ let editingSlotIdx = null, editingGroupIdx = null;
 let tempGroupStaffNames = [];       // 선택된 제공인력 목록
 let tempGroupUserNames = [];        // 개별/분리 선택된 이용인 목록
 let tempSeparatedStaffNames = [];   // 분리 처리된 제공인력 목록
+let programEditMode = 'actual';     // 'actual'(실제/일정 편집) | 'plan'(확정 계획 보기/수정)
+
+// 📌 빈 슬롯 생성 헬퍼 (그룹 A~D)
+function createEmptyProgramSlot() {
+  return {
+    groups: ['A', 'B', 'C', 'D'].map(id => ({
+      id, name: '', loc: '', locType: '내부', isPaid: false,
+      matchedStaffNames: [], customUserNames: [], separatedStaffNames: []
+    }))
+  };
+}
+
+// 📌 프로그램명 입력 시 '(협)' 포함 여부로 장소구분 자동 체크
+function onModalProgNameInput(val) {
+  if (typeof val === 'string' && val.includes('(협)')) {
+    const coopRadio = document.querySelector('input[name="modalLocType"][value="협력"]');
+    if (coopRadio) coopRadio.checked = true;
+  }
+}
+
+// 📌 편집 모드 전환 ('actual' | 'plan')
+function setProgramEditMode(mode) {
+  programEditMode = mode;
+  renderProgramSchedule();
+}
+
+// 📌 현재 표시 주간 기준의 대표 연월(YYYY-MM) 반환
+function getCurrentProgramMonthYM() {
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const refDate = weekInfo.dayFullDates[currentDayIdx] || weekInfo.dayFullDates[0];
+  return refDate ? refDate.substring(0, 7) : `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// 📌 특정 날짜의 확정 계획 스냅샷 조회 (없으면 null)
+function getLockedPlanDay(dateStr) {
+  if (!dateStr) return null;
+  const ym = dateStr.substring(0, 7);
+  return activityPlans?.[ym]?.dates?.[dateStr] || null;
+}
+
+// 📌 월초(또는 수시) 현재 주간일정(weeklySchedules)을 해당 월 '확정 계획(activityPlans[ym])'으로 스냅샷 저장
+async function confirmMonthlyActivityPlan() {
+  const ym = getCurrentProgramMonthYM();
+  const [y, m] = ym.split('-').map(Number);
+  const existing = activityPlans?.[ym];
+
+  const msg = existing
+    ? `${y}년 ${m}월 확정 계획이 이미 존재합니다. (${existing.lockedAt || ''})\n현재 일정으로 계획을 덮어써서 다시 확정하시겠습니까?`
+    : `${y}년 ${m}월의 현재 주간 프로그램 일정을 '월간 확정 계획'으로 저장하시겠습니까?\n\n확정 후에는 실제 일정 변경 시 계획과 실제가 자동으로 구분되어 활동기록지에 표시됩니다.`;
+
+  const ok = typeof showCustomConfirm === 'function' ? await showCustomConfirm(msg) : confirm(msg);
+  if (!ok) return;
+
+  if (!activityPlans || typeof activityPlans !== 'object') activityPlans = {};
+
+  const lastDay = new Date(y, m, 0).getDate();
+  const datesSnapshot = {};
+
+  for (let d = 1; d <= lastDay; d++) {
+    const dt = new Date(y, m - 1, d);
+    const dow = dt.getDay();
+    if (dow === 0 || dow === 6) continue;
+    const dateStr = `${ym}-${String(d).padStart(2, '0')}`;
+    const offset = calcHolidayWeekOffset(dateStr);
+    const dayIdx = dow - 1;
+    initScheduleForWeek(offset);
+    const dayData = weeklySchedules[offset]?.[dayIdx];
+    if (dayData) {
+      datesSnapshot[dateStr] = JSON.parse(JSON.stringify(dayData));
+    }
+  }
+
+  const nowDate = new Date();
+  const lockedAt = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')} ${String(nowDate.getHours()).padStart(2, '0')}:${String(nowDate.getMinutes()).padStart(2, '0')}`;
+
+  activityPlans[ym] = {
+    lockedAt,
+    dates: datesSnapshot,
+    reductionReasons: existing?.reductionReasons || {}
+  };
+
+  saveAll();
+  renderProgramSchedule();
+  alert(`${y}년 ${m}월 활동계획이 확정 저장되었습니다.`);
+}
+
+// 📌 프로그램 탭 상단 계획 확정 상태 배지 & 모드 버튼 동기화
+function updateProgramPlanToolbarUI() {
+  const ym = getCurrentProgramMonthYM();
+  const [, m] = ym.split('-').map(Number);
+  const planObj = activityPlans?.[ym];
+
+  const badgeEl = document.getElementById('progPlanStatusBadge');
+  if (badgeEl) {
+    if (planObj && planObj.dates) {
+      badgeEl.className = 'text-[11px] sm:text-xs font-black px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap';
+      badgeEl.innerHTML = `<i class="fa-solid fa-lock"></i> ${m}월 계획 확정됨`;
+      badgeEl.title = `확정 일시: ${planObj.lockedAt || '-'}`;
+    } else {
+      badgeEl.className = 'text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap';
+      badgeEl.innerHTML = `<i class="fa-regular fa-clock"></i> ${m}월 계획 미확정`;
+      badgeEl.title = '계획 확정 버튼을 눌러 월간 계획을 저장할 수 있습니다.';
+    }
+  }
+
+  const btnActual = document.getElementById('progModeActualBtn');
+  const btnPlan = document.getElementById('progModePlanBtn');
+  if (btnActual && btnPlan) {
+    btnActual.className = programEditMode === 'actual'
+      ? 'px-3 py-1 rounded-lg text-xs font-black bg-blue-600 text-white shadow-2xs whitespace-nowrap'
+      : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap';
+    btnPlan.className = programEditMode === 'plan'
+      ? 'px-3 py-1 rounded-lg text-xs font-black bg-indigo-600 text-white shadow-2xs whitespace-nowrap'
+      : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-700 whitespace-nowrap';
+  }
+}
+
+// 📌 현재 편집 모드('actual' | 'plan')에 맞는 특정 날짜 dayData 객체 반환
+function getEditableDayData(dateStr, offset, dayIdx) {
+  if (programEditMode === 'plan') {
+    const planDay = getLockedPlanDay(dateStr);
+    if (planDay) {
+      // 기존 3슬롯 스냅샷일 경우 6슬롯으로 안전 마이그레이션
+      if (planDay.slots && planDay.slots.length === 3) {
+        const [oldAm, oldPm1, oldPm2] = planDay.slots;
+        planDay.slots = [
+          createEmptyProgramSlot(), oldAm, createEmptyProgramSlot(),
+          oldPm1, oldPm2, createEmptyProgramSlot()
+        ];
+      }
+      return planDay;
+    }
+    return null;
+  }
+  return weeklySchedules[offset]?.[dayIdx] || null;
+}
+
+// 📌 특정 그룹이 확정 계획 그룹과 다른지 비교 (계획변경 배지용)
+function isGroupDifferentFromPlan(actualGroup, planGroup) {
+  if (!actualGroup || !planGroup) return false;
+  const aName = (actualGroup.name || '').trim();
+  const pName = (planGroup.name || '').trim();
+  const aLoc = (actualGroup.locType || '내부');
+  const pLoc = (planGroup.locType || '내부');
+  return aName !== pName || aLoc !== pLoc;
+}
 
 // 📌 4-0. 특정 날짜(YYYY-MM-DD)에 특정 제공인력이 휴가 중인지 감지하는 헬퍼 함수
 function isStaffOnVacationOnDate(staffName, targetDateStr) {
@@ -87,33 +233,38 @@ function getWeekInfo(offset) {
 // [SECTION 2] 주차/요일 탭 컨트롤러 & 데이터 초기화 (4-2 ~ 4-6)
 // =========================================================================
 
-// 📌 4-2. 지정한 주차의 시간표 데이터가 없을 경우 기본 템플릿 구조 생성 (그룹 D 포함)
+// 📌 4-2. 지정한 주차의 시간표 데이터가 없을 경우 기본 템플릿 구조 생성 (6슬롯 & 그룹 D 포함, 기존 3슬롯 자동 마이그레이션)
 function initScheduleForWeek(offset) {
   if (!weeklySchedules[offset]) {
-    weeklySchedules[offset] = Array.from({length: 5}, (_, dayIdx) => ({
+    weeklySchedules[offset] = Array.from({length: 5}, () => ({
       isOffDay: false,
       offNote: '',
-      slots: TIME_SLOTS.map(() => ({
-        groups: [
-          { id: 'A', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [], customUserNames: [], separatedStaffNames: [] },
-          { id: 'B', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [], customUserNames: [], separatedStaffNames: [] },
-          { id: 'C', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [], customUserNames: [], separatedStaffNames: [] },
-          { id: 'D', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [], customUserNames: [], separatedStaffNames: [] }
-        ]
-      }))
+      slots: TIME_SLOTS.map(() => createEmptyProgramSlot())
     }));
     if (isDataLoadedFromFirebase || !isFirebaseConnected) {
       saveAll();
     }
   } else {
     weeklySchedules[offset].forEach(day => {
-      if (day.slots) {
-        day.slots.forEach(slot => {
-          if (slot.groups && slot.groups.length === 3) {
-            slot.groups.push({ id: 'D', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [], customUserNames: [], separatedStaffNames: [] });
-          }
-        });
+      if (!day.slots) {
+        day.slots = TIME_SLOTS.map(() => createEmptyProgramSlot());
+      } else if (day.slots.length === 3) {
+        // 기존 3슬롯 [오전, 오후1, 오후2] -> 6슬롯 [09~10, 오전, 12~13, 오후1, 오후2, 17~18] 안전 변환
+        const [oldAm, oldPm1, oldPm2] = day.slots;
+        day.slots = [
+          createEmptyProgramSlot(),
+          oldAm,
+          createEmptyProgramSlot(),
+          oldPm1,
+          oldPm2,
+          createEmptyProgramSlot()
+        ];
       }
+      day.slots.forEach(slot => {
+        if (slot.groups && slot.groups.length === 3) {
+          slot.groups.push({ id: 'D', name: '', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [], customUserNames: [], separatedStaffNames: [] });
+        }
+      });
     });
   }
 }
@@ -203,11 +354,23 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
     }
   }
 
-  if (u.hoursType === '09~15' && slotKey === '오후2') return false;
-  if ((u.hoursType === '12~18' || u.hoursType === '12~17') && slotKey === '오전') return false;
-  if (u.hoursType === '기타') {
+  if (u.hoursType === '09~17') {
+    if (slotKey === '하원') return false;
+  } else if (u.hoursType === '09~15') {
+    if (slotKey === '오후2' || slotKey === '하원') return false;
+  } else if (u.hoursType === '12~18' || u.hoursType === '12~17') {
+    if (slotKey === '등원' || slotKey === '오전') return false;
+  } else if (u.hoursType === '기타') {
     const daySlots = (u.customSchedule || {})[dayName] || [];
-    if (!daySlots.includes(slotKey)) return false;
+    if (slotKey === '등원') {
+      if (!daySlots.includes('등원') && !daySlots.includes('오전')) return false;
+    } else if (slotKey === '점심') {
+      if (!daySlots.includes('점심') && !(daySlots.includes('오전') && daySlots.includes('오후1'))) return false;
+    } else if (slotKey === '하원') {
+      if (!daySlots.includes('하원')) return false;
+    } else if (!daySlots.includes(slotKey)) {
+      return false;
+    }
   }
   return true;
 }
@@ -215,6 +378,7 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
 // 📌 4-8. 선택된 요일의 타임슬롯별 프로그램 일정 렌더링 (분리/개별 배정 및 중복 표기 방어 완벽 반영)
 function renderProgramSchedule() {
   renderProgramWeekHeader();
+  updateProgramPlanToolbarUI();
   initScheduleForWeek(currentWeekOffset);
   const container = document.getElementById('programSlotsContainer');
   if (!container) return;
@@ -223,7 +387,30 @@ function renderProgramSchedule() {
   const weekInfo = getWeekInfo(currentWeekOffset);
   const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
   const currentYM = currentDateStr.substring(0, 7);
-  const dayData = weeklySchedules[currentWeekOffset]?.[currentDayIdx];
+
+  if (programEditMode === 'plan' && !getLockedPlanDay(currentDateStr)) {
+    container.innerHTML = `
+      <div class="bg-indigo-50/60 rounded-3xl p-10 sm:p-14 border border-indigo-200 text-center space-y-3 shadow-sm">
+        <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-2xl mx-auto flex items-center justify-center text-2xl">
+          <i class="fa-solid fa-clipboard-list"></i>
+        </div>
+        <h3 class="text-lg sm:text-xl font-black text-indigo-900">${currentYM} 월간 확정 계획이 아직 저장되지 않았습니다.</h3>
+        <p class="text-xs sm:text-sm font-bold text-indigo-700/80">상단의 <strong>[계획 확정]</strong> 버튼을 누르면 현재 일정이 해당 월의 공식 활동계획으로 저장됩니다.</p>
+        <div class="flex items-center justify-center gap-2 pt-2">
+          <button onclick="confirmMonthlyActivityPlan()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-black rounded-xl shadow-md">
+            <i class="fa-solid fa-lock"></i> 지금 계획 확정하기
+          </button>
+          <button onclick="setProgramEditMode('actual')" class="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-bold rounded-xl">
+            실제 일정 보기로 돌아가기
+          </button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const dayData = getEditableDayData(currentDateStr, currentWeekOffset, currentDayIdx);
+  const planDaySnapshot = programEditMode === 'actual' ? getLockedPlanDay(currentDateStr) : null;
 
   if (!dayData) return;
 
@@ -323,16 +510,33 @@ function renderProgramSchedule() {
       ? `<span class="bg-emerald-500 text-white text-xs sm:text-sm font-black px-2.5 py-1 rounded-full shadow-2xs flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> 배정완료</span>`
       : `<span class="bg-rose-500 text-white text-xs sm:text-sm font-black px-2.5 py-1 rounded-full shadow-2xs flex items-center gap-1"><i class="fa-solid fa-circle-exclamation"></i> 미배정</span>`;
 
+    const isSubSlot = !!slot.isSub;
     const slotEl = document.createElement('div');
-    slotEl.className = "bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3";
+    slotEl.className = isSubSlot
+      ? "bg-slate-50/90 rounded-2xl p-3.5 sm:p-4 border border-dashed border-slate-300 shadow-2xs space-y-2.5"
+      : (programEditMode === 'plan'
+          ? "bg-indigo-50/20 rounded-2xl p-4 sm:p-5 border-2 border-indigo-200 shadow-sm space-y-3"
+          : "bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3");
+
+    const modeBadgeHtml = programEditMode === 'plan'
+      ? `<span class="bg-indigo-600 text-white text-[10px] sm:text-xs font-black px-2 py-0.5 rounded-full">확정계획 수정</span>`
+      : '';
+    const subBadgeHtml = isSubSlot
+      ? `<span class="bg-slate-200 text-slate-600 text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full">비프로그램</span>`
+      : '';
 
     let html = `
-      <div class="text-base sm:text-lg font-black text-slate-800 flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
-        <span><i class="fa-regular fa-clock text-blue-600"></i> ${slot.name}</span>
+      <div class="${isSubSlot ? 'text-sm sm:text-base text-slate-600 pb-2' : 'text-base sm:text-lg text-slate-800 pb-3'} font-black flex flex-wrap items-center justify-between border-b border-slate-200/70 gap-2">
+        <span class="flex items-center gap-1.5 flex-wrap">
+          <i class="fa-regular fa-clock ${isSubSlot ? 'text-slate-400' : (programEditMode === 'plan' ? 'text-indigo-600' : 'text-blue-600')}"></i>
+          ${slot.name}
+          ${subBadgeHtml}
+          ${modeBadgeHtml}
+        </span>
         
         <div class="flex items-center gap-2">
           ${statusBadgeHtml}
-          <span class="text-xs sm:text-sm font-extrabold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200">
+          <span class="text-xs sm:text-sm font-extrabold ${isSubSlot ? 'text-slate-600 bg-white border-slate-300' : 'text-blue-700 bg-blue-50 border-blue-200'} px-3 py-1 rounded-full border">
             전체: ${slotTotalUsers}/${slotTotalStaff} (${slotTotalSum}명)
           </span>
         </div>
@@ -432,23 +636,36 @@ function renderProgramSchedule() {
         ? `<span class="text-slate-900">${group.name}</span>${paidBadgeText}` 
         : `<span class="text-slate-400 font-bold">(프로그램명 미입력)</span>${paidBadgeText}`;
 
+      const planGroup = planDaySnapshot?.slots?.[slotIdx]?.groups?.[gIdx] || null;
+      const changedFromPlan = planDaySnapshot && isGroupDifferentFromPlan(group, planGroup);
+      const changedBadgeHtml = changedFromPlan
+        ? `<span class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-2xs" title="확정계획: ${planGroup?.name || '미입력'} (${planGroup?.locType || '내부'})">계획변경</span>`
+        : '';
+
+      const groupLabelBg = isSubSlot ? 'bg-slate-500' : (programEditMode === 'plan' ? 'bg-indigo-600' : 'bg-blue-600');
+      const cardMinH = isSubSlot ? 'min-h-[150px]' : 'min-h-[210px]';
+      const effectiveCardBg = (isSubSlot && locType === '내부')
+        ? 'bg-white/90 border-slate-200'
+        : cardBgClass;
+
       html += `
-        <div class="${cardBgClass} border rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-h-[210px] transition-all">
+        <div class="${effectiveCardBg} border rounded-2xl ${isSubSlot ? 'p-3 sm:p-4' : 'p-4 sm:p-5'} flex flex-col justify-between ${cardMinH} transition-all">
           <div>
-            <div class="flex justify-between items-center mb-2.5 gap-1.5 flex-wrap">
+            <div class="flex justify-between items-center mb-2 gap-1.5 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="bg-blue-600 text-white text-sm font-black px-2.5 py-1 rounded-lg shadow-2xs">그룹 ${group.id}</span>
-                <span class="text-sm sm:text-base font-extrabold text-slate-800 bg-white/90 border border-slate-200 px-2.5 py-0.5 rounded-md">
+                <span class="${groupLabelBg} text-white ${isSubSlot ? 'text-xs' : 'text-sm'} font-black px-2.5 py-0.5 rounded-lg shadow-2xs">그룹 ${group.id}</span>
+                <span class="text-xs sm:text-sm font-extrabold text-slate-800 bg-white/90 border border-slate-200 px-2 py-0.5 rounded-md">
                   ${groupUsersCount}/${activeGroupStaffCount} (${groupTotalSum}명)
                 </span>
+                ${changedBadgeHtml}
               </div>
               <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-3 py-1 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-lg shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
             </div>
 
-            <h4 class="font-black text-lg sm:text-xl mb-1.5 truncate">${displayProgName}</h4>
+            <h4 class="font-black ${isSubSlot ? 'text-base sm:text-lg' : 'text-lg sm:text-xl'} mb-1.5 truncate">${displayProgName}</h4>
             
-            <div class="flex items-center gap-2 mb-3">
-              <span class="text-base sm:text-lg text-slate-700 font-bold truncate"><i class="fa-solid fa-location-dot text-rose-500"></i> ${group.loc || '장소미정'}</span>
+            <div class="flex items-center gap-2 mb-2.5">
+              <span class="${isSubSlot ? 'text-sm sm:text-base' : 'text-base sm:text-lg'} text-slate-700 font-bold truncate"><i class="fa-solid fa-location-dot text-rose-500"></i> ${group.loc || '장소미정'}</span>
               <span class="${locBadgeClass} text-xs sm:text-sm font-extrabold px-2.5 py-0.5 rounded-md">${locType}</span>
             </div>
             
@@ -477,11 +694,15 @@ function openEditGroupModal(slotIdx, gIdx) {
   editingGroupIdx = gIdx;
 
   initScheduleForWeek(currentWeekOffset);
-  const group = weeklySchedules[currentWeekOffset]?.[currentDayIdx]?.slots?.[slotIdx]?.groups?.[gIdx];
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const dayData = getEditableDayData(currentDateStr, currentWeekOffset, currentDayIdx);
+  const group = dayData?.slots?.[slotIdx]?.groups?.[gIdx];
 
   if (!group) return alert("프로그램 정보를 찾을 수 없습니다.");
 
-  document.getElementById('modalSlotTitle').innerText = `그룹 ${group.id} 프로그램 수정`;
+  const modeLabel = programEditMode === 'plan' ? ' [확정계획 수정]' : '';
+  document.getElementById('modalSlotTitle').innerText = `${TIME_SLOTS[slotIdx].shortName} 그룹 ${group.id} 프로그램 수정${modeLabel}`;
   
   const isPaid = !!group.isPaid;
   const radios = document.getElementsByName('modalIsPaidRadio');
@@ -575,7 +796,8 @@ function renderModalMatchingGroups() {
   const weekInfo = getWeekInfo(currentWeekOffset);
   const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
   const currentYM = currentDateStr.substring(0, 7);
-  const currentSlotGroups = weeklySchedules[currentWeekOffset]?.[currentDayIdx]?.slots?.[editingSlotIdx]?.groups || [];
+  const dayData = getEditableDayData(currentDateStr, currentWeekOffset, currentDayIdx);
+  const currentSlotGroups = dayData?.slots?.[editingSlotIdx]?.groups || [];
 
   const takenStaffByOtherGroups = new Set();
   const takenUsersByOtherGroups = new Set();
@@ -772,7 +994,11 @@ function toggleModalIndividualUser(uName) {
 function saveGroupModal() {
   if (editingSlotIdx === null || editingGroupIdx === null) return;
 
-  const group = weeklySchedules[currentWeekOffset]?.[currentDayIdx]?.slots?.[editingSlotIdx]?.groups?.[editingGroupIdx];
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const currentYM = currentDateStr.substring(0, 7);
+  const dayData = getEditableDayData(currentDateStr, currentWeekOffset, currentDayIdx);
+  const group = dayData?.slots?.[editingSlotIdx]?.groups?.[editingGroupIdx];
   if (!group) return;
 
   const isPaid = document.querySelector('input[name="modalIsPaidRadio"]:checked')?.value === 'paid';
@@ -791,10 +1017,6 @@ function saveGroupModal() {
   
   group.matchedStaffNames = [...tempGroupStaffNames];
   group.separatedStaffNames = [...tempSeparatedStaffNames];
-
-  const weekInfo = getWeekInfo(currentWeekOffset);
-  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
-  const currentYM = currentDateStr.substring(0, 7);
 
   const cleanCustomUsers = tempGroupUserNames.filter(uName => {
     const isCoveredByNormalTeam = tempGroupStaffNames.some(sName => {
@@ -1113,11 +1335,14 @@ function renderUserTimetableCalendar() {
       }
     }
 
-    const slotProgNames = ['-', '-', '-'];
+    const slotProgNames = TIME_SLOTS.map(() => '');
 
     if (dayData && !isOff && !isEndedOrResigned && !isOnLeaveOrVacation) {
+      const effectiveSlots = (dayData.slots && dayData.slots.length === 3)
+        ? [createEmptyProgramSlot(), dayData.slots[0], createEmptyProgramSlot(), dayData.slots[1], dayData.slots[2], createEmptyProgramSlot()]
+        : (dayData.slots || []);
       TIME_SLOTS.forEach((slot, sIdx) => {
-        const slotGroup = dayData.slots[sIdx]?.groups || [];
+        const slotGroup = effectiveSlots[sIdx]?.groups || [];
         for (const g of slotGroup) {
           let matched = false;
 
@@ -1186,15 +1411,21 @@ function renderUserTimetableCalendar() {
         <div class="flex-1 flex items-center justify-center text-xs font-bold text-amber-600">${leaveBodyText}</div>
       `;
     } else {
-      dayCard.className = "border rounded-xl p-2 min-h-[95px] sm:min-h-[115px] flex flex-col justify-between bg-white border-slate-200 shadow-2xs";
+      dayCard.className = "border rounded-xl p-2 min-h-[115px] sm:min-h-[135px] flex flex-col justify-between bg-white border-slate-200 shadow-2xs";
+      const rowsHtml = TIME_SLOTS.map((slot, sIdx) => {
+        const pName = slotProgNames[sIdx];
+        if (slot.isSub && !pName) return '';
+        const colorClass = slot.isSub
+          ? 'text-slate-400'
+          : (slot.key === '오전' ? 'text-blue-600' : (slot.key === '오후1' ? 'text-emerald-600' : 'text-amber-600'));
+        return `<div class="truncate ${slot.isSub ? 'text-slate-500' : 'text-slate-800'}"><span class="font-bold ${colorClass} text-[10px]">${slot.shortName}</span> ${pName || '-'}</div>`;
+      }).join('');
       dayCard.innerHTML = `
         <div class="font-black text-xs sm:text-sm text-slate-800 mb-1 border-b border-slate-100 pb-0.5">
           ${day}일
         </div>
-        <div class="space-y-1 text-[11px] sm:text-xs flex-1">
-          <div class="truncate text-slate-700"><span class="font-bold text-blue-600 text-[10px]">오전</span> ${slotProgNames[0]}</div>
-          <div class="truncate text-slate-700"><span class="font-bold text-emerald-600 text-[10px]">오후1</span> ${slotProgNames[1]}</div>
-          <div class="truncate text-slate-700"><span class="font-bold text-amber-600 text-[10px]">오후2</span> ${slotProgNames[2]}</div>
+        <div class="space-y-0.5 text-[11px] flex-1">
+          ${rowsHtml}
         </div>
       `;
     }
