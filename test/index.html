@@ -454,59 +454,59 @@
           <!-- [SECTION 3-2-5] SLIDE 5: 출결 및 바우처 집계 관리 모듈 뷰 -->
           <!-- =================================================================== -->
           <div class="swiper-slide">
-            <section id="section-attendance" class="main-section space-y-4 pb-2">
+            <section id="section-attendance" class="main-section space-y-2 pb-2">
 
               <!-- 1. 상단 월 이동 & 바우처 파일 업로드 / 기준시간 설정 컨트롤 바 -->
-              <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <button onclick="changeAttMonth(-1)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 rounded-xl flex items-center justify-center font-bold">
-                    <i class="fa-solid fa-chevron-left text-sm"></i>
+              <div class="bg-white rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 border border-slate-200 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button onclick="changeAttMonth(-1)" class="w-8 h-8 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center justify-center font-bold">
+                    <i class="fa-solid fa-chevron-left text-xs"></i>
                   </button>
-                  <h2 id="attMonthTitle" class="text-base sm:text-xl font-black text-slate-900">2026년 12월 바우처관리</h2>
-                  <button onclick="changeAttMonth(1)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 rounded-xl flex items-center justify-center font-bold">
-                    <i class="fa-solid fa-chevron-right text-sm"></i>
+                  <h2 id="attMonthTitle" class="text-base sm:text-lg font-black text-slate-900">2026년 12월 바우처관리</h2>
+                  <button onclick="changeAttMonth(1)" class="w-8 h-8 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center justify-center font-bold">
+                    <i class="fa-solid fa-chevron-right text-xs"></i>
                   </button>
-                  <span id="attWorkingDaysBadge" class="text-xs font-black text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl whitespace-nowrap">근무일 0일</span>
+                  <span id="attWorkingDaysBadge" class="text-xs font-black text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg whitespace-nowrap">근무일 0일</span>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                <div class="flex flex-wrap items-center gap-1.5 w-full lg:w-auto">
                   <input type="file" id="voucherFileInput" accept=".xlsx,.xls,.xlsm,.csv" multiple onchange="handleVoucherFileUpload(event)" class="hidden">
-                  <button onclick="document.getElementById('voucherFileInput').click()" class="flex-1 sm:flex-none px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-md shadow-blue-600/20 flex items-center justify-center gap-1.5 whitespace-nowrap">
+                  <button onclick="document.getElementById('voucherFileInput').click()" class="flex-1 sm:flex-none px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-sm shadow-blue-600/20 flex items-center justify-center gap-1.5 whitespace-nowrap">
                     <i class="fa-solid fa-file-excel"></i> 바우처 엑셀 불러오기
                   </button>
-                  <button onclick="openAttendanceStdHoursModal()" class="flex-1 sm:flex-none px-3.5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-black text-xs sm:text-sm rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap">
+                  <button onclick="openAttendanceStdHoursModal()" class="flex-1 sm:flex-none px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-black text-xs sm:text-sm rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap">
                     <i class="fa-solid fa-sliders"></i> 기준시간 설정
                   </button>
-                  <button onclick="exportCurrentAttendanceExcel()" class="px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-black text-xs sm:text-sm rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap">
+                  <button onclick="exportCurrentAttendanceExcel()" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-black text-xs sm:text-sm rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap">
                     <i class="fa-solid fa-download"></i> 엑셀 저장
                   </button>
-                  <button onclick="clearCurrentMonthAttendance()" class="px-3 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs sm:text-sm rounded-xl flex items-center justify-center gap-1 whitespace-nowrap" title="현재 월 업로드 데이터 초기화">
+                  <button onclick="clearCurrentMonthAttendance()" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs sm:text-sm rounded-xl flex items-center justify-center gap-1 whitespace-nowrap" title="현재 월 업로드 데이터 초기화">
                     <i class="fa-solid fa-trash-can"></i> 초기화
                   </button>
                 </div>
               </div>
 
-              <!-- 2. 피벗 컨트롤러 (보기 축 전환 / 제공인력 선택 바 / 표시 값 체크박스 / 이상 필터 / 검색) -->
-              <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-                <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3">
+              <!-- 2. 피벗 컨트롤러 (보기 축 전환 / 제공인력 선택 바 / 표시 값 체크박스) -->
+              <div class="bg-white rounded-2xl px-3.5 py-2 border border-slate-200 shadow-sm space-y-2">
+                <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-2">
                   <!-- 보기 축 전환 탭 -->
-                  <div class="flex flex-wrap gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 w-full xl:w-auto">
-                    <button id="attViewBtn-user" onclick="setAttPivotView('user')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-black bg-blue-600 text-white shadow-xs whitespace-nowrap">
+                  <div class="flex flex-wrap gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 w-full xl:w-auto">
+                    <button id="attViewBtn-user" onclick="setAttPivotView('user')" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs sm:text-sm font-black bg-blue-600 text-white shadow-xs whitespace-nowrap">
                       <i class="fa-solid fa-table-cells"></i> 이용인별 보기
                     </button>
-                    <button id="attViewBtn-by_staff" onclick="setAttPivotView('by_staff')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
+                    <button id="attViewBtn-by_staff" onclick="setAttPivotView('by_staff')" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
                       <i class="fa-solid fa-user-check"></i> 제공인력별 보기
                     </button>
-                    <button id="attViewBtn-summary" onclick="setAttPivotView('summary')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
+                    <button id="attViewBtn-summary" onclick="setAttPivotView('summary')" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
                       <i class="fa-solid fa-chart-pie"></i> 월간이용율
                     </button>
-                    <button id="attViewBtn-settlement" onclick="setAttPivotView('settlement')" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
+                    <button id="attViewBtn-settlement" onclick="setAttPivotView('settlement')" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap">
                       <i class="fa-solid fa-won-sign"></i> 바우처정산
                     </button>
                   </div>
 
                   <!-- 표시 항목 체크박스 (주말 숨김 제거 -> 항상 주말 회색 표시) -->
-                  <div id="attMetricToggles" class="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-bold text-slate-700 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200 w-full xl:w-auto">
+                  <div id="attMetricToggles" class="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm font-bold text-slate-700 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 w-full xl:w-auto">
                     <span class="text-slate-400 font-black text-xs">표시열:</span>
                     <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="attChkNormal" checked onchange="onAttOptionChange()" class="w-4 h-4 accent-blue-600"> 정상</label>
                     <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="attChkTransport" checked onchange="onAttOptionChange()" class="w-4 h-4 accent-blue-600"> 송영</label>
@@ -517,7 +517,7 @@
                 </div>
 
                 <!-- 제공인력별 보기 선택 시 노출되는 제공인력 선택 리스트 바 -->
-                <div id="attStaffPickerBox" class="hidden p-3 bg-blue-50/60 border border-blue-200 rounded-xl space-y-2">
+                <div id="attStaffPickerBox" class="hidden px-3 py-2 bg-blue-50/60 border border-blue-200 rounded-xl space-y-1.5">
                   <div class="flex items-center justify-between">
                     <span class="text-xs font-black text-blue-900"><i class="fa-solid fa-id-card-clip text-blue-600"></i> 조회할 담당 제공인력을 선택하세요 (매칭된 이용인 및 결석·휴가 시 대체인력 내역이 함께 표시됩니다)</span>
                   </div>
