@@ -1443,6 +1443,17 @@ function saveAttendanceStdHoursModal() {
     u.voucherType = voucherType;
     u.hasCustomStdHours = hasCustomStdHours;
     u.dailyStdHours = dailyStdHours;
+
+    // 바우처 구분 변경 시 시간표용 이용 시간 유형도 모순 없게 자동 보정 ('기타'는 유지)
+    if (u.hoursType !== '기타') {
+      if (voucherType === '확장형' && u.hoursType !== '09~17') {
+        u.hoursType = '09~17';
+      } else if (voucherType === '기본형' && (u.hoursType === '09~17' || !u.hoursType)) {
+        u.hoursType = '09~15';
+      } else if (u.hoursType === '12~17') {
+        u.hoursType = '12~18';
+      }
+    }
   });
 
   saveAll();

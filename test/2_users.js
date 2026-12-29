@@ -217,9 +217,9 @@ function openUserModal(id = null) {
   editingUserId = id;
   const todayStr = new Date().toISOString().split('T')[0];
   const u = users.find(x => x.id === id) || { 
-    name: '', birth: '', startDate: todayStr, endDate: '', status: '이용중', voucherType: '기본형', hasCustomStdHours: false, dailyStdHours: null, hoursType: '09~17', transport: '이용', customSchedule: {}, leaveInfo: { start: '', end: '', reason: '' }
+    name: '', birth: '', startDate: todayStr, endDate: '', status: '이용중', voucherType: '확장형', hasCustomStdHours: false, dailyStdHours: null, hoursType: '09~17', transport: '이용', customSchedule: {}, leaveInfo: { start: '', end: '', reason: '' }
   };
-  const vInfo = id ? getUserVoucherInfo(u) : { voucherType: '기본형', baseDaily: 6, hasCustomStdHours: false, dailyMap: { '월': 6, '화': 6, '수': 6, '목': 6, '금': 6 } };
+  const vInfo = id ? getUserVoucherInfo(u) : { voucherType: '확장형', baseDaily: 8, hasCustomStdHours: false, dailyMap: { '월': 8, '화': 8, '수': 8, '목': 8, '금': 8 } };
   
   const titleEl = document.getElementById('userModalTitle');
   if (titleEl) titleEl.innerText = id ? '이용인 정보 수정' : '이용인 신규 등록';
@@ -229,10 +229,12 @@ function openUserModal(id = null) {
   document.getElementById('uStartDate').value = u.startDate || todayStr;
   document.getElementById('uEndDate').value = u.endDate || '';
   document.getElementById('uStatus').value = u.status || '이용중';
-  document.getElementById('uHoursType').value = (u.hoursType === '12~17' ? '12~18' : u.hoursType) || '09~17';
 
   const vTypeEl = document.getElementById('uVoucherType');
   if (vTypeEl) vTypeEl.value = vInfo.voucherType;
+  const savedHoursType = (u.hoursType === '12~17' ? '12~18' : u.hoursType) || (vInfo.voucherType === '확장형' ? '09~17' : '09~15');
+  syncHoursTypeOptionsByVoucherType(savedHoursType);
+
   const customStdChk = document.getElementById('uHasCustomStdHours');
   if (customStdChk) customStdChk.checked = vInfo.hasCustomStdHours;
   DAY_NAMES.forEach(d => {
@@ -281,9 +283,35 @@ function toggleUserModalStatusUI() {
 // 📌 2-5. 이용인 등록 및 수정 모달창 닫기
 function closeUserModal() { document.getElementById('userModal').classList.add('hidden'); }
 
-// 📌 2-5-B. 바우처 구분(기본형/확장형) 변경 시 예외 미체크 상태면 기본 일 시간(6/8) 동기화
+// 📌 2-5-A. 바우처 구분에 맞춰 이용 시간 유형(uHoursType) 선택지 동적 제한
+function syncHoursTypeOptionsByVoucherType(preferredValue = null) {
+  const vType = document.getElementById('uVoucherType')?.value || '확장형';
+  const selectEl = document.getElementById('uHoursType');
+  if (!selectEl) return;
+
+  const currentVal = preferredValue !== null ? preferredValue : selectEl.value;
+  const options = vType === '확장형'
+    ? [
+        { value: '09~17', label: '09:00 ~ 17:00 (전일)' },
+        { value: '기타', label: '기타 (요일별 선택)' }
+      ]
+    : [
+        { value: '09~15', label: '09:00 ~ 15:00 (오전~오후1)' },
+        { value: '12~18', label: '12:00 ~ 18:00 (오후1~오후2)' },
+        { value: '기타', label: '기타 (요일별 선택)' }
+      ];
+
+  selectEl.innerHTML = options.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+  const validValues = options.map(o => o.value);
+  selectEl.value = validValues.includes(currentVal) ? currentVal : options[0].value;
+}
+
+// 📌 2-5-B. 바우처 구분(기본형/확장형) 변경 시 이용 시간 유형 연동 + 예외 미체크 시 일 시간(6/8) 동기화
 function onUserVoucherTypeChange() {
   const vType = document.getElementById('uVoucherType')?.value || '기본형';
+  syncHoursTypeOptionsByVoucherType();
+  toggleCustomScheduleUI();
+
   const base = vType === '확장형' ? 8 : 6;
   const isCustom = document.getElementById('uHasCustomStdHours')?.checked;
   if (!isCustom) {
