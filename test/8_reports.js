@@ -538,32 +538,37 @@ function renderActivityRecordSheetHTML(data) {
       const pTime = p ? `${p.start} ~ ${p.end}` : '';
       const aTime = a ? `${a.start} ~ ${a.end}` : '';
 
+      // 같은 날짜 내부 행 사이 가로선을 투명 처리해 하루 프로그램이 한 칸처럼 보이게 함
+      const topBorderCls = idx === 0 ? 'border-t border-t-slate-500' : 'border-t-0';
+      const bottomBorderCls = idx === rowSpan - 1 ? 'border-b border-b-slate-500' : 'border-b-0';
+      const innerCellBorder = `border-x border-x-slate-400 ${topBorderCls} ${bottomBorderCls}`;
+
       bodyRowsHtml += `<tr class="${rowBg}">`;
       if (idx === 0) {
         bodyRowsHtml += `
-          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center font-bold">${d.shortDate}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center ${d.dayLabel === '일' ? 'text-rose-600' : (d.dayLabel === '토' ? 'text-blue-600' : '')}">${d.dayLabel}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center">${d.providerDisplay}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center font-bold">${d.shortDate}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center ${d.dayLabel === '일' ? 'text-rose-600' : (d.dayLabel === '토' ? 'text-blue-600' : '')}">${d.dayLabel}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center">${d.providerDisplay}</td>
         `;
       }
 
       bodyRowsHtml += `
-        <td class="border border-slate-400 px-1 py-0.5 text-center whitespace-nowrap">${pTime}</td>
-        <td class="border border-slate-400 px-1.5 py-0.5 text-left">${p?.name || ''}</td>
-        <td class="border border-slate-400 px-1 py-0.5 text-center">${p?.name ? p.locType : ''}</td>
-        <td class="border border-slate-400 px-1 py-0.5 text-center whitespace-nowrap">${aTime}</td>
-        <td class="border border-slate-400 px-1.5 py-0.5 text-left">${a?.name || ''}</td>
-        <td class="border border-slate-400 px-1 py-0.5 text-center">${a?.name ? a.locType : ''}</td>
+        <td class="${innerCellBorder} px-1 py-0.5 text-center whitespace-nowrap">${pTime}</td>
+        <td class="${innerCellBorder} px-1.5 py-0.5 text-left">${p?.name || ''}</td>
+        <td class="${innerCellBorder} px-1 py-0.5 text-center">${p?.name ? p.locType : ''}</td>
+        <td class="${innerCellBorder} px-1 py-0.5 text-center whitespace-nowrap">${aTime}</td>
+        <td class="${innerCellBorder} px-1.5 py-0.5 text-left">${a?.name || ''}</td>
+        <td class="${innerCellBorder} px-1 py-0.5 text-center">${a?.name ? a.locType : ''}</td>
       `;
 
       if (idx === 0) {
         bodyRowsHtml += `
-          <td rowspan="${rowSpan}" class="border border-slate-400 px-1.5 py-0.5 text-left text-[10px] leading-tight">${d.noteText || ''}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayInternal)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayExternal)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayCoop)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayTransport)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-400 px-1 py-0.5 text-center font-bold">${d.isWeekend ? '' : fmtN(d.dayTotal)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-500 px-1.5 py-0.5 text-left text-[10px] leading-tight">${d.noteText || ''}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayInternal)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayExternal)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayCoop)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayTransport)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center font-bold">${d.isWeekend ? '' : fmtN(d.dayTotal)}</td>
         `;
       }
       bodyRowsHtml += `</tr>`;
