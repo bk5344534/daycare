@@ -260,7 +260,7 @@ function buildUserMonthlyReportData(year, month, uName) {
 
     // 일별 바우처 집계 및 대체인력 감지
     const dayVouchers = voucherByDate[dateStr] || [];
-    const dayTransport = dayVouchers.filter(r => r.cat === '송영').reduce((s, r) => s + Number(r.hours || 0), 0);
+    const voucherTransport = dayVouchers.filter(r => r.cat === '송영').reduce((s, r) => s + Number(r.hours || 0), 0);
     const daySubStaffs = [...new Set(dayVouchers.filter(r => assignedStaffName && r.staffName && r.staffName !== assignedStaffName).map(r => r.staffName))];
     const providerOnVac = !isWeekend && assignedStaffName && typeof isStaffOnVacationOnDate === 'function'
       ? isStaffOnVacationOnDate(assignedStaffName, dateStr)
@@ -278,7 +278,7 @@ function buildUserMonthlyReportData(year, month, uName) {
       notesParts.push('제공인력 연차');
     }
 
-    let dayInternal = 0, dayExternal = 0, dayCoop = 0;
+    let dayInternal = 0, dayExternal = 0, dayCoop = 0, slotTransport = 0;
     const rows = [];
 
     if (!isWeekend && !isOff) {
@@ -293,7 +293,8 @@ function buildUserMonthlyReportData(year, month, uName) {
         }
         const effectiveActual = a || (p ? { ...p } : null);
         if (effectiveActual && effectiveActual.name) {
-          if (effectiveActual.locType === '외부') dayExternal += effectiveActual.hours;
+          if (effectiveActual.locType === '송영') slotTransport += effectiveActual.hours;
+          else if (effectiveActual.locType === '외부') dayExternal += effectiveActual.hours;
           else if (effectiveActual.locType === '협력') dayCoop += effectiveActual.hours;
           else dayInternal += effectiveActual.hours;
         }
@@ -308,6 +309,9 @@ function buildUserMonthlyReportData(year, month, uName) {
         });
       });
     }
+
+    // 바우처 승인 데이터가 있으면 바우처 송영시간을 우선, 미업로드 일자는 일정의 송영시간을 반영
+    const dayTransport = dayVouchers.length > 0 ? voucherTransport : slotTransport;
 
     totalInternal += dayInternal;
     totalExternal += dayExternal;

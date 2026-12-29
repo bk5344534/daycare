@@ -325,7 +325,7 @@ function getSubSlotUserAssignment(dayData, slotIdx, uObj, uName, dayName, dateSt
 
   if (slot.key === '등원') {
     if (attending && isUserTransportEnabled(uObj)) {
-      return { name: '송영', locType: groups[0]?.locType || '내부', isSub: true };
+      return { name: '송영', locType: '송영', isSub: true };
     }
     for (let gIdx = 1; gIdx < groups.length; gIdx++) {
       const g = groups[gIdx];
@@ -767,7 +767,7 @@ function renderProgramSchedule() {
               <h4 class="font-black text-base sm:text-lg mb-1.5 truncate">${displayTitle}</h4>
               <div class="flex items-center gap-2 mb-2">
                 <span class="text-xs sm:text-sm text-slate-600 font-bold truncate"><i class="fa-solid fa-location-dot text-rose-400"></i> ${isFixedTransport ? (group.loc || '차량/등원') : (group.loc || '장소미정')}</span>
-                <span class="${locBadgeClass} text-[11px] font-extrabold px-2 py-0.5 rounded-md">${locType}</span>
+                ${isFixedTransport ? '' : `<span class="${locBadgeClass} text-[11px] font-extrabold px-2 py-0.5 rounded-md">${locType}</span>`}
               </div>
               ${badgesHtml}
             </div>
@@ -1073,6 +1073,12 @@ function openEditGroupModal(slotIdx, gIdx) {
 
   document.getElementById('modalProgLoc').value = group.loc || '';
   
+  const locTypeBox = document.getElementById('modalLocTypeBox');
+  if (locTypeBox) {
+    if (isFixedTransport) locTypeBox.classList.add('hidden');
+    else locTypeBox.classList.remove('hidden');
+  }
+
   const locRadios = document.getElementsByName('modalLocType');
   locRadios.forEach(r => r.checked = (r.value === (group.locType || '내부')));
 
@@ -1447,7 +1453,7 @@ async function saveGroupModal() {
   }
 
   group.loc = document.getElementById('modalProgLoc').value.trim();
-  group.locType = document.querySelector('input[name="modalLocType"]:checked')?.value || '내부';
+  group.locType = isFixedTransport ? '송영' : (document.querySelector('input[name="modalLocType"]:checked')?.value || '내부');
 
   if (slotObj.key === '등원' || slotObj.key === '하원') {
     group.matchedStaffNames = [];
