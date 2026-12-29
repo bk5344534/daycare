@@ -44,6 +44,7 @@ let extraCosts = JSON.parse(localStorage.getItem('center_extra_costs')) || [];
 let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')) || {};
 let attendanceRecords = JSON.parse(localStorage.getItem('center_attendance_records')) || {};
 let monthlyStdHoursConfigs = JSON.parse(localStorage.getItem('center_monthly_std_hours')) || {};
+let voucherSettings = JSON.parse(localStorage.getItem('center_voucher_settings')) || { baseUnitPrice: 17270, providerOrder: [] };
 
 // 📌 이용인 필터 상태: 'active'(이용중 기본), 'onLeave'(휴원), 'ended'(종료), 'all'(전체)
 let userFilter = 'active';
@@ -100,6 +101,7 @@ function attachFirebaseListener() {
       if (data.weeklySchedules) weeklySchedules = data.weeklySchedules;
       attendanceRecords = data.attendanceRecords || {};
       monthlyStdHoursConfigs = data.monthlyStdHoursConfigs || {};
+      if (data.voucherSettings) voucherSettings = data.voucherSettings;
       if (data.systemPin) systemPin = data.systemPin;
       if (data.adminPass) adminPass = data.adminPass;
       
@@ -112,6 +114,7 @@ function attachFirebaseListener() {
       localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
       localStorage.setItem('center_attendance_records', JSON.stringify(attendanceRecords));
       localStorage.setItem('center_monthly_std_hours', JSON.stringify(monthlyStdHoursConfigs));
+      localStorage.setItem('center_voucher_settings', JSON.stringify(voucherSettings));
       localStorage.setItem('center_pin_code', systemPin);
       localStorage.setItem('center_admin_pass', adminPass);
     }
@@ -183,6 +186,7 @@ function saveAll() {
   localStorage.setItem('center_weekly_schedules', JSON.stringify(weeklySchedules));
   localStorage.setItem('center_attendance_records', JSON.stringify(attendanceRecords));
   localStorage.setItem('center_monthly_std_hours', JSON.stringify(monthlyStdHoursConfigs));
+  localStorage.setItem('center_voucher_settings', JSON.stringify(voucherSettings));
   localStorage.setItem('center_admin_pass', adminPass);
 
   if (firebaseDb) {
@@ -199,6 +203,7 @@ function saveAll() {
       weeklySchedules, 
       attendanceRecords,
       monthlyStdHoursConfigs,
+      voucherSettings,
       systemPin, 
       adminPass,
       lastUpdated: Date.now()

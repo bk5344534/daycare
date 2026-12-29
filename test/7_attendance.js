@@ -127,9 +127,54 @@ function changeAttMonth(delta) {
   if (typeof syncMainSwiperHeight === 'function') syncMainSwiperHeight(50);
 }
 
+function getOrderedProviderList(activeProviders) {
+  const order = (typeof voucherSettings !== 'undefined' && Array.isArray(voucherSettings?.providerOrder))
+    ? voucherSettings.providerOrder
+    : [];
+  return [...(activeProviders || [])].sort((a, b) => {
+    const ia = order.indexOf(a.name);
+    const ib = order.indexOf(b.name);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return (a.name || '').localeCompare(b.name || '', 'ko-KR');
+  });
+}
+
+function moveAttProviderOrder(staffName, dir) {
+  if (!lastAttendanceModel) return;
+  const currentNames = getOrderedProviderList(lastAttendanceModel.activeProviders).map(p => p.name);
+  const idx = currentNames.indexOf(staffName);
+  if (idx === -1) return;
+  const nextIdx = idx + dir;
+  if (nextIdx < 0 || nextIdx >= currentNames.length) return;
+
+  const tmp = currentNames[idx];
+  currentNames[idx] = currentNames[nextIdx];
+  currentNames[nextIdx] = tmp;
+
+  if (typeof voucherSettings === 'undefined' || !voucherSettings) {
+    voucherSettings = { baseUnitPrice: 17270, providerOrder: [] };
+  }
+  voucherSettings.providerOrder = currentNames;
+  saveAll();
+  renderAttendanceSection();
+}
+
+function updateVoucherBaseUnitPrice(val) {
+  const parsed = parseInt(String(val || '').replace(/[^0-9]/g, ''), 10);
+  if (!parsed || parsed < 1000) return alert('올바른 바우처 기본 단가를 입력해 주세요.');
+  if (typeof voucherSettings === 'undefined' || !voucherSettings) {
+    voucherSettings = { baseUnitPrice: 17270, providerOrder: [] };
+  }
+  voucherSettings.baseUnitPrice = parsed;
+  saveAll();
+  renderAttendanceSection();
+}
+
 function setAttPivotView(view) {
   attPivotView = view;
-  ['user', 'by_staff', 'summary'].forEach(v => {
+  ['user', 'by_staff', 'summary', 'settlement'].forEach(v => {
     const btn = document.getElementById(`attViewBtn-${v}`);
     if (!btn) return;
     btn.className = v === view
@@ -139,7 +184,7 @@ function setAttPivotView(view) {
 
   const metricBox = document.getElementById('attMetricToggles');
   if (metricBox) {
-    if (view === 'summary') metricBox.classList.add('opacity-50', 'pointer-events-none');
+    if (view === 'summary' || view === 'settlement') metricBox.classList.add('opacity-50', 'pointer-events-none');
     else metricBox.classList.remove('opacity-50', 'pointer-events-none');
   }
 
@@ -561,13 +606,19 @@ function buildMonthlyAttendanceModel(year, month) {
   });
   validList.forEach(r => userNameSet.add(r.userName));
 
-  const registeredOrder = (users || []).map(u => u.name);
+  // 제공인력 정렬 순서 (사용자 지정 순서 우선 -> 미지정 시 가나다순)
+  const orderedProviders = getOrderedProviderList(activeProviders);
+  const providerRank = {};
+  orderedProviders.forEach((p, idx) => { providerRank[p.name] = idx; });
+
   const userNames = Array.from(userNameSet).sort((a, b) => {
-    const ia = registeredOrder.indexOf(a);
-    const ib = registeredOrder.indexOf(b);
-    if (ia !== -1 && ib !== -1) return ia - ib;
-    if (ia !== -1) return -1;
-    if (ib !== -1) return 1;
+    const sa = assignedStaffByUser[a] || '';
+    const sb = assignedStaffByUser[b] || '';
+    const ra = sa && providerRank[sa] !== undefined ? providerRank[sa] : 9999;
+    const rb = sb && providerRank[sb] !== undefined ? providerRank[sb] : 9999;
+    if (ra !== rb) return ra - rb;
+    if (sa !== sb) return sa.localeCompare(sb, 'ko-KR');
+    // 같은 제공인력 안에서는 이용인 가나다순
     return a.localeCompare(b, 'ko-KR');
   });
 
@@ -754,6 +805,52 @@ function buildMonthlyAttendanceModel(year, month) {
       ? Math.round(Math.min(sum.remExpectedHours, rawMargin) * 100) / 100
       : 0;
 
+    // 바우처 정산 (1차 1~10일 / 2차 11~20일 / 3차 21~말일 + 인정결제)
+    const baseUnitPrice = Number(voucherSettings?.baseUnitPrice || 17270);
+    const assignedMatchedCount = assignedStaffByUser[uName]
+      ? (matchedUsersByStaff[assignedStaffByUser[uName]]?.length || 2)
+      : 2;
+    const hasConcentratedRec = validList.some(r => r.userName === uName && r.userRatio && r.userRatio.includes('집중'));
+    const ratioPct = (hasConcentratedRec || assignedMatchedCount === 1) ? 150 : 100;
+    const unitPrice = ratioPct === 150
+      ? Math.round((baseUnitPrice * 1.5) / 10) * 10
+      : baseUnitPrice;
+
+    let p1Hours = 0, p2Hours = 0, p3ActualHours = 0;
+    days.forEach(d => {
+      const c = cellMap[`${d.dateStr}__${uName}`];
+      if (!c) return;
+      const dayActual = c.normal + c.transport;
+      if (d.day <= 10) p1Hours += dayActual;
+      else if (d.day <= 20) p2Hours += dayActual;
+      else p3ActualHours += dayActual;
+    });
+    const p3Hours = Math.round((p3ActualHours + sum.recognized) * 100) / 100;
+    p1Hours = Math.round(p1Hours * 100) / 100;
+    p2Hours = Math.round(p2Hours * 100) / 100;
+
+    const p1Amount = Math.floor((p1Hours * unitPrice) / 10) * 10;
+    const p2Amount = Math.floor((p2Hours * unitPrice) / 10) * 10;
+    const p3Amount = Math.floor((p3Hours * unitPrice) / 10) * 10;
+    const settleTotalHours = Math.round((p1Hours + p2Hours + p3Hours) * 100) / 100;
+    const settleTotalAmount = p1Amount + p2Amount + p3Amount;
+
+    const fullMaxAmount = unitPrice * limit;
+    const under80Amount = Math.floor((Math.min(limit, projectedRaw) * unitPrice) / 10) * 10;
+    const settleDiffAmount = fullMaxAmount - settleTotalAmount;
+
+    sum.settlement = {
+      ratioPct,
+      unitPrice,
+      p1Hours, p1Amount,
+      p2Hours, p2Amount,
+      p3Hours, p3ActualHours, p3Amount,
+      settleTotalHours, settleTotalAmount,
+      fullMaxAmount,
+      under80Amount,
+      settleDiffAmount
+    };
+
     userSummaries[uName] = sum;
   });
 
@@ -831,7 +928,8 @@ function renderAttendanceSection() {
 
   const activeUsersForAvg = model.userNames.map(n => model.userSummaries[n]).filter(s => s.total > 0 || s.uObj);
   const totalQuotaSum = activeUsersForAvg.reduce((a, s) => a + (s.vInfo?.monthlyLimit || 132), 0);
-  const avgRate = totalQuotaSum > 0 ? Math.round((model.kpi.totalHours / totalQuotaSum) * 1000) / 10 : 0;
+  const totalActualSum = activeUsersForAvg.reduce((a, s) => a + (s.actualHours || 0), 0);
+  const avgRate = totalQuotaSum > 0 ? Math.round((totalActualSum / totalQuotaSum) * 1000) / 10 : 0;
 
   kpiBox.innerHTML = `
     <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs">
@@ -875,9 +973,13 @@ function renderAttendanceSection() {
     filter: attStatusFilter
   };
 
-  // 월간이용율 뷰는 엑셀 업로드 전에도 월초 시뮬레이션(80% 가능 여부 확인)을 위해 표시 허용
+  // 월간이용율·바우처정산 뷰는 엑셀 업로드 전에도 월초 시뮬레이션을 위해 표시 허용
   if (attPivotView === 'summary') {
     wrapper.innerHTML = renderMonthlyUsageRateTableHTML(model, opts);
+    return;
+  }
+  if (attPivotView === 'settlement') {
+    wrapper.innerHTML = renderVoucherSettlementTableHTML(model, opts);
     return;
   }
 
@@ -903,12 +1005,12 @@ function renderAttendanceSection() {
   }
 }
 
-// 📌 '제공인력별 보기' 제공인력 선택 리스트 렌더링
+// 📌 '제공인력별 보기' 제공인력 선택 & 정렬 순서 변경 리스트 렌더링
 function renderAttStaffPickerUI(model) {
   const listEl = document.getElementById('attStaffPickerList');
   if (!listEl) return;
 
-  const providers = [...model.activeProviders].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+  const providers = getOrderedProviderList(model.activeProviders);
   if (providers.length === 0) {
     listEl.innerHTML = `<span class="text-xs font-bold text-slate-400">해당 월에 근무 중인 제공인력이 없습니다.</span>`;
     return;
@@ -918,19 +1020,25 @@ function renderAttStaffPickerUI(model) {
     attSelectedStaff = providers[0].name;
   }
 
-  listEl.innerHTML = providers.map(p => {
+  listEl.innerHTML = providers.map((p, idx) => {
     const matched = model.matchedUsersByStaff[p.name] || [];
     const isActive = p.name === attSelectedStaff;
+    const canLeft = idx > 0;
+    const canRight = idx < providers.length - 1;
     return `
-      <button onclick="selectAttProvider('${p.name}')"
-              class="px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
-                isActive
-                  ? 'bg-blue-600 text-white shadow-sm border border-blue-600'
-                  : 'bg-white text-slate-700 hover:bg-blue-100/60 border border-slate-200'
-              }">
-        <span>${p.name}</span>
-        <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-500'}">${matched.length}명</span>
-      </button>
+      <div class="flex items-center rounded-xl border transition-all ${
+        isActive ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200'
+      }">
+        <button onclick="moveAttProviderOrder('${p.name}', -1)" ${canLeft ? '' : 'disabled'} title="왼쪽으로 이동"
+                class="px-1.5 py-1.5 text-[10px] ${canLeft ? 'hover:opacity-75 cursor-pointer' : 'opacity-25 cursor-not-allowed'}">◀</button>
+        <button onclick="selectAttProvider('${p.name}')"
+                class="px-1.5 py-1.5 text-xs font-black flex items-center gap-1 whitespace-nowrap">
+          <span>${p.name}</span>
+          <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-500'}">${matched.length}</span>
+        </button>
+        <button onclick="moveAttProviderOrder('${p.name}', 1)" ${canRight ? '' : 'disabled'} title="오른쪽으로 이동"
+                class="px-1.5 py-1.5 text-[10px] ${canRight ? 'hover:opacity-75 cursor-pointer' : 'opacity-25 cursor-not-allowed'}">▶</button>
+      </div>
     `;
   }).join('');
 }
@@ -998,20 +1106,45 @@ function renderUserDateMatrixHTML(model, opts) {
     return `<div class="p-8 text-center text-slate-400 font-bold">조건에 해당하는 이용인이 없습니다.</div>`;
   }
 
+  // 같은 제공인력끼리 그룹 헤더 묶음 생성 (결제ID 함께 표시)
+  const providerGroups = [];
+  targetUsers.forEach(uName => {
+    const pName = model.userSummaries[uName]?.assignedStaff || '미매칭';
+    const lastGrp = providerGroups[providerGroups.length - 1];
+    if (lastGrp && lastGrp.staffName === pName) {
+      lastGrp.users.push(uName);
+    } else {
+      const sObj = (staff || []).find(s => s.name === pName);
+      providerGroups.push({
+        staffName: pName,
+        paymentId: sObj?.paymentId || '',
+        users: [uName]
+      });
+    }
+  });
+
   let html = `
     <div class="overflow-auto max-h-[72vh]">
       <table class="w-full text-xs border-collapse text-center whitespace-nowrap">
         <thead class="sticky top-0 z-30 bg-slate-100 text-slate-800 shadow-2xs">
           <tr>
-            <th rowspan="2" class="sticky left-0 z-40 bg-slate-100 p-2.5 border-b border-r border-slate-300 font-black min-w-[62px]">날짜</th>
-            <th rowspan="2" class="sticky left-[62px] z-40 bg-slate-100 p-2 border-b border-r-2 border-slate-300 font-black min-w-[38px]">요일</th>
+            <th rowspan="3" class="sticky left-0 z-40 bg-slate-100 p-2.5 border-b border-r border-slate-300 font-black min-w-[62px]">날짜</th>
+            <th rowspan="3" class="sticky left-[62px] z-40 bg-slate-100 p-2 border-b border-r-2 border-slate-300 font-black min-w-[38px]">요일</th>
+            ${providerGroups.map(g => `
+              <th colspan="${g.users.length * span}" class="px-2 py-1.5 border-b border-r-2 border-slate-300 bg-blue-50/90 text-blue-900">
+                <div class="font-black text-xs sm:text-sm">${g.staffName}</div>
+                ${g.paymentId ? `<div class="text-[10px] font-bold text-blue-600">${g.paymentId}</div>` : `<div class="text-[10px] font-bold text-slate-400">ID 미등록</div>`}
+              </th>
+            `).join('')}
+          </tr>
+          <tr>
             ${targetUsers.map(uName => {
               const sum = model.userSummaries[uName];
               const vBadge = sum.vInfo.voucherType === '확장형' ? 'text-indigo-700' : 'text-emerald-700';
               return `
-                <th colspan="${span}" class="p-2 border-b border-r-2 border-slate-300 bg-slate-50">
+                <th colspan="${span}" class="px-2 py-1.5 border-b border-r-2 border-slate-300 bg-slate-50">
                   <div class="font-black text-slate-900 text-xs sm:text-sm">${uName}</div>
-                  <div class="text-[10px] font-bold text-slate-500">${sum.assignedStaff} · <span class="${vBadge}">${sum.vInfo.monthlyLimit}h</span></div>
+                  <div class="text-[10px] font-bold ${vBadge}">${sum.vInfo.voucherType} ${sum.vInfo.monthlyLimit}h</div>
                 </th>
               `;
             }).join('')}
@@ -1114,18 +1247,22 @@ function renderUserDateMatrixHTML(model, opts) {
             <td colspan="2" class="sticky left-0 z-20 bg-blue-50 p-2 border-r-2 border-slate-300 text-blue-900">총 이용시간</td>
             ${targetUsers.map(uName => {
               const sum = model.userSummaries[uName];
-              return `<td colspan="${span}" class="p-2 border-r-2 border-slate-300 text-sm font-black text-blue-700">${fmtHours(sum.total)}h</td>`;
+              return `<td colspan="${span}" class="p-2 border-r-2 border-slate-300 text-sm font-black text-blue-700">
+                <div>${fmtHours(sum.actualHours)}h</div>
+                ${sum.recognized > 0 ? `<div class="text-[10px] font-bold text-slate-400">(인정 ${fmtHours(sum.recognized)}h 제외)</div>` : ''}
+              </td>`;
             }).join('')}
           </tr>
           <tr class="bg-indigo-50/60 border-t border-slate-200">
             <td colspan="2" class="sticky left-0 z-20 bg-indigo-50 p-2 border-r-2 border-slate-300 text-indigo-900">월간이용율</td>
             ${targetUsers.map(uName => {
               const sum = model.userSummaries[uName];
-              const over = sum.total > sum.vInfo.monthlyLimit;
+              const remActual = Math.round((sum.vInfo.monthlyLimit - sum.actualHours) * 100) / 100;
+              const over = sum.actualHours > sum.vInfo.monthlyLimit;
               return `
                 <td colspan="${span}" class="p-2 border-r-2 border-slate-300 text-xs ${over ? 'text-rose-700 bg-rose-100/60' : 'text-indigo-800'}">
-                  <div>${sum.usageRate}%</div>
-                  <div class="text-[10px] font-bold text-slate-500">(잔여 ${fmtHours(sum.remainHours)}h)</div>
+                  <div class="font-black">${sum.currentRate}%</div>
+                  <div class="text-[10px] font-bold text-slate-500">(잔여 ${fmtHours(remActual)}h)</div>
                 </td>
               `;
             }).join('')}
@@ -1452,6 +1589,132 @@ function renderByProviderUsersMatrixHTML(model, opts) {
   `;
 
   return html;
+}
+
+// 📌 [VIEW 5] 바우처정산 (1차 1~10일 / 2차 11~20일 / 3차 21~말일+인정 / 합계 / 80% 예상금액 비교)
+function renderVoucherSettlementTableHTML(model, opts) {
+  const rows = model.userNames
+    .map(n => model.userSummaries[n])
+    .filter(s => {
+      if (opts.query) {
+        if (!s.userName.toLowerCase().includes(opts.query) && !(s.assignedStaff || '').toLowerCase().includes(opts.query)) return false;
+      }
+      return true;
+    });
+
+  if (rows.length === 0) {
+    return `<div class="p-8 text-center text-slate-400 font-bold">조건에 해당하는 이용인이 없습니다.</div>`;
+  }
+
+  const basePrice = Number(voucherSettings?.baseUnitPrice || 17270);
+  const tot = {
+    p1Hours: 0, p1Amount: 0,
+    p2Hours: 0, p2Amount: 0,
+    p3Hours: 0, p3Amount: 0,
+    settleTotalHours: 0, settleTotalAmount: 0,
+    fullMaxAmount: 0, under80Amount: 0, settleDiffAmount: 0
+  };
+  rows.forEach(s => {
+    const st = s.settlement;
+    tot.p1Hours += st.p1Hours; tot.p1Amount += st.p1Amount;
+    tot.p2Hours += st.p2Hours; tot.p2Amount += st.p2Amount;
+    tot.p3Hours += st.p3Hours; tot.p3Amount += st.p3Amount;
+    tot.settleTotalHours += st.settleTotalHours; tot.settleTotalAmount += st.settleTotalAmount;
+    tot.fullMaxAmount += st.fullMaxAmount; tot.under80Amount += st.under80Amount; tot.settleDiffAmount += st.settleDiffAmount;
+  });
+
+  return `
+    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs font-bold">
+      <div class="flex flex-wrap items-center gap-3 text-slate-700">
+        <span class="flex items-center gap-1.5">
+          <i class="fa-solid fa-won-sign text-blue-600"></i> 기본 바우처 단가:
+          <input type="number" id="voucherBasePriceInput" value="${basePrice}" step="10"
+                 onchange="updateVoucherBaseUnitPrice(this.value)"
+                 class="w-24 px-2 py-1 border border-blue-300 rounded-lg bg-white text-center font-black text-blue-800 outline-none"> 원
+        </span>
+        <span class="text-slate-400">|</span>
+        <span class="text-[11px] text-slate-600">집중(150%): <strong class="text-indigo-700">${(Math.round((basePrice * 1.5) / 10) * 10).toLocaleString()}원</strong> · 2인/그룹(100%): <strong class="text-slate-800">${basePrice.toLocaleString()}원</strong></span>
+      </div>
+      <div class="text-[11px] text-slate-500">10원 미만 절사(ROUNDDOWN -1) 적용 · 3차에 인정결제 시간 합산</div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs border-collapse text-center whitespace-nowrap">
+        <thead class="bg-slate-100 text-slate-700 font-black border-b-2 border-slate-300">
+          <tr>
+            <th rowspan="2" class="sticky left-0 z-20 bg-slate-100 p-2.5 text-left border-r border-slate-300 min-w-[74px]">이용인</th>
+            <th rowspan="2" class="p-2 border-r border-slate-200">담당교사</th>
+            <th rowspan="2" class="p-2 border-r border-slate-200">구분</th>
+            <th rowspan="2" class="p-2 border-r border-slate-200">비율</th>
+            <th rowspan="2" class="p-2 border-r-2 border-slate-300">단가</th>
+            <th colspan="2" class="p-1.5 border-b border-r-2 border-slate-300 bg-blue-50 text-blue-900">1차 (1~10일)</th>
+            <th colspan="2" class="p-1.5 border-b border-r-2 border-slate-300 bg-sky-50 text-sky-900">2차 (11~20일)</th>
+            <th colspan="2" class="p-1.5 border-b border-r-2 border-slate-300 bg-indigo-50 text-indigo-900">3차 (21~말일+인정)</th>
+            <th colspan="2" class="p-1.5 border-b border-r-2 border-slate-300 bg-emerald-50 text-emerald-900">현재 정산 합계</th>
+            <th rowspan="2" class="p-2 border-r border-slate-200 bg-amber-50 text-amber-900">80% 달성 시<br>예상(만액)</th>
+            <th rowspan="2" class="p-2 border-r border-slate-200 bg-rose-50 text-rose-800">80% 미달 시<br>예상 금액</th>
+            <th rowspan="2" class="p-2 bg-slate-50 text-slate-700">만액 대비<br>차액</th>
+          </tr>
+          <tr>
+            <th class="p-1.5 border-r border-slate-200 bg-blue-50/70">시간</th>
+            <th class="p-1.5 border-r-2 border-slate-300 bg-blue-50/70">금액</th>
+            <th class="p-1.5 border-r border-slate-200 bg-sky-50/70">시간</th>
+            <th class="p-1.5 border-r-2 border-slate-300 bg-sky-50/70">금액</th>
+            <th class="p-1.5 border-r border-slate-200 bg-indigo-50/70">시간</th>
+            <th class="p-1.5 border-r-2 border-slate-300 bg-indigo-50/70">금액</th>
+            <th class="p-1.5 border-r border-slate-200 bg-emerald-50/70">시간</th>
+            <th class="p-1.5 border-r-2 border-slate-300 bg-emerald-50/70">금액</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 font-bold">
+          ${rows.map(s => {
+            const st = s.settlement;
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="sticky left-0 z-10 bg-white p-2.5 text-left font-black text-slate-900 border-r border-slate-300">${s.userName}</td>
+                <td class="p-2 text-slate-700 border-r border-slate-200">${s.assignedStaff}</td>
+                <td class="p-2 border-r border-slate-200">
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-black ${s.vInfo.voucherType === '확장형' ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800'}">${s.vInfo.monthlyLimit}h</span>
+                </td>
+                <td class="p-2 border-r border-slate-200 ${st.ratioPct === 150 ? 'text-rose-700 font-black' : 'text-slate-600'}">${st.ratioPct}%</td>
+                <td class="p-2 text-right border-r-2 border-slate-300 text-slate-600">${st.unitPrice.toLocaleString()}</td>
+                <td class="p-2 border-r border-slate-100">${fmtHours(st.p1Hours)}</td>
+                <td class="p-2 text-right border-r-2 border-slate-300">${st.p1Amount.toLocaleString()}</td>
+                <td class="p-2 border-r border-slate-100">${fmtHours(st.p2Hours)}</td>
+                <td class="p-2 text-right border-r-2 border-slate-300">${st.p2Amount.toLocaleString()}</td>
+                <td class="p-2 border-r border-slate-100">
+                  ${fmtHours(st.p3Hours)}
+                  ${s.recognized > 0 ? `<span class="block text-[9px] text-amber-700">(인정 ${fmtHours(s.recognized)})</span>` : ''}
+                </td>
+                <td class="p-2 text-right border-r-2 border-slate-300">${st.p3Amount.toLocaleString()}</td>
+                <td class="p-2 border-r border-slate-100 bg-emerald-50/30 font-black text-emerald-900">${fmtHours(st.settleTotalHours)}h</td>
+                <td class="p-2 text-right border-r-2 border-slate-300 bg-emerald-50/30 font-black text-emerald-800">${st.settleTotalAmount.toLocaleString()}</td>
+                <td class="p-2 text-right border-r border-slate-200 bg-amber-50/30 font-black text-amber-900">${st.fullMaxAmount.toLocaleString()}</td>
+                <td class="p-2 text-right border-r border-slate-200 bg-rose-50/25 ${s.canReach80 ? 'text-slate-400' : 'text-rose-700 font-black'}">${st.under80Amount.toLocaleString()}</td>
+                <td class="p-2 text-right font-black ${st.settleDiffAmount > 0 ? 'text-rose-600' : 'text-slate-400'}">${st.settleDiffAmount.toLocaleString()}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+        <tfoot class="bg-slate-100 border-t-2 border-slate-300 font-black text-slate-900">
+          <tr>
+            <td colspan="5" class="sticky left-0 z-10 bg-slate-100 p-2.5 text-center border-r-2 border-slate-300">전체 합계 (${rows.length}명)</td>
+            <td class="p-2 border-r border-slate-200">${fmtHours(tot.p1Hours)}</td>
+            <td class="p-2 text-right border-r-2 border-slate-300 text-blue-800">${tot.p1Amount.toLocaleString()}</td>
+            <td class="p-2 border-r border-slate-200">${fmtHours(tot.p2Hours)}</td>
+            <td class="p-2 text-right border-r-2 border-slate-300 text-sky-800">${tot.p2Amount.toLocaleString()}</td>
+            <td class="p-2 border-r border-slate-200">${fmtHours(tot.p3Hours)}</td>
+            <td class="p-2 text-right border-r-2 border-slate-300 text-indigo-800">${tot.p3Amount.toLocaleString()}</td>
+            <td class="p-2 border-r border-slate-200 bg-emerald-100/60 text-emerald-900">${fmtHours(tot.settleTotalHours)}h</td>
+            <td class="p-2 text-right border-r-2 border-slate-300 bg-emerald-100/60 text-emerald-900">${tot.settleTotalAmount.toLocaleString()}</td>
+            <td class="p-2 text-right border-r border-slate-200 bg-amber-100/60 text-amber-900">${tot.fullMaxAmount.toLocaleString()}</td>
+            <td class="p-2 text-right border-r border-slate-200 bg-rose-100/50 text-rose-800">${tot.under80Amount.toLocaleString()}</td>
+            <td class="p-2 text-right text-rose-700">${tot.settleDiffAmount.toLocaleString()}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  `;
 }
 
 // 📌 [VIEW 4] 월간이용율 (80% 인정결제 충족 예측 & 앞으로 결석 가능 시간 확인표)
@@ -1809,7 +2072,7 @@ function exportCurrentAttendanceExcel() {
   if (!table) return alert('내보낼 집계 표가 없습니다.');
   if (typeof XLSX === 'undefined') return alert('엑셀 라이브러리가 아직 로드되지 않았습니다.');
 
-  const viewLabel = { user: '이용인별', user_staff: '이용인x제공인력', by_staff: `제공인력_${attSelectedStaff}`, summary: '월간이용율' }[attPivotView] || '집계';
+  const viewLabel = { user: '이용인별보기', by_staff: `제공인력_${attSelectedStaff}`, summary: '월간이용율', settlement: '바우처정산' }[attPivotView] || '집계';
   const wb = XLSX.utils.table_to_book(table, { sheet: `${attYear}년${attMonth}월` });
   XLSX.writeFile(wb, `바우처관리_${attYear}-${String(attMonth).padStart(2, '0')}_${viewLabel}.xlsx`);
 }
