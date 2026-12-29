@@ -1634,17 +1634,33 @@ function closeAttendanceDetailModal() {
   document.getElementById('attendanceDetailModal')?.classList.add('hidden');
 }
 
-// 📌 월별(attYear-attMonth) 기준시간 설정 모달 열기 (바우처 구분은 읽기전용 표시)
+// 📌 기준시간 설정 모달 전용 현재 조회 연·월
+let stdModalYear = attYear;
+let stdModalMonth = attMonth;
+
+// 📌 월별 기준시간 설정 모달 열기 (바우처 구분은 읽기전용 표시)
 function openAttendanceStdHoursModal() {
-  const ym = `${attYear}-${String(attMonth).padStart(2, '0')}`;
+  stdModalYear = attYear;
+  stdModalMonth = attMonth;
+  const ym = `${stdModalYear}-${String(stdModalMonth).padStart(2, '0')}`;
   const mCfg = getMonthlyStdConfigForYM(ym);
   renderStdHoursModalWithConfig(ym, mCfg);
   document.getElementById('attendanceStdHoursModal')?.classList.remove('hidden');
 }
 
+// 📌 기준시간 설정 모달 내 이전달/다음달 이동
+function changeStdModalMonth(delta) {
+  stdModalMonth += delta;
+  if (stdModalMonth < 1) { stdModalMonth = 12; stdModalYear -= 1; }
+  if (stdModalMonth > 12) { stdModalMonth = 1; stdModalYear += 1; }
+  const ym = `${stdModalYear}-${String(stdModalMonth).padStart(2, '0')}`;
+  const mCfg = getMonthlyStdConfigForYM(ym);
+  renderStdHoursModalWithConfig(ym, mCfg);
+}
+
 function renderStdHoursModalWithConfig(ym, mCfg) {
   const titleEl = document.getElementById('stdModalMonthTitle');
-  if (titleEl) titleEl.innerText = `${attYear}년 ${attMonth}월 기준시간 설정`;
+  if (titleEl) titleEl.innerText = `${stdModalYear}년 ${stdModalMonth}월 기준시간 설정`;
 
   const basicInp = document.getElementById('stdMonthDefaultBasic');
   const extInp = document.getElementById('stdMonthDefaultExt');
@@ -1741,11 +1757,11 @@ function onBulkStdCustomToggle(uid, vType) {
 
 // 📌 전월 기준시간 설정(공통 기본시간 + 개별 예외) 불러오기
 function copyPrevMonthStdHours() {
-  let py = attYear, pm = attMonth - 1;
+  let py = stdModalYear, pm = stdModalMonth - 1;
   if (pm < 1) { pm = 12; py -= 1; }
   const prevYM = `${py}-${String(pm).padStart(2, '0')}`;
   const prevCfg = getMonthlyStdConfigForYM(prevYM);
-  const curYM = `${attYear}-${String(attMonth).padStart(2, '0')}`;
+  const curYM = `${stdModalYear}-${String(stdModalMonth).padStart(2, '0')}`;
   renderStdHoursModalWithConfig(curYM, JSON.parse(JSON.stringify(prevCfg)));
 }
 
@@ -1754,7 +1770,7 @@ function closeAttendanceStdHoursModal() {
 }
 
 function saveAttendanceStdHoursModal() {
-  const ym = `${attYear}-${String(attMonth).padStart(2, '0')}`;
+  const ym = `${stdModalYear}-${String(stdModalMonth).padStart(2, '0')}`;
   const defaultBasic = parseFloat(document.getElementById('stdMonthDefaultBasic')?.value) || 6;
   const defaultExt = parseFloat(document.getElementById('stdMonthDefaultExt')?.value) || 8;
   const overrides = {};

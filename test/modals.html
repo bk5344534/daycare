@@ -707,7 +707,14 @@
       <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-slate-100 shrink-0">
         <div>
           <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-indigo-600"></i> <span id="stdModalMonthTitle">2026년 12월 기준시간 설정</span>
+            <i class="fa-solid fa-sliders text-indigo-600"></i>
+            <button type="button" onclick="changeStdModalMonth(-1)" class="w-7 h-7 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center justify-center text-slate-700 text-xs transition-all" title="이전달">
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <span id="stdModalMonthTitle">2026년 12월 기준시간 설정</span>
+            <button type="button" onclick="changeStdModalMonth(1)" class="w-7 h-7 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center justify-center text-slate-700 text-xs transition-all" title="다음달">
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
           </h3>
           <p class="text-xs font-bold text-slate-400 mt-0.5">바우처 구분(기본형/확장형)은 이용인 탭 카드에서 변경하며, 이곳에서는 월별 기본 일 시간 및 예외 이용인 시간을 설정합니다.</p>
         </div>
