@@ -1332,11 +1332,11 @@ function renderByProviderUsersMatrixHTML(model, opts) {
       <div class="text-[11px] text-purple-700"><i class="fa-solid fa-circle-info"></i> 담당 제공인력 휴가·결석 시 투입된 대체인력 열이 보라색으로 함께 표시됩니다.</div>
     </div>
     <div class="overflow-auto max-h-[70vh]">
-      <table class="w-full text-xs border-collapse text-center whitespace-nowrap">
+      <table class="w-auto text-xs border-collapse text-center whitespace-nowrap border-r-2 border-slate-300">
         <thead class="sticky top-0 z-30 bg-slate-100 text-slate-800 shadow-2xs">
           <tr>
-            <th rowspan="3" class="sticky left-0 z-40 bg-slate-100 p-2.5 border-b border-r border-slate-300 font-black min-w-[62px]">날짜</th>
-            <th rowspan="3" class="sticky left-[62px] z-40 bg-slate-100 p-2 border-b border-r-2 border-slate-300 font-black min-w-[44px]">요일</th>
+            <th rowspan="3" class="sticky left-0 z-40 bg-slate-100 p-2.5 border-b border-r border-slate-300 font-black w-[70px] min-w-[70px]">날짜</th>
+            <th rowspan="3" class="sticky left-[70px] z-40 bg-slate-100 p-2 border-b border-r-2 border-slate-300 font-black w-[50px] min-w-[50px]">요일</th>
             ${userGroups.map(g => {
               const sum = model.userSummaries[g.userName];
               return `
@@ -1356,7 +1356,7 @@ function renderByProviderUsersMatrixHTML(model, opts) {
           </tr>
           <tr>
             ${flatCols.map(() => mCols.map((mc, idx) => `
-              <th class="px-2 py-1 bg-slate-100 border-b ${idx === span - 1 ? 'border-r-2 border-slate-300' : 'border-r border-slate-200'} text-[11px] font-bold text-slate-600 min-w-[42px]">${mc.label}</th>
+              <th class="px-2 py-1.5 bg-slate-100 border-b ${idx === span - 1 ? 'border-r-2 border-slate-300' : 'border-r border-slate-200'} text-[11px] font-bold text-slate-600 w-[72px] min-w-[72px]">${mc.label}</th>
             `).join('')).join('')}
           </tr>
         </thead>
@@ -1368,8 +1368,8 @@ function renderByProviderUsersMatrixHTML(model, opts) {
     const providerOnVac = !d.isWeekend && typeof isStaffOnVacationOnDate === 'function' && isStaffOnVacationOnDate(attSelectedStaff, d.dateStr);
 
     html += `<tr class="${st.rowBg}">`;
-    html += `<td class="sticky left-0 z-20 ${st.stickyBg} px-2 py-1.5 border-r border-slate-300/70 font-black ${d.isWeekend ? 'text-slate-500' : 'text-slate-800'}">${d.dateStr.slice(5)}</td>`;
-    html += `<td class="sticky left-[62px] z-20 ${st.stickyBg} px-1.5 py-1.5 border-r-2 border-slate-300 ${st.dayColor}">
+    html += `<td class="sticky left-0 z-20 ${st.stickyBg} px-2 py-1.5 border-r border-slate-300/70 font-black w-[70px] min-w-[70px] ${d.isWeekend ? 'text-slate-500' : 'text-slate-800'}">${d.dateStr.slice(5)}</td>`;
+    html += `<td class="sticky left-[70px] z-20 ${st.stickyBg} px-1.5 py-1.5 border-r-2 border-slate-300 w-[50px] min-w-[50px] ${st.dayColor}">
       ${d.isHoliday ? '휴무' : d.dayLabel}
       ${providerOnVac ? `<span class="block text-[9px] font-black text-emerald-700 bg-emerald-100 px-1 rounded">휴가</span>` : ''}
     </td>`;
