@@ -852,4 +852,28 @@
     </div>
   </div>
 
+  <!-- 📌 MODAL 23: 확정된 월간 계획 관리 팝업 (덮어쓰기 / 확정 취소) -->
+  <div id="planConfirmActionModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 space-y-4 text-center">
+      <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl mx-auto flex items-center justify-center text-xl">
+        <i class="fa-solid fa-lock"></i>
+      </div>
+      <div>
+        <h3 id="planConfirmActionTitle" class="text-base font-black text-slate-900">이미 확정된 계획이 있습니다</h3>
+        <p id="planConfirmActionSub" class="text-xs font-bold text-slate-500 mt-1 whitespace-pre-line"></p>
+      </div>
+      <div class="space-y-2 pt-1">
+        <button type="button" onclick="executeOverwriteMonthlyPlan()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm rounded-xl shadow-sm">
+          <i class="fa-solid fa-rotate mr-1"></i> 현재 일정으로 덮어쓰기 (재확정)
+        </button>
+        <button type="button" onclick="executeCancelMonthlyPlan()" class="w-full py-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black text-sm rounded-xl">
+          <i class="fa-solid fa-unlock mr-1"></i> 확정 취소 (계획·변경사유 삭제)
+        </button>
+        <button type="button" onclick="closePlanConfirmActionModal()" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs sm:text-sm rounded-xl">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
   

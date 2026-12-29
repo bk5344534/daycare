@@ -347,7 +347,8 @@ function buildUserMonthlyReportData(year, month, uName) {
     const dayName = isWeekend ? '' : DAY_NAMES[dow - 1];
 
     const actualDay = isWeekend ? null : getActualDayDataByDate(dateStr);
-    const planDay = isWeekend ? null : (hasLockedPlan ? (planObj.dates[dateStr] || null) : actualDay);
+    // 확정된 계획이 없으면 계획을 비워둠 (미확정 상태에서 계획서·기록지에 실제 일정이 계획으로 들어가지 않도록)
+    const planDay = isWeekend ? null : (hasLockedPlan ? (planObj.dates[dateStr] || null) : null);
     const isOff = !!(actualDay?.isOffDay || planDay?.isOffDay);
     const offNote = actualDay?.offNote || planDay?.offNote || '';
 
@@ -385,9 +386,12 @@ function buildUserMonthlyReportData(year, month, uName) {
       });
     }
 
-    const isAbsentDay = !isWeekend && !isOff && dayPlannedHours > 0 && !!maxUploadedDate && dateStr <= maxUploadedDate && voucherActualTotal <= 0;
+    const hasVoucherUpToDay = !!maxUploadedDate && dateStr <= maxUploadedDate;
+    const isAbsentDay = !isWeekend && !isOff && dayPlannedHours > 0 && hasVoucherUpToDay && voucherActualTotal <= 0;
     const isShortDay = !isWeekend && !isOff && dayPlannedHours > 0 && voucherActualTotal > 0 && (voucherActualTotal + 0.001 < dayPlannedHours);
     const isExtraDay = !isWeekend && !isOff && dayPlannedHours > 0 && voucherActualTotal > dayPlannedHours + 0.001;
+    // 바우처 데이터가 있는 날짜까지만 활동기록/활동시간 표시 (미업로드 미래 날짜는 공란)
+    const showActualForDay = !isWeekend && !isOff && (hasVoucherUpToDay || voucherActualTotal > 0);
 
     // 30분(0.5시간) 단위 반올림 및 지각/조퇴/추가이용 구분
     const savedNoteObj = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[`${dateStr}__${uName}`]) || null;
@@ -433,7 +437,7 @@ function buildUserMonthlyReportData(year, month, uName) {
 
         rows.push({
           plan: p,
-          actual: isAbsentDay ? null : a
+          actual: (isAbsentDay || !showActualForDay) ? null : a
         });
       });
 
@@ -503,22 +507,22 @@ function buildUserMonthlyReportData(year, month, uName) {
       rows.forEach((row) => {
         const p = row.plan;
         const a = row.actual;
-        const effectiveActual = isAbsentDay ? null : (isShortDay ? a : (a || (p ? { ...p } : null)));
+        const effectiveActual = (!showActualForDay || isAbsentDay) ? null : (isShortDay ? a : (a || (p ? { ...p } : null)));
         if (effectiveActual && effectiveActual.name) {
           if (effectiveActual.locType === '송영') slotTransport += effectiveActual.hours;
           else if (effectiveActual.locType === '외부') dayExternal += effectiveActual.hours;
           else if (effectiveActual.locType === '협력') dayCoop += effectiveActual.hours;
           else dayInternal += effectiveActual.hours;
         }
-        if (!isAbsentDay && hasLockedPlan && p && a && (p.name !== a.name || p.locType !== a.locType)) {
+        if (showActualForDay && !isAbsentDay && hasLockedPlan && p && a && (p.name !== a.name || p.locType !== a.locType)) {
           const reasonSuffix = a.changeReason ? `, ${a.changeReason}` : '';
           notesParts.push(`변경(${p.name || '미입력'}→${a.name || '미입력'}${reasonSuffix})`);
         }
       });
     }
 
-    // 바우처 승인 데이터가 있으면 바우처 송영시간을 우선, 결석일은 0, 지각/조퇴일은 절단된 송영시간, 미업로드 일자는 일정 송영시간
-    const dayTransport = isAbsentDay ? 0 : (isShortDay ? slotTransport : (dayVouchers.length > 0 ? voucherTransport : slotTransport));
+    // 바우처 데이터가 있는 날까지만 송영시간 반영 (미업로드 날짜는 0, 결석일 0, 지각/조퇴일 절단값)
+    const dayTransport = (!showActualForDay || isAbsentDay) ? 0 : (isShortDay ? slotTransport : (dayVouchers.length > 0 ? voucherTransport : slotTransport));
 
     totalInternal += dayInternal;
     totalExternal += dayExternal;
@@ -540,6 +544,7 @@ function buildUserMonthlyReportData(year, month, uName) {
       isWeekend,
       isOff,
       isAbsentDay,
+      showActualForDay,
       providerOnVac,
       providerDisplay,
       rows,
@@ -632,10 +637,10 @@ function renderActivityReportContent() {
   const redInp = document.getElementById('rptReductionReasonInput');
   if (redInp) redInp.value = data.reductionReason || '';
 
-  // 기록지 시간 vs 바우처 결제시간(정상+송영) 자동 대조 검증 바 렌더링 (활동기록지 뷰에서만 표시)
+  // 기록지 시간 vs 바우처 결제시간(정상+송영) 자동 대조 검증 바 렌더링 (활동기록지 + 계획 확정 시에만 표시)
   const verifyBar = document.getElementById('rptVerifyBar');
   if (verifyBar) {
-    if (rptView !== 'record') {
+    if (rptView !== 'record' || !data.hasLockedPlan) {
       verifyBar.className = 'no-print hidden';
       verifyBar.innerHTML = '';
     } else if (!data.maxUploadedDate) {
@@ -657,6 +662,21 @@ function renderActivityReportContent() {
         <div class="text-[11px] font-bold flex flex-wrap gap-y-1 mt-0.5">${detail}</div>
       `;
     }
+  }
+
+  if (!data.hasLockedPlan && (rptView === 'plan' || rptView === 'record')) {
+    container.innerHTML = `
+      <div class="bg-white rounded-3xl p-12 sm:p-16 border border-amber-200 max-w-xl mx-auto my-8 text-center space-y-3 shadow-sm">
+        <div class="w-14 h-14 bg-amber-50 text-amber-500 rounded-2xl mx-auto flex items-center justify-center text-2xl">
+          <i class="fa-solid fa-lock-open"></i>
+        </div>
+        <h3 class="text-lg sm:text-xl font-black text-slate-900">이달의 계획이 확정되지 않았습니다.</h3>
+        <p class="text-xs sm:text-sm font-bold text-slate-500">
+          프로그램 탭에서 <strong class="text-indigo-700">[계획 확정]</strong> 버튼을 눌러 ${data.year}년 ${data.month}월 계획을 먼저 확정해 주세요.
+        </p>
+      </div>
+    `;
+    return;
   }
 
   if (rptView === 'plan') {
@@ -722,13 +742,14 @@ function renderActivityRecordSheetHTML(data) {
       `;
 
       if (idx === 0) {
+        const blankTimeCol = d.isWeekend || d.isOff || !d.showActualForDay;
         bodyRowsHtml += `
           <td rowspan="${rowSpan}" class="border border-slate-600 px-1 py-0.5 text-left text-[9.5px] leading-tight break-words">${d.noteText || ''}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayInternal)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayExternal)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayCoop)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayTransport)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center font-bold">${d.isWeekend ? '' : fmtN(d.dayTotal)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${blankTimeCol ? '' : fmtN(d.dayInternal)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${blankTimeCol ? '' : fmtN(d.dayExternal)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${blankTimeCol ? '' : fmtN(d.dayCoop)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${blankTimeCol ? '' : fmtN(d.dayTransport)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center font-bold">${blankTimeCol ? '' : fmtN(d.dayTotal)}</td>
         `;
       }
       bodyRowsHtml += `</tr>`;

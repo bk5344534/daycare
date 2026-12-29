@@ -158,9 +158,13 @@ function findUnassignedSlotsInMonth(ym) {
   return issues;
 }
 
-// 📌 월초(또는 수시) 현재 주간일정(weeklySchedules)을 해당 월 '확정 계획(activityPlans[ym])'으로 스냅샷 저장
-async function confirmMonthlyActivityPlan() {
-  const ym = getCurrentProgramMonthYM();
+// 📌 확정 계획 관리 팝업 닫기
+function closePlanConfirmActionModal() {
+  document.getElementById('planConfirmActionModal')?.classList.add('hidden');
+}
+
+// 📌 현재 일정 스냅샷을 activityPlans[ym]에 저장하는 공용 실행 함수
+function saveMonthlyPlanSnapshot(ym) {
   const [y, m] = ym.split('-').map(Number);
 
   // 1일~말일 모든 이용인 배정 완료 여부 검증
@@ -169,20 +173,11 @@ async function confirmMonthlyActivityPlan() {
     const preview = unassignedIssues.slice(0, 10).map(s => `• ${s}`).join('\n');
     const more = unassignedIssues.length > 10 ? `\n...외 ${unassignedIssues.length - 10}건` : '';
     alert(`${y}년 ${m}월 실제 일정에 미배정된 이용인이 있어 계획 확정을 실행할 수 없습니다.\n\n[미배정 내역 - 총 ${unassignedIssues.length}건]\n${preview}${more}\n\n1일부터 말일까지 모든 이용인 배정을 완료한 후 다시 시도해 주세요.`);
-    return;
+    return false;
   }
 
-  const existing = activityPlans?.[ym];
-
-  const msg = existing
-    ? `${y}년 ${m}월 확정 계획이 이미 존재합니다. (${existing.lockedAt || ''})\n현재 일정으로 계획을 덮어써서 다시 확정하시겠습니까?`
-    : `${y}년 ${m}월의 현재 주간 프로그램 일정을 '월간 확정 계획'으로 저장하시겠습니까?\n\n확정 후에는 실제 일정 변경 시 계획과 실제가 자동으로 구분되어 활동기록지에 표시됩니다.`;
-
-  const ok = typeof showCustomConfirm === 'function' ? await showCustomConfirm(msg) : confirm(msg);
-  if (!ok) return;
-
   if (!activityPlans || typeof activityPlans !== 'object') activityPlans = {};
-
+  const existing = activityPlans?.[ym];
   const lastDay = new Date(y, m, 0).getDate();
   const datesSnapshot = {};
 
@@ -211,7 +206,94 @@ async function confirmMonthlyActivityPlan() {
 
   saveAll();
   renderProgramSchedule();
-  alert(`${y}년 ${m}월 활동계획이 확정 저장되었습니다.`);
+  return true;
+}
+
+// 📌 덮어쓰기(재확정) 실행
+function executeOverwriteMonthlyPlan() {
+  const ym = getCurrentProgramMonthYM();
+  const [y, m] = ym.split('-').map(Number);
+  closePlanConfirmActionModal();
+  if (saveMonthlyPlanSnapshot(ym)) {
+    alert(`${y}년 ${m}월 활동계획이 현재 일정으로 다시 확정되었습니다.`);
+  }
+}
+
+// 📌 확정 취소 실행 (확정 계획 + 해당 월 실제 일정의 변경사유 모두 삭제)
+async function executeCancelMonthlyPlan() {
+  const ym = getCurrentProgramMonthYM();
+  const [y, m] = ym.split('-').map(Number);
+  const ok = typeof showCustomConfirm === 'function'
+    ? await showCustomConfirm(`${y}년 ${m}월 계획 확정을 취소하시겠습니까?\n\n취소하면 계획서·기록지의 계획 내용과 실제 일정에 입력된 변경사유가 모두 삭제됩니다.`)
+    : confirm(`${y}년 ${m}월 계획 확정을 취소하시겠습니까?\n\n취소하면 계획서·기록지의 계획 내용과 실제 일정에 입력된 변경사유가 모두 삭제됩니다.`);
+  if (!ok) return;
+
+  closePlanConfirmActionModal();
+
+  // 1. 확정 계획 삭제
+  if (activityPlans && activityPlans[ym]) {
+    delete activityPlans[ym];
+  }
+
+  // 2. 해당 월 실제 일정의 모든 changeReason 삭제
+  const lastDay = new Date(y, m, 0).getDate();
+  for (let d = 1; d <= lastDay; d++) {
+    const dt = new Date(y, m - 1, d);
+    const dow = dt.getDay();
+    if (dow === 0 || dow === 6) continue;
+    const dateStr = `${ym}-${String(d).padStart(2, '0')}`;
+    const offset = calcHolidayWeekOffset(dateStr);
+    const dayData = weeklySchedules[offset]?.[dow - 1];
+    if (dayData?.slots) {
+      dayData.slots.forEach(slot => {
+        (slot.groups || []).forEach(g => {
+          if (g.changeReason) delete g.changeReason;
+        });
+      });
+    }
+  }
+
+  programEditMode = 'actual';
+  saveAll();
+  renderProgramSchedule();
+  alert(`${y}년 ${m}월 계획 확정이 취소되고 변경사유가 초기화되었습니다.`);
+}
+
+// 📌 월초(또는 수시) 현재 주간일정(weeklySchedules)을 해당 월 '확정 계획(activityPlans[ym])'으로 스냅샷 저장
+async function confirmMonthlyActivityPlan() {
+  const ym = getCurrentProgramMonthYM();
+  const [y, m] = ym.split('-').map(Number);
+  const existing = activityPlans?.[ym];
+
+  // 이미 확정된 달이면 [덮어쓰기 / 확정 취소 / 닫기] 팝업 표시
+  if (existing && existing.dates) {
+    const modal = document.getElementById('planConfirmActionModal');
+    if (modal) {
+      const titleEl = document.getElementById('planConfirmActionTitle');
+      const subEl = document.getElementById('planConfirmActionSub');
+      if (titleEl) titleEl.innerText = `${y}년 ${m}월 확정 계획 관리`;
+      if (subEl) subEl.innerText = `확정 일시: ${existing.lockedAt || '-'}\n원하시는 작업을 선택해 주세요.`;
+      modal.classList.remove('hidden');
+      return;
+    }
+  }
+
+  // 미확정 상태면 배정 검증 후 신규 확정
+  const unassignedIssues = findUnassignedSlotsInMonth(ym);
+  if (unassignedIssues.length > 0) {
+    const preview = unassignedIssues.slice(0, 10).map(s => `• ${s}`).join('\n');
+    const more = unassignedIssues.length > 10 ? `\n...외 ${unassignedIssues.length - 10}건` : '';
+    alert(`${y}년 ${m}월 실제 일정에 미배정된 이용인이 있어 계획 확정을 실행할 수 없습니다.\n\n[미배정 내역 - 총 ${unassignedIssues.length}건]\n${preview}${more}\n\n1일부터 말일까지 모든 이용인 배정을 완료한 후 다시 시도해 주세요.`);
+    return;
+  }
+
+  const msg = `${y}년 ${m}월의 현재 주간 프로그램 일정을 '월간 확정 계획'으로 저장하시겠습니까?\n\n확정 후에는 실제 일정 변경 시 계획과 실제가 자동으로 구분되어 활동기록지에 표시됩니다.`;
+  const ok = typeof showCustomConfirm === 'function' ? await showCustomConfirm(msg) : confirm(msg);
+  if (!ok) return;
+
+  if (saveMonthlyPlanSnapshot(ym)) {
+    alert(`${y}년 ${m}월 활동계획이 확정 저장되었습니다.`);
+  }
 }
 
 // 📌 프로그램 탭 상단 계획 확정 상태 배지 & 모드 버튼 동기화
