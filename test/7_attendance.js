@@ -817,24 +817,37 @@ function buildMonthlyAttendanceModel(year, month) {
       : baseUnitPrice;
 
     let p1Hours = 0, p2Hours = 0, p3ActualHours = 0;
+    let p1Amount = 0, p2Amount = 0, p3ActualAmount = 0, recognizedAmount = 0;
     days.forEach(d => {
       const c = cellMap[`${d.dateStr}__${uName}`];
       if (!c) return;
       const dayActual = c.normal + c.transport;
-      if (d.day <= 10) p1Hours += dayActual;
-      else if (d.day <= 20) p2Hours += dayActual;
-      else p3ActualHours += dayActual;
+      let dayActualAmt = 0;
+      (c.records || []).forEach(r => {
+        if (r.cat === '인정') recognizedAmount += Number(r.amount || 0);
+        else dayActualAmt += Number(r.amount || 0);
+      });
+      if (d.day <= 10) {
+        p1Hours += dayActual;
+        p1Amount += dayActualAmt;
+      } else if (d.day <= 20) {
+        p2Hours += dayActual;
+        p2Amount += dayActualAmt;
+      } else {
+        p3ActualHours += dayActual;
+        p3ActualAmount += dayActualAmt;
+      }
     });
     const p3Hours = Math.round((p3ActualHours + sum.recognized) * 100) / 100;
     p1Hours = Math.round(p1Hours * 100) / 100;
     p2Hours = Math.round(p2Hours * 100) / 100;
 
-    const p1Amount = Math.floor((p1Hours * unitPrice) / 10) * 10;
-    const p2Amount = Math.floor((p2Hours * unitPrice) / 10) * 10;
-    const p3Amount = Math.floor((p3Hours * unitPrice) / 10) * 10;
+    // 실제 집계 금액은 업로드된 기초데이터 승인금액 합계 사용 (수식 계산 X)
+    const p3Amount = p3ActualAmount + recognizedAmount;
     const settleTotalHours = Math.round((p1Hours + p2Hours + p3Hours) * 100) / 100;
     const settleTotalAmount = p1Amount + p2Amount + p3Amount;
 
+    // 예상 금액만 단가 기준 수식 계산
     const fullMaxAmount = unitPrice * limit;
     const under80Amount = Math.floor((Math.min(limit, projectedRaw) * unitPrice) / 10) * 10;
     const settleDiffAmount = fullMaxAmount - settleTotalAmount;
@@ -1635,7 +1648,7 @@ function renderVoucherSettlementTableHTML(model, opts) {
         <span class="text-slate-400">|</span>
         <span class="text-[11px] text-slate-600">집중(150%): <strong class="text-indigo-700">${(Math.round((basePrice * 1.5) / 10) * 10).toLocaleString()}원</strong> · 2인/그룹(100%): <strong class="text-slate-800">${basePrice.toLocaleString()}원</strong></span>
       </div>
-      <div class="text-[11px] text-slate-500">10원 미만 절사(ROUNDDOWN -1) 적용 · 3차에 인정결제 시간 합산</div>
+      <div class="text-[11px] text-slate-500">실제 정산 금액: 업로드된 바우처 승인금액 합계 기준 · 예상 금액만 단가 수식 계산</div>
     </div>
 
     <div class="overflow-x-auto">
