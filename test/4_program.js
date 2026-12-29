@@ -986,7 +986,7 @@ function renderProgramSchedule() {
       const planGroup = planDaySnapshot?.slots?.[slotIdx]?.groups?.[gIdx] || null;
       const changedFromPlan = planDaySnapshot && isGroupDifferentFromPlan(group, planGroup);
       const changedBadgeHtml = changedFromPlan
-        ? `<span class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-2xs" title="확정계획: ${planGroup?.name || '미입력'} (${planGroup?.locType || '내부'})">계획변경</span>`
+        ? `<span class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-2xs" title="확정계획: ${planGroup?.name || '미입력'} (${planGroup?.locType || '내부'})${group.changeReason ? ` / 사유: ${group.changeReason}` : ''}">계획변경</span>`
         : '';
 
       const groupLabelBg = isSubSlot ? 'bg-slate-500' : (programEditMode === 'plan' ? 'bg-indigo-600' : 'bg-blue-600');
@@ -1417,6 +1417,46 @@ function toggleModalIndividualUser(uName) {
   }
 }
 
+// 📌 실제 일정 변경 사유 입력 모달 헬퍼
+let progChangeReasonResolve = null;
+
+function applyProgChangeReasonPreset(text) {
+  const inp = document.getElementById('progChangeReasonInput');
+  if (!inp) return;
+  inp.value = text;
+  inp.focus();
+}
+
+function promptProgramChangeReason(summaryText, defaultReason = '') {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('programChangeReasonModal');
+    const sumEl = document.getElementById('progChangeReasonSummary');
+    const inp = document.getElementById('progChangeReasonInput');
+    if (!modal || !inp) {
+      const r = prompt(`일정을 변경하시겠습니까?\n${summaryText}\n\n변경 사유:`, defaultReason);
+      resolve(r === null ? { ok: false, reason: '' } : { ok: true, reason: r.trim() });
+      return;
+    }
+    progChangeReasonResolve = resolve;
+    if (sumEl) sumEl.innerText = summaryText;
+    inp.value = defaultReason || '';
+    modal.classList.remove('hidden');
+    setTimeout(() => inp.focus(), 50);
+  });
+}
+
+function closeProgramChangeReasonModal(confirmed) {
+  const modal = document.getElementById('programChangeReasonModal');
+  const inp = document.getElementById('progChangeReasonInput');
+  if (modal) modal.classList.add('hidden');
+  if (progChangeReasonResolve) {
+    const reason = (inp?.value || '').trim();
+    const res = progChangeReasonResolve;
+    progChangeReasonResolve = null;
+    res({ ok: !!confirmed, reason });
+  }
+}
+
 // 📌 4-15. 수정된 그룹 프로그램 정보 및 배정 데이터 저장
 async function saveGroupModal() {
   if (editingSlotIdx === null || editingGroupIdx === null) return;
@@ -1439,21 +1479,37 @@ async function saveGroupModal() {
   const isFixedTransport = (slotObj.key === '등원' && editingGroupIdx === 0);
 
   const isPaid = !isFixedTransport && document.querySelector('input[name="modalIsPaidRadio"]:checked')?.value === 'paid';
-  
-  if (isFixedTransport) {
-    group.name = '송영';
-    group.isPaid = false;
-  } else if (isPaid) {
-    const progSelect = document.getElementById('modalProgSelect');
-    group.name = progSelect ? progSelect.value : '';
-    group.isPaid = true;
-  } else {
-    group.name = document.getElementById('modalProgName').value.trim();
-    group.isPaid = false;
+  const nextName = isFixedTransport
+    ? '송영'
+    : (isPaid ? (document.getElementById('modalProgSelect')?.value || '') : document.getElementById('modalProgName').value.trim());
+  const nextLoc = document.getElementById('modalProgLoc').value.trim();
+  const nextLocType = isFixedTransport ? '송영' : (document.querySelector('input[name="modalLocType"]:checked')?.value || '내부');
+
+  // 확정 계획이 있는 상태에서 실제 일정을 변경할 때 확인 및 변경 사유 입력
+  let nextChangeReason = group.changeReason || '';
+  if (programEditMode === 'actual' && !isFixedTransport) {
+    const planDay = getLockedPlanDay(currentDateStr);
+    const planGroup = planDay?.slots?.[editingSlotIdx]?.groups?.[editingGroupIdx] || null;
+    if (planGroup) {
+      const pName = (planGroup.name || '').trim();
+      const pLoc = planGroup.locType || '내부';
+      if (nextName !== pName || nextLocType !== pLoc) {
+        const summary = `${currentDateStr.slice(5)} ${slotObj.shortName} 그룹 ${group.id}: ${pName || '미입력'}(${pLoc}) → ${nextName || '미입력'}(${nextLocType})`;
+        const result = await promptProgramChangeReason(summary, nextChangeReason);
+        if (!result.ok) return;
+        nextChangeReason = result.reason;
+      } else {
+        nextChangeReason = '';
+      }
+    }
   }
 
-  group.loc = document.getElementById('modalProgLoc').value.trim();
-  group.locType = isFixedTransport ? '송영' : (document.querySelector('input[name="modalLocType"]:checked')?.value || '내부');
+  group.name = nextName;
+  group.isPaid = isPaid;
+  group.loc = nextLoc;
+  group.locType = nextLocType;
+  if (nextChangeReason) group.changeReason = nextChangeReason;
+  else delete group.changeReason;
 
   if (slotObj.key === '등원' || slotObj.key === '하원') {
     group.matchedStaffNames = [];

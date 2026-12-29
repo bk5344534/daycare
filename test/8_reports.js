@@ -69,7 +69,8 @@ function getUserSlotsFromDayData(dayData, dateStr, dayName, uName, ym) {
           hours: slot.hours,
           name: (g.name || '').trim(),
           locType: g.locType || '내부',
-          isSub: !!slot.isSub
+          isSub: !!slot.isSub,
+          changeReason: g.changeReason || ''
         };
         break;
       }
@@ -417,7 +418,8 @@ function buildUserMonthlyReportData(year, month, uName) {
         }
 
         if (!isAbsentDay && hasLockedPlan && p && a && (p.name !== a.name || p.locType !== a.locType)) {
-          notesParts.push(`${slot.shortName} 변경(${p.name || '미입력'}→${a.name || '미입력'})`);
+          const reasonSuffix = a.changeReason ? `, ${a.changeReason}` : '';
+          notesParts.push(`${slot.shortName} 변경(${p.name || '미입력'}→${a.name || '미입력'}${reasonSuffix})`);
         }
 
         rows.push({
