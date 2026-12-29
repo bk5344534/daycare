@@ -43,38 +43,61 @@
     /* A4 인쇄 전용 스타일 (활동계획서 / 활동기록지 출력) */
     @media print {
       @page { size: A4 portrait; margin: 8mm; }
-      body * { visibility: hidden !important; }
-      #activityRecordModal,
-      #activityRecordModal #activityReportPrintArea,
-      #activityRecordModal #activityReportPrintArea * {
-        visibility: visible !important;
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      /* 뒷배경 앱 화면 및 다른 모달을 레이아웃에서 완전히 제거 (앞쪽 빈 페이지 방지) */
+      #pinLockScreen,
+      #appContent,
+      #modalContainer > div:not(#activityRecordModal),
+      .no-print {
+        display: none !important;
+      }
+      #modalContainer {
+        display: block !important;
+        position: static !important;
+        margin: 0 !important;
+        padding: 0 !important;
       }
       #activityRecordModal {
         position: static !important;
         inset: auto !important;
         background: #fff !important;
         padding: 0 !important;
+        margin: 0 !important;
         display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
       }
       #activityRecordModal > div {
         box-shadow: none !important;
         border: none !important;
         padding: 0 !important;
+        margin: 0 !important;
         height: auto !important;
+        max-height: none !important;
         max-width: 100% !important;
         border-radius: 0 !important;
+        display: block !important;
+        overflow: visible !important;
       }
       #activityReportPrintArea {
         overflow: visible !important;
         background: #fff !important;
         padding: 0 !important;
         margin: 0 !important;
+        height: auto !important;
       }
       .report-sheet {
         padding: 0 !important;
+        margin: 0 !important;
         max-width: 100% !important;
       }
-      .no-print { display: none !important; }
       table { page-break-inside: auto; }
       tr { page-break-inside: avoid; page-break-after: auto; }
       thead { display: table-header-group; }
