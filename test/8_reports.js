@@ -182,15 +182,21 @@ function setReportViewMode(mode) {
 function updateReportViewToggleUI() {
   const btnRec = document.getElementById('rptViewBtn-record');
   const btnPlan = document.getElementById('rptViewBtn-plan');
+  const btnObs = document.getElementById('rptViewBtn-obs');
   if (btnRec) {
     btnRec.className = rptView === 'record'
-      ? 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-black bg-blue-600 text-white shadow-2xs whitespace-nowrap'
-      : 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap';
+      ? 'px-3 py-1 rounded-lg text-xs sm:text-sm font-black bg-blue-600 text-white shadow-2xs whitespace-nowrap'
+      : 'px-3 py-1 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-blue-700 whitespace-nowrap';
   }
   if (btnPlan) {
     btnPlan.className = rptView === 'plan'
-      ? 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-black bg-indigo-600 text-white shadow-2xs whitespace-nowrap'
-      : 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-indigo-700 whitespace-nowrap';
+      ? 'px-3 py-1 rounded-lg text-xs sm:text-sm font-black bg-indigo-600 text-white shadow-2xs whitespace-nowrap'
+      : 'px-3 py-1 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-indigo-700 whitespace-nowrap';
+  }
+  if (btnObs) {
+    btnObs.className = rptView === 'obs'
+      ? 'px-3 py-1 rounded-lg text-xs sm:text-sm font-black bg-emerald-600 text-white shadow-2xs whitespace-nowrap'
+      : 'px-3 py-1 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-emerald-700 whitespace-nowrap';
   }
 }
 
@@ -624,10 +630,13 @@ function renderActivityReportContent() {
   const redInp = document.getElementById('rptReductionReasonInput');
   if (redInp) redInp.value = data.reductionReason || '';
 
-  // 기록지 시간 vs 바우처 결제시간(정상+송영) 자동 대조 검증 바 렌더링
+  // 기록지 시간 vs 바우처 결제시간(정상+송영) 자동 대조 검증 바 렌더링 (활동기록지 뷰에서만 표시)
   const verifyBar = document.getElementById('rptVerifyBar');
   if (verifyBar) {
-    if (!data.maxUploadedDate) {
+    if (rptView !== 'record') {
+      verifyBar.className = 'no-print hidden';
+      verifyBar.innerHTML = '';
+    } else if (!data.maxUploadedDate) {
       verifyBar.className = 'no-print mt-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold shrink-0';
       verifyBar.innerHTML = `<i class="fa-regular fa-clock mr-1"></i> ${data.month}월 바우처 승인 데이터가 아직 업로드되지 않았습니다. (프로그램 예정 시간 기준 표시 중)`;
     } else if (data.mismatchDays.length === 0) {
@@ -650,6 +659,8 @@ function renderActivityReportContent() {
 
   if (rptView === 'plan') {
     container.innerHTML = renderMonthlyPlanPrintHTML(data);
+  } else if (rptView === 'obs') {
+    container.innerHTML = renderObservationLogPrintHTML(data);
   } else {
     container.innerHTML = renderActivityRecordSheetHTML(data);
   }
@@ -936,6 +947,87 @@ function renderMonthlyPlanPrintHTML(data) {
       <div class="grid grid-cols-5 border-l border-b border-r border-slate-600">
         ${cellsHtml}
       </div>
+    </div>
+  `;
+}
+
+// 📌 [양식 3] 주간활동서비스 월별 관찰/상담일지 (상담일지 시트 원형)
+function renderObservationLogPrintHTML(data) {
+  let bodyRowsHtml = '';
+  data.days.forEach(d => {
+    const log = (typeof observationLogs !== 'undefined' && observationLogs?.[`${d.dateStr}__${data.uName}`]) || {};
+    const validActs = (d.rows || []).map(r => r.actual || r.plan).filter(x => x && x.name);
+    const rowList = validActs.length > 0 ? validActs : [null];
+    const rowSpan = rowList.length;
+    const rowBg = d.isWeekend ? 'bg-slate-100/70' : (d.isOff ? 'bg-rose-50/40' : '');
+
+    rowList.forEach((act, idx) => {
+      const topBorderCls = idx === 0 ? 'border-t border-t-slate-600' : 'border-t-0';
+      const bottomBorderCls = idx === rowSpan - 1 ? 'border-b border-b-slate-600' : 'border-b-0';
+      const actTime = act ? `${act.start} ~ ${act.end}` : '';
+      const actName = act ? formatReportProgName(act) : '';
+
+      bodyRowsHtml += `<tr class="${rowBg}">`;
+      if (idx === 0) {
+        bodyRowsHtml += `
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-1 py-1 text-center font-bold whitespace-nowrap">${d.shortDate}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-1 py-1 text-center whitespace-nowrap ${d.dayLabel === '일' ? 'text-rose-600' : (d.dayLabel === '토' ? 'text-blue-600' : '')}">${d.dayLabel}</td>
+        `;
+      }
+      bodyRowsHtml += `
+        <td class="border-l border-l-slate-600 border-r-0 ${topBorderCls} ${bottomBorderCls} px-1 py-0.5 text-center whitespace-nowrap text-[9.5px] text-slate-700">${actTime}</td>
+        <td class="border-l-0 border-r border-r-slate-600 ${topBorderCls} ${bottomBorderCls} px-1 py-0.5 text-left whitespace-nowrap overflow-hidden text-ellipsis">${actName}</td>
+      `;
+      if (idx === 0) {
+        bodyRowsHtml += `
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-1.5 py-1 text-left align-top whitespace-pre-wrap break-words leading-snug">${(log.obs || '').replace(/</g, '&lt;')}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-1.5 py-1 text-left align-top whitespace-pre-wrap break-words leading-snug">${(log.counsel || '').replace(/</g, '&lt;')}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-1.5 py-1 text-left align-top whitespace-pre-wrap break-words leading-snug">${(log.support || '').replace(/</g, '&lt;')}</td>
+        `;
+      }
+      bodyRowsHtml += `</tr>`;
+    });
+  });
+
+  return `
+    <div class="report-sheet box-border bg-white text-slate-900 mx-auto max-w-[1040px] p-4 sm:p-5">
+      <h2 class="text-center text-lg sm:text-xl font-black tracking-tight mb-3">
+        주간활동서비스 월별 관찰/상담일지 (${data.year}년 ${data.month}월)
+      </h2>
+
+      <table class="w-full table-fixed border-collapse border border-slate-700 text-xs mb-3">
+        <tr>
+          <th class="border border-slate-600 bg-slate-200/80 px-2 py-1.5 w-[14%]">수급자(성명)</th>
+          <td class="border border-slate-600 px-2.5 py-1.5 w-[46%] font-black">${data.uName} <span class="font-bold text-slate-600">(${data.vType}, ${data.limit}시간)</span></td>
+          <th class="border border-slate-600 bg-slate-200/80 px-2 py-1.5 w-[16%]">서비스 제공자</th>
+          <td class="border border-slate-600 px-2.5 py-1.5 w-[24%] font-bold text-center">${data.assignedStaffName || '-'}</td>
+        </tr>
+      </table>
+
+      <table class="w-full table-fixed border-collapse border border-slate-700 text-[10px]">
+        <colgroup>
+          <col style="width: 5%;">
+          <col style="width: 3.5%;">
+          <col style="width: 8.5%;">
+          <col style="width: 14%;">
+          <col style="width: 28%;">
+          <col style="width: 20%;">
+          <col style="width: 21%;">
+        </colgroup>
+        <thead class="bg-slate-200/80 font-bold">
+          <tr>
+            <th class="border border-slate-600 px-1 py-1.5 whitespace-nowrap">날짜</th>
+            <th class="border border-slate-600 px-1 py-1.5 whitespace-nowrap">요일</th>
+            <th colspan="2" class="border border-slate-600 px-1 py-1.5">활동내용</th>
+            <th class="border border-slate-600 px-1 py-1.5">관찰내용</th>
+            <th class="border border-slate-600 px-1 py-1.5">상담내용</th>
+            <th class="border border-slate-600 px-1 py-1.5">지원해야 할 내용</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${bodyRowsHtml}
+        </tbody>
+      </table>
     </div>
   `;
 }

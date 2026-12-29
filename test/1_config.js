@@ -45,6 +45,7 @@ let weeklySchedules = JSON.parse(localStorage.getItem('center_weekly_schedules')
 let activityPlans = JSON.parse(localStorage.getItem('center_activity_plans')) || {};
 let attendanceRecords = JSON.parse(localStorage.getItem('center_attendance_records')) || {};
 let attendanceNotes = JSON.parse(localStorage.getItem('center_attendance_notes')) || {};
+let observationLogs = JSON.parse(localStorage.getItem('center_observation_logs')) || {};
 let monthlyStdHoursConfigs = JSON.parse(localStorage.getItem('center_monthly_std_hours')) || {};
 let voucherSettings = JSON.parse(localStorage.getItem('center_voucher_settings')) || { baseUnitPrice: 17270, providerOrder: [] };
 
@@ -107,6 +108,7 @@ function attachFirebaseListener() {
       activityPlans = data.activityPlans || {};
       attendanceRecords = data.attendanceRecords || {};
       attendanceNotes = data.attendanceNotes || {};
+      observationLogs = data.observationLogs || {};
       monthlyStdHoursConfigs = data.monthlyStdHoursConfigs || {};
       if (data.voucherSettings) voucherSettings = data.voucherSettings;
       if (data.systemPin) systemPin = data.systemPin;
@@ -122,6 +124,7 @@ function attachFirebaseListener() {
       localStorage.setItem('center_activity_plans', JSON.stringify(activityPlans));
       localStorage.setItem('center_attendance_records', JSON.stringify(attendanceRecords));
       localStorage.setItem('center_attendance_notes', JSON.stringify(attendanceNotes));
+      localStorage.setItem('center_observation_logs', JSON.stringify(observationLogs));
       localStorage.setItem('center_monthly_std_hours', JSON.stringify(monthlyStdHoursConfigs));
       localStorage.setItem('center_voucher_settings', JSON.stringify(voucherSettings));
       localStorage.setItem('center_pin_code', systemPin);
@@ -196,6 +199,7 @@ function saveAll() {
   localStorage.setItem('center_activity_plans', JSON.stringify(activityPlans));
   localStorage.setItem('center_attendance_records', JSON.stringify(attendanceRecords));
   localStorage.setItem('center_attendance_notes', JSON.stringify(attendanceNotes));
+  localStorage.setItem('center_observation_logs', JSON.stringify(observationLogs));
   localStorage.setItem('center_monthly_std_hours', JSON.stringify(monthlyStdHoursConfigs));
   localStorage.setItem('center_voucher_settings', JSON.stringify(voucherSettings));
   localStorage.setItem('center_admin_pass', adminPass);
@@ -215,6 +219,7 @@ function saveAll() {
       activityPlans,
       attendanceRecords,
       attendanceNotes,
+      observationLogs,
       monthlyStdHoursConfigs,
       voucherSettings,
       systemPin, 
@@ -342,6 +347,7 @@ function renderAllScreens() {
   if (typeof renderProgramSchedule === 'function') renderProgramSchedule();
   if (typeof renderCostSection === 'function') renderCostSection();
   if (typeof renderAttendanceSection === 'function') renderAttendanceSection();
+  if (typeof renderObservationSection === 'function') renderObservationSection();
   if (typeof selectDay === 'function') selectDay(currentDayIdx);
 
   syncMainSwiperHeight(50);
@@ -350,7 +356,7 @@ function renderAllScreens() {
 // 📌 1-16. 메인 네비게이션 탭 전환 처리 (슬라이드 없이 즉시 전환)
 function switchMainTab(tabName) {
   currentMainTab = tabName;
-  const tabNames = ['users', 'staff', 'program', 'cost', 'attendance'];
+  const tabNames = ['users', 'staff', 'program', 'cost', 'attendance', 'observation'];
   tabNames.forEach(name => {
     const sec = document.getElementById(`section-${name}`);
     if (sec) {
