@@ -1045,10 +1045,8 @@ function renderUserTimetableCalendar() {
 
   let firstDayOfWeek = firstDay.getDay();
   let emptyCells = 0;
-  if (firstDayOfWeek >= 1 && firstDayOfWeek <= 5) {
+  if (firstDayOfWeek >= 2 && firstDayOfWeek <= 5) {
     emptyCells = firstDayOfWeek - 1;
-  } else if (firstDayOfWeek === 0) {
-    emptyCells = 1;
   }
 
   for (let i = 0; i < emptyCells; i++) {
@@ -1278,10 +1276,8 @@ function renderHolidayCalendar() {
 
   let firstDayOfWeek = firstDay.getDay();
   let emptyCells = 0;
-  if (firstDayOfWeek >= 1 && firstDayOfWeek <= 5) {
+  if (firstDayOfWeek >= 2 && firstDayOfWeek <= 5) {
     emptyCells = firstDayOfWeek - 1;
-  } else if (firstDayOfWeek === 0) {
-    emptyCells = 1;
   }
 
   for (let i = 0; i < emptyCells; i++) {
