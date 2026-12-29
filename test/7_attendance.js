@@ -1433,6 +1433,53 @@ function renderByProviderUsersMatrixHTML(model, opts) {
 
   const flatCols = userGroups.flatMap(g => g.cols);
 
+  // 휴가 <-> 바우처 결제 불일치 사전 점검
+  const vacWarnings = [];
+  const rowWarnMap = {};
+  model.days.forEach(d => {
+    if (d.isWeekend) return;
+    const providerOnVac = typeof isStaffOnVacationOnDate === 'function' && isStaffOnVacationOnDate(attSelectedStaff, d.dateStr);
+
+    let hasPrimaryPay = false;
+    let hasSubPay = false;
+    const subNames = new Set();
+
+    flatCols.forEach(c => {
+      const pc = model.pairCellMap[`${d.dateStr}__${c.userName}__${c.staffName}`];
+      const actualPay = (pc?.normal || 0) + (pc?.transport || 0);
+      if (actualPay > 0) {
+        if (c.isSub) {
+          hasSubPay = true;
+          subNames.add(c.staffName);
+        } else {
+          hasPrimaryPay = true;
+        }
+      }
+    });
+
+    if (providerOnVac && hasPrimaryPay) {
+      const msg = `${d.dateStr.slice(5)}(${d.dayLabel}): 휴가로 등록되어 있으나 담당인력(${attSelectedStaff}) 바우처 결제가 있습니다.`;
+      vacWarnings.push({ type: 'vac_paid', msg });
+      rowWarnMap[d.dateStr] = { type: 'vac_paid', msg };
+    } else if (!providerOnVac && hasSubPay) {
+      const msg = `${d.dateStr.slice(5)}(${d.dayLabel}): 대체인력(${Array.from(subNames).join(', ')}) 결제가 있으나 휴가가 등록되지 않았습니다.`;
+      vacWarnings.push({ type: 'sub_no_vac', msg });
+      rowWarnMap[d.dateStr] = { type: 'sub_no_vac', msg };
+    }
+  });
+
+  const warningBannerHtml = vacWarnings.length > 0 ? `
+    <div class="px-4 py-2.5 bg-rose-50 border-b border-rose-200 text-xs font-bold text-rose-800 space-y-1">
+      <div class="font-black text-rose-700 flex items-center gap-1.5">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        휴가 / 대체 결제 불일치 경고 (${vacWarnings.length}건)
+      </div>
+      <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] font-bold">
+        ${vacWarnings.map(w => `<span>• ${w.msg}</span>`).join('')}
+      </div>
+    </div>
+  ` : '';
+
   let html = `
     <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
       <div class="text-slate-700">
@@ -1442,12 +1489,14 @@ function renderByProviderUsersMatrixHTML(model, opts) {
       </div>
       <div class="text-[11px] text-purple-700"><i class="fa-solid fa-circle-info"></i> 담당 제공인력 휴가·결석 시 투입된 대체인력 열이 보라색으로 함께 표시됩니다.</div>
     </div>
+    ${warningBannerHtml}
     <div class="overflow-auto max-h-[70vh]">
       <table class="w-auto text-xs border-collapse text-center whitespace-nowrap border-r-2 border-slate-300">
         <thead class="sticky top-0 z-30 bg-slate-100 text-slate-800 shadow-2xs">
           <tr>
             <th rowspan="3" class="sticky left-0 z-40 bg-slate-100 p-2.5 border-b border-r border-slate-300 font-black w-[70px] min-w-[70px]">날짜</th>
-            <th rowspan="3" class="sticky left-[70px] z-40 bg-slate-100 p-2 border-b border-r-2 border-slate-300 font-black w-[50px] min-w-[50px]">요일</th>
+            <th rowspan="3" class="sticky left-[70px] z-40 bg-slate-100 p-2 border-b border-r border-slate-300 font-black w-[46px] min-w-[46px]">요일</th>
+            <th rowspan="3" class="sticky left-[116px] z-40 bg-slate-100 p-2 border-b border-r-2 border-slate-300 font-black w-[58px] min-w-[58px]">휴가</th>
             ${userGroups.map(g => {
               const sum = model.userSummaries[g.userName];
               return `
@@ -1477,13 +1526,27 @@ function renderByProviderUsersMatrixHTML(model, opts) {
   model.days.forEach(d => {
     const st = getDayRowStyleClasses(d);
     const providerOnVac = !d.isWeekend && typeof isStaffOnVacationOnDate === 'function' && isStaffOnVacationOnDate(attSelectedStaff, d.dateStr);
+    const rowWarn = rowWarnMap[d.dateStr] || null;
+
+    let vacCellHtml = '';
+    let vacCellBg = st.stickyBg;
+    if (d.isWeekend) {
+      vacCellHtml = '<span class="text-slate-300">-</span>';
+    } else if (rowWarn?.type === 'vac_paid') {
+      vacCellBg = 'bg-rose-100';
+      vacCellHtml = `<span class="text-[10px] font-black text-rose-700" title="${rowWarn.msg}"><i class="fa-solid fa-triangle-exclamation"></i> 휴가</span>`;
+    } else if (rowWarn?.type === 'sub_no_vac') {
+      vacCellBg = 'bg-amber-100';
+      vacCellHtml = `<span class="text-[10px] font-black text-amber-800" title="${rowWarn.msg}"><i class="fa-solid fa-triangle-exclamation"></i> 미등록</span>`;
+    } else if (providerOnVac) {
+      vacCellBg = 'bg-emerald-50';
+      vacCellHtml = `<span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">휴가</span>`;
+    }
 
     html += `<tr class="${st.rowBg}">`;
     html += `<td class="sticky left-0 z-20 ${st.stickyBg} px-2 py-1.5 border-r border-slate-300/70 font-black w-[70px] min-w-[70px] ${d.isWeekend ? 'text-slate-500' : 'text-slate-800'}">${d.dateStr.slice(5)}</td>`;
-    html += `<td class="sticky left-[70px] z-20 ${st.stickyBg} px-1.5 py-1.5 border-r-2 border-slate-300 w-[50px] min-w-[50px] ${st.dayColor}">
-      ${d.isHoliday ? '휴무' : d.dayLabel}
-      ${providerOnVac ? `<span class="block text-[9px] font-black text-emerald-700 bg-emerald-100 px-1 rounded">휴가</span>` : ''}
-    </td>`;
+    html += `<td class="sticky left-[70px] z-20 ${st.stickyBg} px-1.5 py-1.5 border-r border-slate-300/70 w-[46px] min-w-[46px] ${st.dayColor}">${d.isHoliday ? '휴무' : d.dayLabel}</td>`;
+    html += `<td class="sticky left-[116px] z-20 ${vacCellBg} px-1 py-1.5 border-r-2 border-slate-300 w-[58px] min-w-[58px]">${vacCellHtml}</td>`;
 
     flatCols.forEach(c => {
       const uCell = model.cellMap[`${d.dateStr}__${c.userName}`];
@@ -1537,7 +1600,7 @@ function renderByProviderUsersMatrixHTML(model, opts) {
         </tbody>
         <tfoot class="bg-slate-100 border-t-2 border-slate-300 font-black text-slate-900">
           <tr>
-            <td colspan="2" class="sticky left-0 z-20 bg-slate-100 p-2 border-r-2 border-slate-300">인력별 합계</td>
+            <td colspan="3" class="sticky left-0 z-20 bg-slate-100 p-2 border-r-2 border-slate-300">인력별 합계</td>
             ${flatCols.map(c => {
               const totals = { normal: 0, transport: 0, recognized: 0, total: 0 };
               model.days.forEach(d => {
@@ -1555,7 +1618,7 @@ function renderByProviderUsersMatrixHTML(model, opts) {
             }).join('')}
           </tr>
           <tr class="bg-blue-50/70 border-t border-slate-200">
-            <td colspan="2" class="sticky left-0 z-20 bg-blue-50 p-2 border-r-2 border-slate-300 text-blue-900">이용인 총합</td>
+            <td colspan="3" class="sticky left-0 z-20 bg-blue-50 p-2 border-r-2 border-slate-300 text-blue-900">이용인 총합</td>
             ${userGroups.map(g => {
               const sum = model.userSummaries[g.userName];
               return `<td colspan="${g.cols.length * span}" class="p-2 border-r-2 border-slate-300 text-blue-800">${fmtHours(sum.total)}h / ${sum.vInfo.monthlyLimit}h (${sum.usageRate}%)</td>`;
