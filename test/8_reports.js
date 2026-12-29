@@ -590,6 +590,15 @@ function renderActivityReportContent() {
   }
 }
 
+// 📌 협력기관 프로그램명 '(협)' 자동 표기 헬퍼 (중복 방지)
+function formatReportProgName(item) {
+  if (!item || !item.name) return '';
+  if (item.locType === '협력' && !item.name.includes('(협)')) {
+    return `${item.name}(협)`;
+  }
+  return item.name;
+}
+
 // 📌 [양식 1] 주간활동서비스 활동계획서 및 활동기록지 (서식)
 function renderActivityRecordSheetHTML(data) {
   const fmtN = (n) => (Math.round(n * 100) / 100);
@@ -625,10 +634,10 @@ function renderActivityRecordSheetHTML(data) {
 
       bodyRowsHtml += `
         <td class="${innerCellBorder} px-1 py-0.5 text-center whitespace-nowrap">${pTime}</td>
-        <td class="${innerCellBorder} px-1.5 py-0.5 text-left">${p?.name || ''}</td>
+        <td class="${innerCellBorder} px-1.5 py-0.5 text-left">${formatReportProgName(p)}</td>
         <td class="${innerCellBorder} px-1 py-0.5 text-center">${p?.name ? p.locType : ''}</td>
         <td class="${innerCellBorder} px-1 py-0.5 text-center whitespace-nowrap">${aTime}</td>
-        <td class="${innerCellBorder} px-1.5 py-0.5 text-left">${a?.name || ''}</td>
+        <td class="${innerCellBorder} px-1.5 py-0.5 text-left">${formatReportProgName(a)}</td>
         <td class="${innerCellBorder} px-1 py-0.5 text-center">${a?.name ? a.locType : ''}</td>
       `;
 
