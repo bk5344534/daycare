@@ -27,6 +27,21 @@ function getUserSlotsFromDayData(dayData, dateStr, dayName, uName, ym) {
   const uObj = (users || []).find(x => x.name === uName);
 
   TIME_SLOTS.forEach((slot, sIdx) => {
+    if (slot.isSub && typeof getSubSlotUserAssignment === 'function') {
+      const subAssign = getSubSlotUserAssignment(dayData, sIdx, uObj, uName, dayName, dateStr);
+      if (subAssign) {
+        result[sIdx] = {
+          start: slot.start,
+          end: slot.end,
+          hours: slot.hours,
+          name: subAssign.name,
+          locType: subAssign.locType || '내부',
+          isSub: true
+        };
+      }
+      return;
+    }
+
     if (uObj && typeof isUserAttendingSlot === 'function' && !isUserAttendingSlot(uObj, dayName, slot.key, dateStr)) {
       return;
     }

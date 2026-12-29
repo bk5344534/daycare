@@ -157,6 +157,82 @@ function getEditableDayData(dateStr, offset, dayIdx) {
   return weeklySchedules[offset]?.[dayIdx] || null;
 }
 
+// 📌 특정 날짜에 이용 중인 송영 여부 확인 헬퍼
+function isUserTransportEnabled(u) {
+  return !!(u && u.transport !== '미이용');
+}
+
+// 📌 특정 날짜에 활성 이용 중인 전체 이용인 목록 (종료·휴원·미시작 제외, 시간유형 무관)
+function getActiveUsersOnDate(dateStr) {
+  return (users || []).filter(u => {
+    if (!u || u.status === '종료') return false;
+    if (dateStr) {
+      if (u.startDate && dateStr < u.startDate) return false;
+      if (u.endDate && dateStr > u.endDate) return false;
+      const lStart = u.leaveStart || u.leaveInfo?.start;
+      const lEnd = u.leaveEnd || u.leaveInfo?.end;
+      if (lStart && lEnd && dateStr >= lStart && dateStr <= lEnd) return false;
+      if (u.status === '휴원' && !lStart) return false;
+    }
+    return true;
+  }).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+}
+
+// 📌 점심시간(12~13) 내부/외부 1클릭 전환
+function setLunchLocType(slotIdx, locType) {
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const dayData = getEditableDayData(currentDateStr, currentWeekOffset, currentDayIdx);
+  if (!dayData?.slots?.[slotIdx]?.groups?.[0]) return;
+  dayData.slots[slotIdx].groups[0].name = '점심식사, 휴식';
+  dayData.slots[slotIdx].groups[0].locType = locType === '외부' ? '외부' : '내부';
+  saveAll();
+  renderProgramSchedule();
+}
+
+// 📌 비프로그램(등원/점심/하원) 슬롯의 이용인별 배정 결과 조회 (시간표/활동기록지 공용)
+function getSubSlotUserAssignment(dayData, slotIdx, uObj, uName, dayName, dateStr) {
+  const slot = TIME_SLOTS[slotIdx];
+  if (!slot || !slot.isSub || !dayData || dayData.isOffDay) return null;
+
+  const effectiveSlots = (dayData.slots && dayData.slots.length === 3)
+    ? [createEmptyProgramSlot(), dayData.slots[0], createEmptyProgramSlot(), dayData.slots[1], dayData.slots[2], createEmptyProgramSlot()]
+    : (dayData.slots || []);
+  const groups = effectiveSlots[slotIdx]?.groups || [];
+  const attending = uObj ? isUserAttendingSlot(uObj, dayName, slot.key, dateStr) : false;
+
+  if (slot.key === '점심') {
+    if (!attending) return null;
+    const lunchLoc = groups[0]?.locType === '외부' ? '외부' : '내부';
+    return { name: '점심식사, 휴식', locType: lunchLoc, isSub: true };
+  }
+
+  if (slot.key === '등원') {
+    if (attending && isUserTransportEnabled(uObj)) {
+      return { name: '송영', locType: groups[0]?.locType || '내부', isSub: true };
+    }
+    for (let gIdx = 1; gIdx < groups.length; gIdx++) {
+      const g = groups[gIdx];
+      if ((g.customUserNames || []).includes(uName)) {
+        return { name: (g.name || '').trim(), locType: g.locType || '내부', isSub: true };
+      }
+    }
+    return null;
+  }
+
+  if (slot.key === '하원') {
+    for (let gIdx = 0; gIdx < groups.length; gIdx++) {
+      const g = groups[gIdx];
+      if ((g.customUserNames || []).includes(uName)) {
+        return { name: (g.name || '').trim(), locType: g.locType || '내부', isSub: true };
+      }
+    }
+    return null;
+  }
+
+  return null;
+}
+
 // 📌 특정 그룹이 확정 계획 그룹과 다른지 비교 (계획변경 배지용)
 function isGroupDifferentFromPlan(actualGroup, planGroup) {
   if (!actualGroup || !planGroup) return false;
@@ -433,6 +509,152 @@ function renderProgramSchedule() {
 
   TIME_SLOTS.forEach((slot, slotIdx) => {
     const slotData = dayData.slots[slotIdx];
+    const isSubSlot = !!slot.isSub;
+
+    // -----------------------------------------------------------------
+    // [비프로그램 특화 1] 12:00 ~ 13:00 (점심/휴식) — 전원 자동 '점심식사, 휴식'
+    // -----------------------------------------------------------------
+    if (slot.key === '점심') {
+      const lunchGroup = slotData.groups[0] || { id: 'A', name: '점심식사, 휴식', locType: '내부' };
+      const lunchLoc = lunchGroup.locType === '외부' ? '외부' : '내부';
+      const lunchUsers = getActiveUsersOnDate(currentDateStr).filter(u => isUserAttendingSlot(u, dayName, '점심', currentDateStr));
+
+      const slotEl = document.createElement('div');
+      slotEl.className = "bg-slate-50/90 rounded-2xl p-3.5 sm:p-4 border border-dashed border-slate-300 shadow-2xs space-y-2.5";
+      slotEl.innerHTML = `
+        <div class="text-sm sm:text-base text-slate-700 pb-2 font-black flex flex-wrap items-center justify-between border-b border-slate-200/70 gap-2">
+          <span class="flex items-center gap-1.5 flex-wrap">
+            <i class="fa-solid fa-utensils text-slate-400"></i>
+            ${slot.name}
+            <span class="bg-slate-200 text-slate-600 text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full">전원 자동</span>
+            ${programEditMode === 'plan' ? `<span class="bg-indigo-600 text-white text-[10px] sm:text-xs font-black px-2 py-0.5 rounded-full">확정계획 수정</span>` : ''}
+          </span>
+          <div class="flex items-center gap-2">
+            <div class="flex bg-white p-0.5 rounded-lg border border-slate-300 text-xs font-bold">
+              <button type="button" onclick="setLunchLocType(${slotIdx}, '내부')" class="px-3 py-1 rounded-md transition-all ${lunchLoc === '내부' ? 'bg-blue-600 text-white font-black shadow-2xs' : 'text-slate-600 hover:bg-slate-100'}">내부</button>
+              <button type="button" onclick="setLunchLocType(${slotIdx}, '외부')" class="px-3 py-1 rounded-md transition-all ${lunchLoc === '외부' ? 'bg-emerald-600 text-white font-black shadow-2xs' : 'text-slate-600 hover:bg-slate-100'}">외부</button>
+            </div>
+            <span class="text-xs sm:text-sm font-extrabold text-slate-600 bg-white border border-slate-300 px-3 py-1 rounded-full">
+              전체: ${lunchUsers.length}명
+            </span>
+          </div>
+        </div>
+        <div class="bg-white/90 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center gap-1.5">
+          <span class="font-black text-slate-900 text-sm mr-2"><i class="fa-solid fa-bowl-food text-amber-500"></i> 점심식사, 휴식 (${lunchLoc})</span>
+          ${lunchUsers.length > 0
+            ? lunchUsers.map(u => `<span class="text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md">${u.name}</span>`).join('')
+            : '<span class="text-xs font-bold text-slate-400">해당 시간대 이용인 없음</span>'}
+        </div>
+      `;
+      container.appendChild(slotEl);
+      return;
+    }
+
+    // -----------------------------------------------------------------
+    // [비프로그램 특화 2] 09:00 ~ 10:00 (등원/준비) & 17:00 ~ 18:00 (마무리/하원)
+    //   - 제공인력 매칭 없이 이용인만 개별 배치
+    //   - 09~10 그룹A는 무조건 '송영' 고정 (송영 이용 체크한 이용인 전원 자동 배치)
+    // -----------------------------------------------------------------
+    if (slot.key === '등원' || slot.key === '하원') {
+      const activeUsersToday = getActiveUsersOnDate(currentDateStr);
+      const attendingUsersToday = activeUsersToday.filter(u => isUserAttendingSlot(u, dayName, slot.key, currentDateStr));
+      const transportUsersToday = slot.key === '등원'
+        ? attendingUsersToday.filter(u => isUserTransportEnabled(u))
+        : [];
+      const transportUserNameSet = new Set(transportUsersToday.map(u => u.name));
+
+      const assignedUserSet = new Set();
+      if (slot.key === '등원') {
+        transportUsersToday.forEach(u => assignedUserSet.add(u.name));
+      }
+      slotData.groups.forEach((group, gIdx) => {
+        if (slot.key === '등원' && gIdx === 0) return;
+        (group.customUserNames || []).forEach(uName => {
+          if (activeUsersToday.some(u => u.name === uName)) assignedUserSet.add(uName);
+        });
+      });
+
+      const isFullyAssigned = attendingUsersToday.length > 0 && attendingUsersToday.every(u => assignedUserSet.has(u.name));
+      const statusBadgeHtml = isFullyAssigned
+        ? `<span class="bg-emerald-500 text-white text-xs sm:text-sm font-black px-2.5 py-1 rounded-full shadow-2xs flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> 배정완료</span>`
+        : `<span class="bg-slate-400 text-white text-xs sm:text-sm font-black px-2.5 py-1 rounded-full shadow-2xs flex items-center gap-1">배정 ${assignedUserSet.size}/${attendingUsersToday.length}명</span>`;
+
+      const slotEl = document.createElement('div');
+      slotEl.className = "bg-slate-50/90 rounded-2xl p-3.5 sm:p-4 border border-dashed border-slate-300 shadow-2xs space-y-2.5";
+
+      let html = `
+        <div class="text-sm sm:text-base text-slate-700 pb-2 font-black flex flex-wrap items-center justify-between border-b border-slate-200/70 gap-2">
+          <span class="flex items-center gap-1.5 flex-wrap">
+            <i class="fa-regular fa-clock text-slate-400"></i>
+            ${slot.name}
+            <span class="bg-slate-200 text-slate-600 text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full">비프로그램 · 이용인 개별배정</span>
+            ${programEditMode === 'plan' ? `<span class="bg-indigo-600 text-white text-[10px] sm:text-xs font-black px-2 py-0.5 rounded-full">확정계획 수정</span>` : ''}
+          </span>
+          <div class="flex items-center gap-2">
+            ${statusBadgeHtml}
+            <span class="text-xs sm:text-sm font-extrabold text-slate-600 bg-white border border-slate-300 px-3 py-1 rounded-full">
+              전체: ${assignedUserSet.size}명
+            </span>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      `;
+
+      slotData.groups.forEach((group, gIdx) => {
+        const isFixedTransport = (slot.key === '등원' && gIdx === 0);
+        const locType = group.locType || '내부';
+        let cardBgClass = "bg-white/90 border-slate-200";
+        let locBadgeClass = "bg-slate-200 text-slate-700";
+        if (isFixedTransport) {
+          cardBgClass = "bg-sky-50/80 border-sky-300";
+          locBadgeClass = "bg-sky-200/80 text-sky-900";
+        } else if (locType === '외부') {
+          cardBgClass = "bg-emerald-50/80 border-emerald-300";
+          locBadgeClass = "bg-emerald-200/80 text-emerald-900";
+        } else if (locType === '협력') {
+          cardBgClass = "bg-rose-50/80 border-rose-300";
+          locBadgeClass = "bg-rose-200/80 text-rose-900";
+        }
+
+        const displayUsers = isFixedTransport
+          ? transportUsersToday.map(u => u.name)
+          : (group.customUserNames || []).filter(uName => activeUsersToday.some(u => u.name === uName) && !transportUserNameSet.has(uName));
+
+        const displayTitle = isFixedTransport
+          ? `<span class="text-sky-900"><i class="fa-solid fa-van-shuttle text-sky-600 mr-1"></i>송영</span>`
+          : (group.name ? `<span class="text-slate-900">${group.name}</span>` : `<span class="text-slate-400 font-bold">(프로그램명 미입력)</span>`);
+
+        const badgesHtml = displayUsers.length > 0
+          ? `<div class="flex flex-wrap gap-1.5 mt-1">${displayUsers.map(uName => `<span class="text-xs font-black px-2 py-0.5 rounded-lg border ${isFixedTransport ? 'bg-white border-sky-200 text-sky-900' : 'bg-white border-slate-200 text-slate-800'}">${uName}</span>`).join('')}</div>`
+          : `<span class="text-xs text-slate-400 font-bold block py-1">${isFixedTransport ? '(송영 이용인 없음)' : '(배정 이용인 없음)'}</span>`;
+
+        html += `
+          <div class="${cardBgClass} border rounded-2xl p-3 sm:p-4 flex flex-col justify-between min-h-[140px] transition-all">
+            <div>
+              <div class="flex justify-between items-center mb-2 gap-1.5 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="${isFixedTransport ? 'bg-sky-600' : 'bg-slate-500'} text-white text-xs font-black px-2.5 py-0.5 rounded-lg shadow-2xs">그룹 ${group.id}${isFixedTransport ? ' (고정)' : ''}</span>
+                  <span class="text-xs font-extrabold text-slate-800 bg-white/90 border border-slate-200 px-2 py-0.5 rounded-md">${displayUsers.length}명</span>
+                </div>
+                <button onclick="openEditGroupModal(${slotIdx}, ${gIdx})" class="px-3 py-1 bg-white border border-slate-200 text-slate-700 text-xs font-bold rounded-lg shadow-2xs hover:bg-slate-100 flex-shrink-0">수정</button>
+              </div>
+              <h4 class="font-black text-base sm:text-lg mb-1.5 truncate">${displayTitle}</h4>
+              <div class="flex items-center gap-2 mb-2">
+                <span class="text-xs sm:text-sm text-slate-600 font-bold truncate"><i class="fa-solid fa-location-dot text-rose-400"></i> ${isFixedTransport ? (group.loc || '차량/등원') : (group.loc || '장소미정')}</span>
+                <span class="${locBadgeClass} text-[11px] font-extrabold px-2 py-0.5 rounded-md">${locType}</span>
+              </div>
+              ${badgesHtml}
+            </div>
+          </div>
+        `;
+      });
+
+      html += `</div>`;
+      slotEl.innerHTML = html;
+      container.appendChild(slotEl);
+      return;
+    }
+
     const attendingStaffSet = new Set();
     const attendingUserSet = new Set();
 
@@ -510,7 +732,6 @@ function renderProgramSchedule() {
       ? `<span class="bg-emerald-500 text-white text-xs sm:text-sm font-black px-2.5 py-1 rounded-full shadow-2xs flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> 배정완료</span>`
       : `<span class="bg-rose-500 text-white text-xs sm:text-sm font-black px-2.5 py-1 rounded-full shadow-2xs flex items-center gap-1"><i class="fa-solid fa-circle-exclamation"></i> 미배정</span>`;
 
-    const isSubSlot = !!slot.isSub;
     const slotEl = document.createElement('div');
     slotEl.className = isSubSlot
       ? "bg-slate-50/90 rounded-2xl p-3.5 sm:p-4 border border-dashed border-slate-300 shadow-2xs space-y-2.5"
@@ -702,20 +923,26 @@ function openEditGroupModal(slotIdx, gIdx) {
   if (!group) return alert("프로그램 정보를 찾을 수 없습니다.");
 
   const modeLabel = programEditMode === 'plan' ? ' [확정계획 수정]' : '';
-  document.getElementById('modalSlotTitle').innerText = `${TIME_SLOTS[slotIdx].shortName} 그룹 ${group.id} 프로그램 수정${modeLabel}`;
+  const slotObj = TIME_SLOTS[slotIdx];
+  const isFixedTransport = (slotObj.key === '등원' && gIdx === 0);
+  document.getElementById('modalSlotTitle').innerText = `${slotObj.shortName} 그룹 ${group.id} ${isFixedTransport ? '송영 설정 (고정)' : '프로그램 수정'}${modeLabel}`;
   
-  const isPaid = !!group.isPaid;
+  const isPaid = !isFixedTransport && !!group.isPaid;
   const radios = document.getElementsByName('modalIsPaidRadio');
   radios.forEach(r => {
     r.checked = isPaid ? (r.value === 'paid') : (r.value === 'free');
+    r.disabled = isFixedTransport;
   });
 
   toggleModalProgInputType();
 
+  const progNameInp = document.getElementById('modalProgName');
   if (isPaid) {
     renderPaidProgramMasterSelectOptions(group.name || '');
-  } else {
-    document.getElementById('modalProgName').value = group.name || '';
+    if (progNameInp) progNameInp.readOnly = false;
+  } else if (progNameInp) {
+    progNameInp.value = isFixedTransport ? '송영' : (group.name || '');
+    progNameInp.readOnly = isFixedTransport;
   }
 
   document.getElementById('modalProgLoc').value = group.loc || '';
@@ -792,12 +1019,74 @@ function closeModal() { document.getElementById('editModal').classList.add('hidd
 function renderModalMatchingGroups() {
   const container = document.getElementById('modalMatchingGroupsContainer');
   const dayName = DAY_NAMES[currentDayIdx];
-  const slotKey = TIME_SLOTS[editingSlotIdx].key;
+  const slotObj = TIME_SLOTS[editingSlotIdx];
+  const slotKey = slotObj.key;
   const weekInfo = getWeekInfo(currentWeekOffset);
   const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
   const currentYM = currentDateStr.substring(0, 7);
   const dayData = getEditableDayData(currentDateStr, currentWeekOffset, currentDayIdx);
   const currentSlotGroups = dayData?.slots?.[editingSlotIdx]?.groups || [];
+
+  // 비프로그램(등원/하원): 제공인력 매칭 없이 이용인만 개별 선택
+  if (slotKey === '등원' || slotKey === '하원') {
+    const activeUsersToday = getActiveUsersOnDate(currentDateStr);
+    const attendingUsersToday = activeUsersToday.filter(u => isUserAttendingSlot(u, dayName, slotKey, currentDateStr));
+    const transportUsers = slotKey === '등원' ? attendingUsersToday.filter(u => isUserTransportEnabled(u)) : [];
+    const transportSet = new Set(transportUsers.map(u => u.name));
+
+    if (slotKey === '등원' && editingGroupIdx === 0) {
+      container.innerHTML = `
+        <div class="p-3 bg-sky-50 border border-sky-200 rounded-xl space-y-2">
+          <div class="text-xs font-black text-sky-900">
+            <i class="fa-solid fa-van-shuttle text-sky-600"></i> 09~10시 그룹 A는 무조건 '송영'으로 고정됩니다.
+          </div>
+          <p class="text-[11px] font-bold text-sky-700">이용인 관리에서 '송영 이용'으로 체크된 당일 이용인이 제공인력 매칭과 무관하게 자동 배치됩니다.</p>
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            ${transportUsers.length > 0
+              ? transportUsers.map(u => `<span class="px-2.5 py-1 bg-white border border-sky-200 rounded-lg text-xs font-black text-sky-900">${u.name}</span>`).join('')
+              : '<span class="text-xs font-bold text-slate-400">당일 송영 이용인이 없습니다.</span>'}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const takenByOtherGroup = {};
+    currentSlotGroups.forEach((g, idx) => {
+      if (idx === editingGroupIdx) return;
+      if (slotKey === '등원' && idx === 0) return;
+      (g.customUserNames || []).forEach(uName => { takenByOtherGroup[uName] = `그룹 ${g.id}`; });
+    });
+
+    const targetUsers = slotKey === '등원' ? attendingUsersToday : activeUsersToday;
+    if (targetUsers.length === 0) {
+      container.innerHTML = `<div class="text-center py-4 text-xs sm:text-sm font-bold text-slate-400">배치 가능한 이용인이 없습니다.</div>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="text-[11px] font-black text-slate-500 mb-2">
+        ${slotKey === '등원' ? '송영 고정 이용인을 제외한 나머지 이용인을 선택하세요.' : '17~18시에 참여하는 이용인을 선택하세요.'}
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        ${targetUsers.map(u => {
+          const isTransportFixed = slotKey === '등원' && transportSet.has(u.name);
+          const otherGrp = takenByOtherGroup[u.name] || '';
+          const isDisabled = isTransportFixed || !!otherGrp;
+          const isChecked = !isTransportFixed && tempGroupUserNames.includes(u.name);
+          const hint = isTransportFixed ? '(송영 고정)' : (otherGrp ? `(${otherGrp})` : '');
+          return `
+            <label class="flex items-center gap-2 p-2 rounded-xl border text-xs sm:text-sm font-bold ${isDisabled ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed' : (isChecked ? 'bg-blue-50 border-blue-300 text-slate-900 cursor-pointer' : 'bg-white border-slate-200 text-slate-800 cursor-pointer hover:border-blue-300')}">
+              <input type="checkbox" onchange="toggleModalIndividualUser('${u.name}')" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} class="w-4 h-4 accent-blue-600">
+              <span class="truncate font-black">${u.name}</span>
+              ${hint ? `<span class="text-[10px] font-bold shrink-0">${hint}</span>` : ''}
+            </label>
+          `;
+        }).join('')}
+      </div>
+    `;
+    return;
+  }
 
   const takenStaffByOtherGroups = new Set();
   const takenUsersByOtherGroups = new Set();
@@ -1001,9 +1290,15 @@ function saveGroupModal() {
   const group = dayData?.slots?.[editingSlotIdx]?.groups?.[editingGroupIdx];
   if (!group) return;
 
-  const isPaid = document.querySelector('input[name="modalIsPaidRadio"]:checked')?.value === 'paid';
+  const slotObj = TIME_SLOTS[editingSlotIdx];
+  const isFixedTransport = (slotObj.key === '등원' && editingGroupIdx === 0);
+
+  const isPaid = !isFixedTransport && document.querySelector('input[name="modalIsPaidRadio"]:checked')?.value === 'paid';
   
-  if (isPaid) {
+  if (isFixedTransport) {
+    group.name = '송영';
+    group.isPaid = false;
+  } else if (isPaid) {
     const progSelect = document.getElementById('modalProgSelect');
     group.name = progSelect ? progSelect.value : '';
     group.isPaid = true;
@@ -1014,6 +1309,17 @@ function saveGroupModal() {
 
   group.loc = document.getElementById('modalProgLoc').value.trim();
   group.locType = document.querySelector('input[name="modalLocType"]:checked')?.value || '내부';
+
+  if (slotObj.key === '등원' || slotObj.key === '하원') {
+    group.matchedStaffNames = [];
+    group.separatedStaffNames = [];
+    group.customUserNames = isFixedTransport ? [] : [...tempGroupUserNames];
+    saveAll();
+    closeModal();
+    renderProgramSchedule();
+    renderCostSection();
+    return;
+  }
   
   group.matchedStaffNames = [...tempGroupStaffNames];
   group.separatedStaffNames = [...tempSeparatedStaffNames];
@@ -1342,6 +1648,13 @@ function renderUserTimetableCalendar() {
         ? [createEmptyProgramSlot(), dayData.slots[0], createEmptyProgramSlot(), dayData.slots[1], dayData.slots[2], createEmptyProgramSlot()]
         : (dayData.slots || []);
       TIME_SLOTS.forEach((slot, sIdx) => {
+        if (ttMode === 'user' && slot.isSub) {
+          const subAssign = getSubSlotUserAssignment(dayData, sIdx, uObj, uName, dayName, dateStr);
+          if (subAssign && subAssign.name) {
+            slotProgNames[sIdx] = subAssign.name;
+          }
+          return;
+        }
         const slotGroup = effectiveSlots[sIdx]?.groups || [];
         for (const g of slotGroup) {
           let matched = false;
