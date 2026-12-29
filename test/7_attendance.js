@@ -540,12 +540,23 @@ function buildMonthlyAttendanceModel(year, month) {
     });
   });
 
-  // 3) 대상 이용인 목록
+  // 3) 대상 이용인 목록 (해당 월 실제 이용 중인 이용인만 포함 — 전체 휴원·종료·미시작 제외)
+  const monthFirstStr = `${ym}-01`;
+  const monthLastStr = `${ym}-${String(totalDays).padStart(2, '0')}`;
   const userNameSet = new Set();
   (users || []).forEach(u => {
-    if (u.startDate && new Date(u.startDate) > new Date(year, month, 0, 23, 59, 59)) return;
-    if (u.endDate && new Date(u.endDate) < monthFirstDate) return;
+    if (u.startDate && u.startDate > monthLastStr) return;
+    if (u.endDate && u.endDate < monthFirstStr) return;
     if (u.status === '종료' && !u.endDate) return;
+
+    const lStart = u.leaveInfo?.start || u.leaveStart || '';
+    const lEnd = u.leaveInfo?.end || u.leaveEnd || '';
+    if (lStart && lEnd) {
+      if (lStart <= monthFirstStr && lEnd >= monthLastStr) return;
+    } else if (u.status === '휴원') {
+      return;
+    }
+
     userNameSet.add(u.name);
   });
   validList.forEach(r => userNameSet.add(r.userName));
