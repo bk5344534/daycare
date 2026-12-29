@@ -511,6 +511,8 @@ function renderVacationCalendar() {
     html += `<div class="min-h-[56px] bg-slate-50/50 border border-slate-100 rounded-xl p-1.5"></div>`;
   }
 
+  let workingDaysCount = 0;
+
   for (let day = 1; day <= totalDays; day++) {
     const curDate = new Date(calYear, calMonth - 1, day);
     const dayOfWeek = curDate.getDay();
@@ -524,6 +526,8 @@ function renderVacationCalendar() {
     const holidayInfo = getHolidayInfoOnDate(dateStr);
     const isHoliday = holidayInfo.isOff;
     const holidayNote = holidayInfo.note;
+
+    if (!isHoliday) workingDaysCount++;
 
     const dateNumClass = isHoliday ? "text-rose-600 font-black" : "text-slate-500 font-black";
     // ⭐ border 클래스 추가하여 달력 칸 박스 테두리 복구
@@ -549,6 +553,9 @@ function renderVacationCalendar() {
   }
 
   container.innerHTML = html;
+
+  const workingDaysEl = document.getElementById('calWorkingDays');
+  if (workingDaysEl) workingDaysEl.innerText = `이달의 근무일수 : ${workingDaysCount}일`;
 }
 
 // 📌 3-19. 월별 매칭 모달 내 퇴사자 및 종료/휴원 범위/미래 시작 이용인 자동 제외 렌더링 헬퍼
