@@ -706,7 +706,7 @@ function buildMonthlyAttendanceModel(year, month) {
     });
 
     const limit = vInfo.monthlyLimit;
-    const target80 = Math.round(limit * 0.8 * 100) / 100; // 기본형 105.6h / 확장형 140.8h
+    const target80 = Math.ceil(limit * 0.8); // 올림 적용: 기본형 106h / 확장형 141h
 
     // 현재 이용률 (실제 이용시간 = 정상 + 송영 기준)
     sum.currentRate = limit > 0 ? Math.round((sum.actualHours / limit) * 1000) / 10 : 0;
@@ -1423,7 +1423,7 @@ function renderMonthlyUsageRateTableHTML(model, opts) {
     <div class="px-4 py-3 bg-indigo-50/60 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-indigo-900">
       <div>
         <i class="fa-solid fa-circle-check text-indigo-600"></i>
-        <strong>80% 인정결제 기준 안내:</strong> 기본형(132h)은 <strong>105.6시간</strong> 이상, 확장형(176h)은 <strong>140.8시간</strong> 이상 실제 이용(정상+송영) 시 잔여시간 인정결제 가능
+        <strong>80% 인정결제 기준 안내:</strong> 기본형(132h)은 <strong>106시간</strong> 이상, 확장형(176h)은 <strong>141시간</strong> 이상 실제 이용(정상+송영) 시 잔여시간 인정결제 가능
       </div>
       <div class="text-[11px] text-indigo-700">
         ${model.maxUploadedDate ? `집계 기준일: ${model.maxUploadedDate} 이후 남은 근무일 정상 출석 가정` : `업로드 전 시뮬레이션: 이달 전체 근무일(${model.workingDaysCount}일) 정상 출석 가정`}
