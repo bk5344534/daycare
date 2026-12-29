@@ -618,37 +618,39 @@ function renderActivityRecordSheetHTML(data) {
       const pTime = p ? `${p.start} ~ ${p.end}` : '';
       const aTime = a ? `${a.start} ~ ${a.end}` : '';
 
-      // 같은 날짜 내부 행 사이 가로선을 투명 처리해 하루 프로그램이 한 칸처럼 보이게 함
-      const topBorderCls = idx === 0 ? 'border-t border-t-slate-500' : 'border-t-0';
-      const bottomBorderCls = idx === rowSpan - 1 ? 'border-b border-b-slate-500' : 'border-b-0';
-      const innerCellBorder = `border-x border-x-slate-400 ${topBorderCls} ${bottomBorderCls}`;
+      // 같은 날짜 내부 행 사이 가로선 투명 + 활동계획/활동기록 내부 세로선(시간|프로그램명|구분) 투명 처리
+      const topBorderCls = idx === 0 ? 'border-t border-t-slate-600' : 'border-t-0';
+      const bottomBorderCls = idx === rowSpan - 1 ? 'border-b border-b-slate-600' : 'border-b-0';
+      const grpLeftBorder = `border-l border-l-slate-600 border-r-0 ${topBorderCls} ${bottomBorderCls}`;
+      const grpMidBorder = `border-x-0 ${topBorderCls} ${bottomBorderCls}`;
+      const grpRightBorder = `border-l-0 border-r border-r-slate-600 ${topBorderCls} ${bottomBorderCls}`;
 
       bodyRowsHtml += `<tr class="${rowBg}">`;
       if (idx === 0) {
         bodyRowsHtml += `
-          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center font-bold">${d.shortDate}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center ${d.dayLabel === '일' ? 'text-rose-600' : (d.dayLabel === '토' ? 'text-blue-600' : '')}">${d.dayLabel}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center">${d.providerDisplay}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center font-bold whitespace-nowrap">${d.shortDate}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center whitespace-nowrap ${d.dayLabel === '일' ? 'text-rose-600' : (d.dayLabel === '토' ? 'text-blue-600' : '')}">${d.dayLabel}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center whitespace-nowrap">${d.providerDisplay}</td>
         `;
       }
 
       bodyRowsHtml += `
-        <td class="${innerCellBorder} px-1 py-0.5 text-center whitespace-nowrap">${pTime}</td>
-        <td class="${innerCellBorder} px-1.5 py-0.5 text-left">${formatReportProgName(p)}</td>
-        <td class="${innerCellBorder} px-1 py-0.5 text-center">${p?.name ? p.locType : ''}</td>
-        <td class="${innerCellBorder} px-1 py-0.5 text-center whitespace-nowrap">${aTime}</td>
-        <td class="${innerCellBorder} px-1.5 py-0.5 text-left">${formatReportProgName(a)}</td>
-        <td class="${innerCellBorder} px-1 py-0.5 text-center">${a?.name ? a.locType : ''}</td>
+        <td class="${grpLeftBorder} px-1 py-0.5 text-center whitespace-nowrap text-[9.5px] text-slate-700">${pTime}</td>
+        <td class="${grpMidBorder} px-1 py-0.5 text-left whitespace-nowrap overflow-hidden text-ellipsis">${formatReportProgName(p)}</td>
+        <td class="${grpRightBorder} px-1 py-0.5 text-center whitespace-nowrap text-[9.5px] text-slate-600">${p?.name ? p.locType : ''}</td>
+        <td class="${grpLeftBorder} px-1 py-0.5 text-center whitespace-nowrap text-[9.5px] text-slate-700">${aTime}</td>
+        <td class="${grpMidBorder} px-1 py-0.5 text-left whitespace-nowrap overflow-hidden text-ellipsis">${formatReportProgName(a)}</td>
+        <td class="${grpRightBorder} px-1 py-0.5 text-center whitespace-nowrap text-[9.5px] text-slate-600">${a?.name ? a.locType : ''}</td>
       `;
 
       if (idx === 0) {
         bodyRowsHtml += `
-          <td rowspan="${rowSpan}" class="border border-slate-500 px-1.5 py-0.5 text-left text-[10px] leading-tight">${d.noteText || ''}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayInternal)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayExternal)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayCoop)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayTransport)}</td>
-          <td rowspan="${rowSpan}" class="border border-slate-500 px-1 py-0.5 text-center font-bold">${d.isWeekend ? '' : fmtN(d.dayTotal)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-1 py-0.5 text-left text-[9.5px] leading-tight break-words">${d.noteText || ''}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayInternal)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayExternal)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayCoop)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center">${d.isWeekend ? '' : fmtN(d.dayTransport)}</td>
+          <td rowspan="${rowSpan}" class="border border-slate-600 px-0.5 py-0.5 text-center font-bold">${d.isWeekend ? '' : fmtN(d.dayTotal)}</td>
         `;
       }
       bodyRowsHtml += `</tr>`;
@@ -656,13 +658,13 @@ function renderActivityRecordSheetHTML(data) {
   });
 
   return `
-    <div class="report-sheet bg-white text-slate-900 mx-auto max-w-[960px] p-4 sm:p-6">
+    <div class="report-sheet box-border bg-white text-slate-900 mx-auto max-w-[1040px] p-4 sm:p-5">
       <h2 class="text-center text-lg sm:text-xl font-black tracking-tight mb-3">
         주간활동서비스 (${data.year}년 ${data.month}월) 활동계획서 및 활동기록지
       </h2>
 
       <!-- 상단 메타 요약 표 (기존 서식 원형 유지) -->
-      <table class="w-full border-collapse border border-slate-700 text-[11px] mb-3">
+      <table class="w-full table-fixed border-collapse border border-slate-700 text-[11px] mb-3">
         <tbody>
           <tr>
             <th class="border border-slate-500 bg-slate-100 px-2 py-1 w-[12%]">작성자</th>
@@ -714,29 +716,46 @@ function renderActivityRecordSheetHTML(data) {
       </table>
 
       <!-- 일자별 활동계획 및 활동기록 표 -->
-      <table class="w-full border-collapse border border-slate-700 text-[10px]">
+      <table class="w-full table-fixed border-collapse border border-slate-700 text-[10px]">
+        <colgroup>
+          <col style="width: 4.5%;">
+          <col style="width: 3%;">
+          <col style="width: 6%;">
+          <col style="width: 8.5%;">
+          <col style="width: 16%;">
+          <col style="width: 5%;">
+          <col style="width: 8.5%;">
+          <col style="width: 16%;">
+          <col style="width: 5%;">
+          <col style="width: 12.5%;">
+          <col style="width: 3%;">
+          <col style="width: 3%;">
+          <col style="width: 3%;">
+          <col style="width: 3%;">
+          <col style="width: 3%;">
+        </colgroup>
         <thead class="bg-slate-200/80 font-bold">
           <tr>
-            <th rowspan="2" class="border border-slate-500 px-1 py-1 w-[42px]">날짜</th>
-            <th rowspan="2" class="border border-slate-500 px-1 py-1 w-[26px]">요일</th>
-            <th rowspan="2" class="border border-slate-500 px-1 py-1 w-[52px]">서비스<br>제공자</th>
-            <th colspan="3" class="border border-slate-500 px-1 py-1">활동계획</th>
-            <th colspan="3" class="border border-slate-500 px-1 py-1">활동기록</th>
-            <th rowspan="2" class="border border-slate-500 px-1 py-1 w-[130px]">특이사항</th>
-            <th colspan="5" class="border border-slate-500 px-1 py-1">활동시간</th>
+            <th rowspan="2" class="border border-slate-600 px-0.5 py-1 whitespace-nowrap">날짜</th>
+            <th rowspan="2" class="border border-slate-600 px-0.5 py-1 whitespace-nowrap">요일</th>
+            <th rowspan="2" class="border border-slate-600 px-0.5 py-1">서비스<br>제공자</th>
+            <th colspan="3" class="border border-slate-600 px-1 py-1">활동계획</th>
+            <th colspan="3" class="border border-slate-600 px-1 py-1">활동기록</th>
+            <th rowspan="2" class="border border-slate-600 px-1 py-1">특이사항</th>
+            <th colspan="5" class="border border-slate-600 px-0.5 py-1">활동시간</th>
           </tr>
           <tr>
-            <th class="border border-slate-500 px-1 py-0.5 w-[72px]">시간</th>
-            <th class="border border-slate-500 px-1 py-0.5">프로그램명</th>
-            <th class="border border-slate-500 px-1 py-0.5 w-[32px]">구분</th>
-            <th class="border border-slate-500 px-1 py-0.5 w-[72px]">시간</th>
-            <th class="border border-slate-500 px-1 py-0.5">프로그램명</th>
-            <th class="border border-slate-500 px-1 py-0.5 w-[32px]">구분</th>
-            <th class="border border-slate-500 px-1 py-0.5 w-[28px]">내부</th>
-            <th class="border border-slate-500 px-1 py-0.5 w-[28px]">외부</th>
-            <th class="border border-slate-500 px-1 py-0.5 w-[28px]">협력</th>
-            <th class="border border-slate-500 px-1 py-0.5 w-[28px]">송영</th>
-            <th class="border border-slate-500 px-1 py-0.5 w-[32px]">합계</th>
+            <th class="border-t border-b border-l border-slate-600 border-r-0 px-0.5 py-0.5">시간</th>
+            <th class="border-t border-b border-x-0 border-slate-600 px-0.5 py-0.5">프로그램명</th>
+            <th class="border-t border-b border-r border-slate-600 border-l-0 px-0.5 py-0.5">구분</th>
+            <th class="border-t border-b border-l border-slate-600 border-r-0 px-0.5 py-0.5">시간</th>
+            <th class="border-t border-b border-x-0 border-slate-600 px-0.5 py-0.5">프로그램명</th>
+            <th class="border-t border-b border-r border-slate-600 border-l-0 px-0.5 py-0.5">구분</th>
+            <th class="border border-slate-600 px-0.5 py-0.5">내부</th>
+            <th class="border border-slate-600 px-0.5 py-0.5">외부</th>
+            <th class="border border-slate-600 px-0.5 py-0.5">협력</th>
+            <th class="border border-slate-600 px-0.5 py-0.5">송영</th>
+            <th class="border border-slate-600 px-0.5 py-0.5">합계</th>
           </tr>
         </thead>
         <tbody>
@@ -744,12 +763,12 @@ function renderActivityRecordSheetHTML(data) {
         </tbody>
         <tfoot class="bg-slate-200/80 font-black">
           <tr>
-            <td colspan="10" class="border border-slate-500 px-2 py-1 text-center">합계</td>
-            <td class="border border-slate-500 px-1 py-1 text-center">${fmtN(data.totalInternal)}</td>
-            <td class="border border-slate-500 px-1 py-1 text-center">${fmtN(data.totalExternal)}</td>
-            <td class="border border-slate-500 px-1 py-1 text-center">${fmtN(data.totalCoop)}</td>
-            <td class="border border-slate-500 px-1 py-1 text-center">${fmtN(data.totalTransport)}</td>
-            <td class="border border-slate-500 px-1 py-1 text-center">${fmtN(data.grandTotal)}</td>
+            <td colspan="10" class="border border-slate-600 px-2 py-1 text-center">합계</td>
+            <td class="border border-slate-600 px-0.5 py-1 text-center">${fmtN(data.totalInternal)}</td>
+            <td class="border border-slate-600 px-0.5 py-1 text-center">${fmtN(data.totalExternal)}</td>
+            <td class="border border-slate-600 px-0.5 py-1 text-center">${fmtN(data.totalCoop)}</td>
+            <td class="border border-slate-600 px-0.5 py-1 text-center">${fmtN(data.totalTransport)}</td>
+            <td class="border border-slate-600 px-0.5 py-1 text-center">${fmtN(data.grandTotal)}</td>
           </tr>
         </tfoot>
       </table>
