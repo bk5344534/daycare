@@ -288,19 +288,25 @@ function renderObservationSection() {
     const isDone = hasSaved || isAutoEntry;
 
     const progTags = [];
-    if (dayReport?.rows?.length) {
+    if (!isAbsentDay && dayReport?.rows?.length) {
       dayReport.rows.forEach(r => {
-        const slotItem = r.actual || r.plan;
+        // 바우처 기준 실제 기록(r.actual)만 표시 — 결석/지각/조퇴로 빠진 시간대는 나오지 않도록 처리
+        const slotItem = r.actual;
         if (!slotItem || !slotItem.name) return;
         const dispName = typeof formatReportProgName === 'function' ? formatReportProgName(slotItem) : slotItem.name;
-        const isSkipped = !r.actual && !!r.plan;
         progTags.push(`
-          <span class="px-2 py-1 rounded-lg text-[11px] font-bold border ${isSkipped ? 'bg-slate-100 text-slate-400 line-through border-slate-200' : 'bg-blue-50 text-blue-900 border-blue-200'}">
+          <span class="px-2 py-1 rounded-lg text-[11px] font-bold border bg-blue-50 text-blue-900 border-blue-200">
             <span class="opacity-70 mr-1">${slotItem.start}~${slotItem.end}</span>${dispName}
           </span>
         `);
       });
     }
+
+    const emptyProgText = isAbsentDay
+      ? '<span class="text-xs font-bold text-rose-500">당일 참여 프로그램 없음 (결석)</span>'
+      : (!dayReport?.showActualForDay
+          ? '<span class="text-xs font-bold text-slate-400">바우처 데이터가 아직 업로드되지 않았습니다.</span>'
+          : '<span class="text-xs font-bold text-slate-400">참여한 프로그램이 없습니다.</span>');
 
     const noteBadge = dayReport?.noteText
       ? `<span class="text-[11px] font-black px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-200">${dayReport.noteText}</span>`
@@ -330,7 +336,7 @@ function renderObservationSection() {
         <div class="space-y-1">
           <span class="text-[11px] font-black text-slate-400">당일 참여 프로그램</span>
           <div class="flex flex-wrap gap-1.5">
-            ${progTags.length > 0 ? progTags.join('') : '<span class="text-xs font-bold text-slate-400">등록된 프로그램이 없습니다.</span>'}
+            ${progTags.length > 0 ? progTags.join('') : emptyProgText}
           </div>
         </div>
 

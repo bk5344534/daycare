@@ -1024,7 +1024,10 @@ function renderObservationLogPrintHTML(data) {
   let bodyRowsHtml = '';
   data.days.forEach(d => {
     const log = (typeof observationLogs !== 'undefined' && observationLogs?.[`${d.dateStr}__${data.uName}`]) || {};
-    const validActs = (d.rows || []).map(r => r.actual || r.plan).filter(x => x && x.name);
+    // 활동기록지와 동일하게 실제 참여한 프로그램(d.actual)만 표시 (결석·지각/조퇴로 빠진 시간 및 미업로드 일자 제외)
+    const validActs = (d.isAbsentDay || !d.showActualForDay)
+      ? []
+      : (d.rows || []).map(r => r.actual).filter(x => x && x.name);
     const rowList = validActs.length > 0 ? validActs : [null];
     const rowSpan = rowList.length;
     const rowBg = d.isWeekend ? 'bg-slate-100/70' : (d.isOff ? 'bg-rose-50/40' : '');
