@@ -264,9 +264,31 @@ function saveReportReductionReason() {
   renderActivityReportContent();
 }
 
+let lastRenderedReportData = null;
+
 function printActivityReport() {
   const area = document.getElementById('activityReportPrintArea');
   if (!area) return;
+
+  if (rptView === 'record') {
+    if (!lastRenderedReportData?.hasLockedPlan) {
+      alert('이달의 계획이 확정되지 않았습니다.\n프로그램 탭에서 [계획 확정]을 먼저 진행해 주세요.');
+      return;
+    }
+    const mismatches = lastRenderedReportData?.mismatchDays || [];
+    if (mismatches.length > 0) {
+      const preview = mismatches.slice(0, 10).map(m =>
+        `• ${m.shortDate}(${m.dayLabel}) 기록지 ${fmtShortHours(m.sheetH)}h ≠ 바우처 ${fmtShortHours(m.voucherH)}h`
+      ).join('\n');
+      const more = mismatches.length > 10 ? `\n...외 ${mismatches.length - 10}건` : '';
+      alert(`프로그램 시간과 바우처 결제시간이 일치하지 않아 인쇄할 수 없습니다.\n\n[불일치 내역 - 총 ${mismatches.length}건]\n${preview}${more}\n\n불일치 항목(송영·추가이용·지각/조퇴·결석 등)을 모두 해결한 뒤 다시 인쇄해 주세요.`);
+      return;
+    }
+  } else if (rptView === 'plan' && !lastRenderedReportData?.hasLockedPlan) {
+    alert('이달의 계획이 확정되지 않았습니다.\n프로그램 탭에서 [계획 확정]을 먼저 진행해 주세요.');
+    return;
+  }
+
   window.print();
 }
 
@@ -622,6 +644,7 @@ function renderActivityReportContent() {
   }
 
   const data = buildUserMonthlyReportData(rptYear, rptMonth, rptUserName);
+  lastRenderedReportData = data;
 
   const badgeEl = document.getElementById('rptPlanStatusBadge');
   if (badgeEl) {
