@@ -284,7 +284,7 @@ function printActivityReport() {
       alert(`프로그램 시간과 바우처 결제시간이 일치하지 않아 인쇄할 수 없습니다.\n\n[불일치 내역 - 총 ${mismatches.length}건]\n${preview}${more}\n\n불일치 항목(송영·추가이용·지각/조퇴·결석 등)을 모두 해결한 뒤 다시 인쇄해 주세요.`);
       return;
     }
-  } else if (rptView === 'plan' && !lastRenderedReportData?.hasLockedPlan) {
+  } else if (!lastRenderedReportData?.hasLockedPlan) {
     alert('이달의 계획이 확정되지 않았습니다.\n프로그램 탭에서 [계획 확정]을 먼저 진행해 주세요.');
     return;
   }
@@ -687,7 +687,7 @@ function renderActivityReportContent() {
     }
   }
 
-  if (!data.hasLockedPlan && (rptView === 'plan' || rptView === 'record')) {
+  if (!data.hasLockedPlan) {
     container.innerHTML = `
       <div class="bg-white rounded-3xl p-12 sm:p-16 border border-amber-200 max-w-xl mx-auto my-8 text-center space-y-3 shadow-sm">
         <div class="w-14 h-14 bg-amber-50 text-amber-500 rounded-2xl mx-auto flex items-center justify-center text-2xl">

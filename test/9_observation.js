@@ -117,6 +117,12 @@ function renderObsMissingBar() {
   const ym = obsDateStr.substring(0, 7);
   const [y, m] = ym.split('-').map(Number);
 
+  // 계획 미확정 상태면 미작성 배너 숨김
+  if (!activityPlans?.[ym]?.dates) {
+    bar.classList.add('hidden');
+    return;
+  }
+
   // 바우처 데이터가 존재하는 마지막 날짜까지만 미작성 검사
   const monthVouchers = (typeof attendanceRecords !== 'undefined' && Array.isArray(attendanceRecords?.[ym]))
     ? attendanceRecords[ym].filter(r => !r.isCancel)
@@ -243,6 +249,22 @@ function renderObservationSection() {
   }).join('');
 
   renderObsMissingBar();
+
+  // 이달의 계획이 확정되지 않으면 일지 작성 차단 및 안내 문구 표시
+  if (!activityPlans?.[ym]?.dates) {
+    cardsEl.innerHTML = `
+      <div class="bg-white rounded-3xl p-12 border border-amber-200 text-center space-y-3 shadow-sm">
+        <div class="w-14 h-14 bg-amber-50 text-amber-500 rounded-2xl mx-auto flex items-center justify-center text-2xl">
+          <i class="fa-solid fa-lock-open"></i>
+        </div>
+        <h3 class="text-lg sm:text-xl font-black text-slate-900">이달의 계획이 확정되지 않았습니다.</h3>
+        <p class="text-xs sm:text-sm font-bold text-slate-500">
+          프로그램 탭에서 <strong class="text-indigo-700">[계획 확정]</strong> 버튼을 눌러 ${y}년 ${m}월 계획을 먼저 확정해 주세요.
+        </p>
+      </div>
+    `;
+    return;
+  }
 
   if (isWeekend) {
     cardsEl.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 font-bold border border-slate-200">${obsDateStr}(${dowKor})는 주말입니다. 평일 날짜를 선택해 주세요.</div>`;
