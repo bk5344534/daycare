@@ -894,7 +894,7 @@ function renderActivityRecordSheetHTML(data) {
   `;
 }
 
-// 📌 [양식 2] 주간활동서비스 월간 활동계획서 (달력형)
+// 📌 [양식 2] 주간활동서비스 월간 활동계획서 (달력형 — 무조건 A4 1장 고정)
 function renderMonthlyPlanPrintHTML(data) {
   const ym = data.ym;
   const firstDay = new Date(data.year, data.month - 1, 1);
@@ -906,20 +906,28 @@ function renderMonthlyPlanPrintHTML(data) {
   const planObj = activityPlans?.[ym] || null;
   const hasLockedPlan = !!(planObj && planObj.dates);
 
-  let cellsHtml = '';
-  for (let i = 0; i < emptyCells; i++) {
-    cellsHtml += `<div class="border border-slate-300 bg-slate-50 min-h-[120px]"></div>`;
-  }
-
+  const weekdayList = [];
   for (let d = 1; d <= lastDay; d++) {
     const dt = new Date(data.year, data.month - 1, d);
     const dow = dt.getDay();
     if (dow === 0 || dow === 6) continue;
+    weekdayList.push({ d, dow });
+  }
 
+  const totalCells = emptyCells + weekdayList.length;
+  const totalWeeks = Math.max(1, Math.ceil(totalCells / 5));
+  const trailingCells = totalWeeks * 5 - totalCells;
+
+  let cellsHtml = '';
+  for (let i = 0; i < emptyCells; i++) {
+    cellsHtml += `<div class="border border-slate-300 bg-slate-50/70"></div>`;
+  }
+
+  weekdayList.forEach(({ d, dow }) => {
     const dateStr = `${ym}-${String(d).padStart(2, '0')}`;
     const dayName = DAY_NAMES[dow - 1];
     const actualDay = getActualDayDataByDate(dateStr);
-    const planDay = hasLockedPlan ? (planObj.dates[dateStr] || null) : actualDay;
+    const planDay = hasLockedPlan ? (planObj.dates[dateStr] || null) : null;
     const isOff = !!(planDay?.isOffDay || actualDay?.isOffDay);
     const offNote = planDay?.offNote || actualDay?.offNote || '';
 
@@ -927,53 +935,58 @@ function renderMonthlyPlanPrintHTML(data) {
 
     let bodyHtml = '';
     if (isOff) {
-      bodyHtml = `<div class="text-center text-rose-600 font-bold text-xs py-6">${offNote || '휴무'}</div>`;
+      bodyHtml = `<div class="h-full flex items-center justify-center text-rose-600 font-bold text-[11px]">${offNote || '휴무'}</div>`;
     } else {
       bodyHtml = TIME_SLOTS.map((slot, sIdx) => {
         const p = slots[sIdx];
         if (!p || !p.name) return '';
         return `
-          <div class="border-b border-slate-200/70 last:border-b-0 py-0.5 leading-tight">
-            <div class="text-[9.5px] font-bold text-slate-500">${p.start} ~ ${p.end} (${p.hours})</div>
-            <div class="text-[11px] font-bold text-slate-900 truncate">${p.name}</div>
+          <div class="border-b border-slate-200/70 last:border-b-0 py-[1.5px] leading-tight">
+            <div class="text-[8.5px] font-bold text-slate-500 whitespace-nowrap">${p.start}~${p.end} (${p.hours})</div>
+            <div class="text-[9.5px] font-bold text-slate-900 truncate">${formatReportProgName(p)}</div>
           </div>
         `;
       }).join('');
     }
 
     cellsHtml += `
-      <div class="border border-slate-400 p-1.5 min-h-[125px] flex flex-col bg-white">
-        <div class="text-[11px] font-black text-slate-800 border-b border-slate-300 pb-0.5 mb-1">${data.month}/${d}</div>
-        <div class="flex-1">${bodyHtml}</div>
+      <div class="border border-slate-400 px-1.5 py-1 flex flex-col bg-white overflow-hidden">
+        <div class="text-[10px] font-black text-slate-800 border-b border-slate-300 pb-0.5 mb-0.5 shrink-0">${data.month}/${d}</div>
+        <div class="flex-1 overflow-hidden">${bodyHtml}</div>
       </div>
     `;
+  });
+
+  for (let i = 0; i < trailingCells; i++) {
+    cellsHtml += `<div class="border border-slate-300 bg-slate-50/70"></div>`;
   }
 
   return `
-    <div class="report-sheet bg-white text-slate-900 mx-auto max-w-[960px] p-4 sm:p-6">
-      <h2 class="text-center text-lg sm:text-xl font-black tracking-tight mb-4">
+    <div class="report-sheet box-border bg-white text-slate-900 mx-auto max-w-[1040px] p-3 sm:p-4 flex flex-col" style="height:275mm; max-height:275mm; page-break-inside:avoid; break-inside:avoid;">
+      <h2 class="text-center text-lg sm:text-xl font-black tracking-tight mb-2 shrink-0">
         주간활동서비스 (${data.year}년 ${data.month}월) 활동계획서
       </h2>
 
-      <table class="border-collapse border border-slate-600 text-xs mb-4 w-72">
+      <!-- 상단 1줄 6칸 정보 표 -->
+      <table class="w-full table-fixed border-collapse border border-slate-600 text-xs mb-2 shrink-0">
         <tr>
-          <th class="border border-slate-600 bg-slate-200/80 px-3 py-1.5 w-24">대상자</th>
-          <td class="border border-slate-600 px-3 py-1.5 font-black">${data.uName}</td>
-        </tr>
-        <tr>
-          <th class="border border-slate-600 bg-slate-200/80 px-3 py-1.5">수급시간</th>
-          <td class="border border-slate-600 px-3 py-1.5 font-bold">월 ${data.limit}시간</td>
+          <th class="border border-slate-600 bg-slate-200/80 px-2 py-1 w-[12%]">대상자</th>
+          <td class="border border-slate-600 px-2 py-1 w-[21%] text-center font-black">${data.uName}</td>
+          <th class="border border-slate-600 bg-slate-200/80 px-2 py-1 w-[12%]">제공인력</th>
+          <td class="border border-slate-600 px-2 py-1 w-[21%] text-center font-bold">${data.assignedStaffName || '-'}</td>
+          <th class="border border-slate-600 bg-slate-200/80 px-2 py-1 w-[10%]">구분</th>
+          <td class="border border-slate-600 px-2 py-1 w-[24%] text-center font-bold">${data.vType}(${data.limit}시간)</td>
         </tr>
       </table>
 
-      <div class="grid grid-cols-5 border-t border-l border-r border-slate-600 bg-sky-100/80 font-black text-xs text-center">
-        <div class="py-1.5 border-r border-slate-400">월</div>
-        <div class="py-1.5 border-r border-slate-400">화</div>
-        <div class="py-1.5 border-r border-slate-400">수</div>
-        <div class="py-1.5 border-r border-slate-400">목</div>
-        <div class="py-1.5">금</div>
+      <div class="grid grid-cols-5 border-t border-l border-r border-slate-600 bg-sky-100/80 font-black text-xs text-center shrink-0">
+        <div class="py-1 border-r border-slate-400">월</div>
+        <div class="py-1 border-r border-slate-400">화</div>
+        <div class="py-1 border-r border-slate-400">수</div>
+        <div class="py-1 border-r border-slate-400">목</div>
+        <div class="py-1">금</div>
       </div>
-      <div class="grid grid-cols-5 border-l border-b border-r border-slate-600">
+      <div class="flex-1 border-l border-b border-r border-slate-600" style="display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); grid-template-rows:repeat(${totalWeeks}, minmax(0, 1fr)); overflow:hidden;">
         ${cellsHtml}
       </div>
     </div>
