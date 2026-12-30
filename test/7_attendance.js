@@ -753,11 +753,15 @@ function buildMonthlyAttendanceModel(year, month) {
         if (cell.hasSub) { sum.subCount++; totalSubCount++; }
         if (cell.hasRetro) { sum.retroCount++; totalRetroCount++; }
 
-        if (expInfo.active && cell.total + 0.001 < expInfo.expected) {
+        const actualPay = Math.round((cell.normal + cell.transport) * 100) / 100;
+        if (expInfo.active && actualPay + 0.001 < expInfo.expected) {
           cell.status = 'short';
-          cell.diffHours = Math.round((cell.total - expInfo.expected) * 100) / 100;
+          cell.diffHours = Math.round((actualPay - expInfo.expected) * 100) / 100;
           sum.shortCount++;
           totalShortCount++;
+        } else if (expInfo.active && actualPay > expInfo.expected + 0.001) {
+          cell.status = 'over';
+          cell.diffHours = Math.round((actualPay - expInfo.expected) * 100) / 100;
         } else {
           cell.status = 'ok';
         }
@@ -1182,6 +1186,8 @@ function renderUserDateMatrixHTML(model, opts) {
         if (opts.showBadges) {
           if (idx === 0 && cell.status === 'short') {
             badges += `<span class="ml-0.5 text-[9px] font-black text-amber-800 bg-amber-200/80 px-1 rounded" title="기준 ${cell.expected}h 대비 ${cell.diffHours}h">${cell.diffHours}h</span>`;
+          } else if (idx === 0 && cell.status === 'over') {
+            badges += `<span class="ml-0.5 text-[9px] font-black text-white bg-teal-600 px-1 rounded" title="기준 ${cell.expected}h 대비 +${cell.diffHours}h 추가결제">+${cell.diffHours}h</span>`;
           }
           if (catSubStaffs.length > 0) {
             badges += catSubStaffs.map(sn => `<span class="ml-0.5 text-[9px] font-black text-purple-800 bg-purple-200/80 px-1 rounded" title="대체근무: ${sn}">${sn}</span>`).join('');
@@ -1191,7 +1197,7 @@ function renderUserDateMatrixHTML(model, opts) {
           }
         }
 
-        const tdBg = catSubStaffs.length > 0 ? 'bg-purple-50/70' : cellBg;
+        const tdBg = catSubStaffs.length > 0 ? 'bg-purple-50/70' : (cell.status === 'over' ? 'bg-teal-50/80' : cellBg);
 
         html += `
           <td onclick="openAttendanceDetailModal('${d.dateStr}', '${uName}', '')"
@@ -1467,17 +1473,35 @@ function renderByProviderUsersMatrixHTML(model, opts) {
       rowWarnMap[d.dateStr] = { type: 'sub_no_vac', msg };
     }
 
-    // 결석 / 지각·조퇴인데 특이사항(사유)이 미입력된 이용인 경고 추가
+    // 결석 / 지각·조퇴(사유 미입력) 및 추가결제(실제 프로그램 미등록 불일치) 경고 추가
     matchedUsers.forEach(uName => {
       const uCell = model.cellMap[`${d.dateStr}__${uName}`];
-      if (!uCell || (uCell.status !== 'absent' && uCell.status !== 'short')) return;
-      const savedNote = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[`${d.dateStr}__${uName}`]?.reason) || '';
-      if (!String(savedNote).trim()) {
-        const statusLabel = uCell.status === 'absent' ? '결석' : `지각/조퇴(${uCell.diffHours}h)`;
-        vacWarnings.push({
-          type: 'no_note',
-          msg: `${d.dateStr.slice(5)}(${d.dayLabel}) ${uName}: ${statusLabel} 사유 미입력`
-        });
+      if (!uCell) return;
+      if (uCell.status === 'absent' || uCell.status === 'short') {
+        const savedNote = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[`${d.dateStr}__${uName}`]?.reason) || '';
+        if (!String(savedNote).trim()) {
+          const statusLabel = uCell.status === 'absent' ? '결석' : `지각/조퇴(${uCell.diffHours}h)`;
+          vacWarnings.push({
+            type: 'no_note',
+            msg: `${d.dateStr.slice(5)}(${d.dayLabel}) ${uName}: ${statusLabel} 사유 미입력`
+          });
+        }
+      } else if (uCell.status === 'over') {
+        // 프로그램 실제 일정 시간과 바우처 결제시간이 이미 일치하면 경고 자동 해제
+        let isMatchedWithProgram = false;
+        if (typeof buildUserMonthlyReportData === 'function') {
+          const [ry, rm] = d.dateStr.split('-').map(Number);
+          const dayRpt = buildUserMonthlyReportData(ry, rm, uName)?.days?.find(x => x.dateStr === d.dateStr);
+          if (dayRpt && Math.abs(dayRpt.dayTotal - dayRpt.voucherActualTotal) <= 0.01) {
+            isMatchedWithProgram = true;
+          }
+        }
+        if (!isMatchedWithProgram) {
+          vacWarnings.push({
+            type: 'over_pay',
+            msg: `${d.dateStr.slice(5)}(${d.dayLabel}) ${uName}: 추가결제(+${fmtHours(uCell.diffHours)}h) — 프로그램 추가이용 등록 필요`
+          });
+        }
       }
     });
   });
@@ -1486,10 +1510,10 @@ function renderByProviderUsersMatrixHTML(model, opts) {
     <div class="px-4 py-2.5 bg-rose-50 border-b border-rose-200 text-xs sm:text-sm font-bold text-rose-800 space-y-1">
       <div class="font-black text-rose-700 flex items-center gap-1.5">
         <i class="fa-solid fa-triangle-exclamation"></i>
-        확인 필요 경고 — 휴가·대체 불일치 / 사유 미입력 (${vacWarnings.length}건)
+        확인 필요 경고 — 휴가·대체 불일치 / 사유 미입력 / 추가결제 (${vacWarnings.length}건)
       </div>
       <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-xs font-bold">
-        ${vacWarnings.map(w => `<span class="${w.type === 'no_note' ? 'text-amber-800' : 'text-rose-700'}">• ${w.msg}</span>`).join('')}
+        ${vacWarnings.map(w => `<span class="${w.type === 'no_note' ? 'text-amber-800' : (w.type === 'over_pay' ? 'text-teal-700' : 'text-rose-700')}">• ${w.msg}</span>`).join('')}
       </div>
     </div>
   ` : '';
@@ -1586,6 +1610,7 @@ function renderByProviderUsersMatrixHTML(model, opts) {
       let cellBg = '';
       if (c.isSub && pc.total > 0) cellBg = 'bg-purple-50/80';
       else if (!c.isSub && pc.total > 0 && uCell?.status === 'short') cellBg = 'bg-amber-50/90';
+      else if (!c.isSub && pc.total > 0 && uCell?.status === 'over') cellBg = 'bg-teal-50/90';
 
       mCols.forEach((mc, idx) => {
         const val = pc[mc.key] || 0;
@@ -1593,6 +1618,7 @@ function renderByProviderUsersMatrixHTML(model, opts) {
         let badges = '';
         if (opts.showBadges && idx === 0) {
           if (pc.total > 0 && uCell?.status === 'short') badges += `<span class="ml-1 text-[11px] font-black text-amber-800 bg-amber-200/80 px-1.5 py-0.5 rounded">${uCell.diffHours}h</span>`;
+          else if (pc.total > 0 && uCell?.status === 'over') badges += `<span class="ml-1 text-[11px] font-black text-white bg-teal-600 px-1.5 py-0.5 rounded">+${uCell.diffHours}h</span>`;
           if (pc.total > 0 && pc.hasRetro) badges += `<span class="ml-1 text-[11px] font-black text-sky-800 bg-sky-200/80 px-1.5 py-0.5 rounded">소급</span>`;
           if (!c.isSub && noteIcon) badges += noteIcon;
         }
@@ -1989,11 +2015,26 @@ function openAttendanceDetailModal(dateStr, userName, staffName) {
     : `총 결제시간: ${fmtHours(cell?.total || 0)}시간 (${records.length}건)`;
 
   // 결석/조퇴/지각 사유(특이사항) 편집 영역 — 정상 결제일은 숨김, 미달·결석일만 노출
+  // 추가결제(over)일은 사유 입력란 대신 기준시간 -> 실제결제시간 안내 배너 + 추가이용 등록 버튼 표시
   const userDayCell = userName ? lastAttendanceModel.cellMap[`${dateStr}__${userName}`] : null;
   const isIssueDay = userDayCell && (userDayCell.status === 'absent' || userDayCell.status === 'short');
+  const isOverDay = userDayCell && userDayCell.status === 'over';
 
   let noteEditorHtml = '';
-  if (userName && isIssueDay) {
+  if (userName && isOverDay) {
+    const actualPay = Math.round(((userDayCell.normal || 0) + (userDayCell.transport || 0)) * 100) / 100;
+    noteEditorHtml = `
+      <div class="p-3.5 bg-teal-50 border border-teal-300 rounded-2xl flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="text-xs sm:text-sm font-black text-teal-900">
+          <i class="fa-solid fa-clock-rotate-left text-teal-600 mr-1"></i>
+          추가결제(추가이용) — 기준시간 <strong>${fmtHours(userDayCell.expected)}시간</strong> → 실제결제 <strong>${fmtHours(actualPay)}시간</strong> <span class="bg-teal-600 text-white text-[11px] px-1.5 py-0.5 rounded ml-1">+${fmtHours(userDayCell.diffHours)}h</span>
+        </div>
+        <button type="button" onclick="closeAttendanceDetailModal(); if (typeof jumpToProgramDate === 'function') jumpToProgramDate('${dateStr}');" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-black text-xs rounded-xl shrink-0">
+          <i class="fa-solid fa-plus mr-1"></i> 추가이용 등록
+        </button>
+      </div>
+    `;
+  } else if (userName && isIssueDay) {
     const noteKey = `${dateStr}__${userName}`;
     const savedNoteObj = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[noteKey]) || null;
     const savedReason = savedNoteObj?.reason || '';
