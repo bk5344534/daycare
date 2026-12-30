@@ -161,13 +161,26 @@ function moveAttProviderOrder(staffName, dir) {
   renderAttendanceSection();
 }
 
+// 📌 연도별 기본 바우처 단가 조회 (2026: 17,270 / 2027: 17,960 기본 시드)
+function getVoucherBaseUnitPriceForYear(year) {
+  const yKey = String(year || attYear);
+  const byYear = voucherSettings?.baseUnitPriceByYear;
+  if (byYear && byYear[yKey]) return Number(byYear[yKey]);
+  if (yKey === '2026') return 17270;
+  if (yKey === '2027') return 17960;
+  return Number(voucherSettings?.baseUnitPrice || 17270);
+}
+
 function updateVoucherBaseUnitPrice(val) {
   const parsed = parseInt(String(val || '').replace(/[^0-9]/g, ''), 10);
   if (!parsed || parsed < 1000) return alert('올바른 바우처 기본 단가를 입력해 주세요.');
   if (typeof voucherSettings === 'undefined' || !voucherSettings) {
-    voucherSettings = { baseUnitPrice: 17270, providerOrder: [] };
+    voucherSettings = { baseUnitPrice: 17270, baseUnitPriceByYear: {}, providerOrder: [] };
   }
-  voucherSettings.baseUnitPrice = parsed;
+  if (!voucherSettings.baseUnitPriceByYear || typeof voucherSettings.baseUnitPriceByYear !== 'object') {
+    voucherSettings.baseUnitPriceByYear = { '2026': 17270, '2027': 17960 };
+  }
+  voucherSettings.baseUnitPriceByYear[String(attYear)] = parsed;
   saveAll();
   renderAttendanceSection();
 }
@@ -809,8 +822,8 @@ function buildMonthlyAttendanceModel(year, month) {
       ? Math.round(Math.min(sum.remExpectedHours, rawMargin) * 100) / 100
       : 0;
 
-    // 바우처 정산 (1차 1~10일 / 2차 11~20일 / 3차 21~말일 + 인정결제)
-    const baseUnitPrice = Number(voucherSettings?.baseUnitPrice || 17270);
+    // 바우처 정산 (1차 1~10일 / 2차 11~20일 / 3차 21~말일 + 인정결제) — 연도별 기본 단가 적용
+    const baseUnitPrice = getVoucherBaseUnitPriceForYear(year);
     const assignedMatchedCount = assignedStaffByUser[uName]
       ? (matchedUsersByStaff[assignedStaffByUser[uName]]?.length || 2)
       : 2;
@@ -851,10 +864,11 @@ function buildMonthlyAttendanceModel(year, month) {
     const settleTotalHours = Math.round((p1Hours + p2Hours + p3Hours) * 100) / 100;
     const settleTotalAmount = p1Amount + p2Amount + p3Amount;
 
-    // 예상 금액만 단가 기준 수식 계산
+    // 바우처생성금액(만액) 및 예상금액(80% 가능 시 바우처생성금액, 미달 시 실제예상시간×단가)·차이
     const fullMaxAmount = unitPrice * limit;
     const under80Amount = Math.floor((Math.min(limit, projectedRaw) * unitPrice) / 10) * 10;
-    const settleDiffAmount = fullMaxAmount - settleTotalAmount;
+    const expectedAmount = sum.canReach80 ? fullMaxAmount : under80Amount;
+    const expectedDiffAmount = fullMaxAmount - expectedAmount;
 
     sum.settlement = {
       ratioPct,
@@ -864,8 +878,8 @@ function buildMonthlyAttendanceModel(year, month) {
       p3Hours, p3ActualHours, p3Amount,
       settleTotalHours, settleTotalAmount,
       fullMaxAmount,
-      under80Amount,
-      settleDiffAmount
+      expectedAmount,
+      expectedDiffAmount
     };
 
     userSummaries[uName] = sum;
@@ -1687,13 +1701,13 @@ function renderVoucherSettlementTableHTML(model, opts) {
     return `<div class="p-8 text-center text-slate-400 font-bold">조건에 해당하는 이용인이 없습니다.</div>`;
   }
 
-  const basePrice = Number(voucherSettings?.baseUnitPrice || 17270);
+  const basePrice = getVoucherBaseUnitPriceForYear(model.year || attYear);
   const tot = {
     p1Hours: 0, p1Amount: 0,
     p2Hours: 0, p2Amount: 0,
     p3Hours: 0, p3Amount: 0,
     settleTotalHours: 0, settleTotalAmount: 0,
-    fullMaxAmount: 0, under80Amount: 0, settleDiffAmount: 0
+    fullMaxAmount: 0, expectedAmount: 0, expectedDiffAmount: 0
   };
   rows.forEach(s => {
     const st = s.settlement;
@@ -1701,14 +1715,14 @@ function renderVoucherSettlementTableHTML(model, opts) {
     tot.p2Hours += st.p2Hours; tot.p2Amount += st.p2Amount;
     tot.p3Hours += st.p3Hours; tot.p3Amount += st.p3Amount;
     tot.settleTotalHours += st.settleTotalHours; tot.settleTotalAmount += st.settleTotalAmount;
-    tot.fullMaxAmount += st.fullMaxAmount; tot.under80Amount += st.under80Amount; tot.settleDiffAmount += st.settleDiffAmount;
+    tot.fullMaxAmount += st.fullMaxAmount; tot.expectedAmount += st.expectedAmount; tot.expectedDiffAmount += st.expectedDiffAmount;
   });
 
   return `
     <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs font-bold">
       <div class="flex flex-wrap items-center gap-3 text-slate-700">
         <span class="flex items-center gap-1.5">
-          <i class="fa-solid fa-won-sign text-blue-600"></i> 기본 바우처 단가:
+          <i class="fa-solid fa-won-sign text-blue-600"></i> ${model.year || attYear}년 기본 바우처 단가:
           <input type="number" id="voucherBasePriceInput" value="${basePrice}" step="10"
                  onchange="updateVoucherBaseUnitPrice(this.value)"
                  class="w-24 px-2 py-1 border border-blue-300 rounded-lg bg-white text-center font-black text-blue-800 outline-none"> 원
@@ -1732,9 +1746,9 @@ function renderVoucherSettlementTableHTML(model, opts) {
             <th colspan="2" class="p-1.5 border-b border-r-2 border-slate-300 bg-sky-50 text-sky-900">2차 (11~20일)</th>
             <th colspan="2" class="p-1.5 border-b border-r-2 border-slate-300 bg-indigo-50 text-indigo-900">3차 (21~말일+인정)</th>
             <th colspan="2" class="p-1.5 border-b border-r-2 border-slate-300 bg-emerald-50 text-emerald-900">현재 정산 합계</th>
-            <th rowspan="2" class="p-2 border-r border-slate-200 bg-amber-50 text-amber-900">80% 달성 시<br>예상(만액)</th>
-            <th rowspan="2" class="p-2 border-r border-slate-200 bg-rose-50 text-rose-800">80% 미달 시<br>예상 금액</th>
-            <th rowspan="2" class="p-2 bg-slate-50 text-slate-700">만액 대비<br>차액</th>
+            <th rowspan="2" class="p-2 border-r border-slate-200 bg-amber-50 text-amber-900">바우처<br>생성금액</th>
+            <th rowspan="2" class="p-2 border-r border-slate-200 bg-indigo-50 text-indigo-900">예상금액</th>
+            <th rowspan="2" class="p-2 bg-slate-50 text-slate-700">차이</th>
           </tr>
           <tr>
             <th class="p-1.5 border-r border-slate-200 bg-blue-50/70">시간</th>
@@ -1771,8 +1785,8 @@ function renderVoucherSettlementTableHTML(model, opts) {
                 <td class="p-2 border-r border-slate-100 bg-emerald-50/30 font-black text-emerald-900">${fmtHours(st.settleTotalHours)}h</td>
                 <td class="p-2 text-right border-r-2 border-slate-300 bg-emerald-50/30 font-black text-emerald-800">${st.settleTotalAmount.toLocaleString()}</td>
                 <td class="p-2 text-right border-r border-slate-200 bg-amber-50/30 font-black text-amber-900">${st.fullMaxAmount.toLocaleString()}</td>
-                <td class="p-2 text-right border-r border-slate-200 bg-rose-50/25 ${s.canReach80 ? 'text-slate-400' : 'text-rose-700 font-black'}">${st.under80Amount.toLocaleString()}</td>
-                <td class="p-2 text-right font-black ${st.settleDiffAmount > 0 ? 'text-rose-600' : 'text-slate-400'}">${st.settleDiffAmount.toLocaleString()}</td>
+                <td class="p-2 text-right border-r border-slate-200 bg-indigo-50/25 font-black ${s.canReach80 ? 'text-emerald-700' : 'text-rose-700'}">${st.expectedAmount.toLocaleString()}</td>
+                <td class="p-2 text-right font-black ${st.expectedDiffAmount > 0 ? 'text-rose-600' : 'text-slate-400'}">${st.expectedDiffAmount.toLocaleString()}</td>
               </tr>
             `;
           }).join('')}
@@ -1789,8 +1803,8 @@ function renderVoucherSettlementTableHTML(model, opts) {
             <td class="p-2 border-r border-slate-200 bg-emerald-100/60 text-emerald-900">${fmtHours(tot.settleTotalHours)}h</td>
             <td class="p-2 text-right border-r-2 border-slate-300 bg-emerald-100/60 text-emerald-900">${tot.settleTotalAmount.toLocaleString()}</td>
             <td class="p-2 text-right border-r border-slate-200 bg-amber-100/60 text-amber-900">${tot.fullMaxAmount.toLocaleString()}</td>
-            <td class="p-2 text-right border-r border-slate-200 bg-rose-100/50 text-rose-800">${tot.under80Amount.toLocaleString()}</td>
-            <td class="p-2 text-right text-rose-700">${tot.settleDiffAmount.toLocaleString()}</td>
+            <td class="p-2 text-right border-r border-slate-200 bg-indigo-100/50 text-indigo-900">${tot.expectedAmount.toLocaleString()}</td>
+            <td class="p-2 text-right text-rose-700">${tot.expectedDiffAmount.toLocaleString()}</td>
           </tr>
         </tfoot>
       </table>
