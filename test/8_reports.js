@@ -989,6 +989,9 @@ function renderMonthlyPlanPrintHTML(data) {
       <div class="flex-1 border-l border-b border-r border-slate-600" style="display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); grid-template-rows:repeat(${totalWeeks}, minmax(0, 1fr)); overflow:hidden;">
         ${cellsHtml}
       </div>
+      <div class="pt-2 text-center text-sm font-black tracking-wide text-slate-900 shrink-0">
+        안성시 발달장애인 활동센터
+      </div>
     </div>
   `;
 }
