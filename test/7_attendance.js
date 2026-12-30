@@ -2055,19 +2055,25 @@ function openAttendanceDetailModal(dateStr, userName, staffName) {
     const noteKey = `${dateStr}__${userName}`;
     const savedNoteObj = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[noteKey]) || null;
     const savedReason = savedNoteObj?.reason || '';
-    const savedType = savedNoteObj?.type === 'late' ? 'late' : 'early';
-    const safeReason = String(savedReason).replace(/"/g, '&quot;');
     const isShort = userDayCell.status === 'short';
+    const hasManualType = savedNoteObj?.type === 'late' || savedNoteObj?.type === 'early';
+    const uObjForGuess = (users || []).find(u => u.name === userName);
+    const guessedType = (isShort && !hasManualType && typeof guessLateOrEarlyFromVouchers === 'function')
+      ? guessLateOrEarlyFromVouchers(null, null, userDayCell.records || [], uObjForGuess?.hoursType || '')
+      : 'early';
+    const effectiveType = hasManualType ? savedNoteObj.type : guessedType;
+    const safeReason = String(savedReason).replace(/"/g, '&quot;');
     const issueLabel = isShort ? `지각·조퇴 사유 (${fmtHours(userDayCell.diffHours)}h)` : '결석 사유';
     const presets = ['개인 사정', '병원 진료', '컨디션 난조', '가정 행사', '교통 사정', '학교/기관 일정'];
     const typeRadioHtml = isShort ? `
       <div class="flex items-center gap-2 bg-white px-2.5 py-1 rounded-lg border border-amber-300 text-xs font-black">
         <label class="flex items-center gap-1 cursor-pointer text-amber-900">
-          <input type="radio" name="attDetailNoteType" value="late" ${savedType === 'late' ? 'checked' : ''} class="w-3.5 h-3.5 accent-amber-600"> 지각
+          <input type="radio" name="attDetailNoteType" value="late" ${effectiveType === 'late' ? 'checked' : ''} class="w-3.5 h-3.5 accent-amber-600"> 지각
         </label>
         <label class="flex items-center gap-1 cursor-pointer text-amber-900">
-          <input type="radio" name="attDetailNoteType" value="early" ${savedType !== 'late' ? 'checked' : ''} class="w-3.5 h-3.5 accent-amber-600"> 조퇴
+          <input type="radio" name="attDetailNoteType" value="early" ${effectiveType !== 'late' ? 'checked' : ''} class="w-3.5 h-3.5 accent-amber-600"> 조퇴
         </label>
+        ${!hasManualType ? `<span class="text-[10px] font-bold text-slate-400">(자동)</span>` : ''}
       </div>
     ` : '';
     noteEditorHtml = `

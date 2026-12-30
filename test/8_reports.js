@@ -311,6 +311,34 @@ function fmtShortHours(val) {
   return Number.isInteger(r) ? String(r) : String(r);
 }
 
+// 📌 바우처 승인 시작/종료 시각 패턴으로 지각('late') / 조퇴('early') 1차 자동 판별
+function guessLateOrEarlyFromVouchers(planStartMin, planEndMin, voucherRecords, hoursType = '') {
+  let pStart = planStartMin;
+  let pEnd = planEndMin;
+  if (pStart === null || pEnd === null) {
+    if (hoursType === '09~15') { pStart = 9 * 60; pEnd = 15 * 60; }
+    else if (hoursType === '12~18' || hoursType === '12~17') { pStart = 12 * 60; pEnd = 18 * 60; }
+    else { pStart = 9 * 60; pEnd = 17 * 60; }
+  }
+  const nonRec = (voucherRecords || []).filter(r => !r.isCancel && r.cat !== '인정');
+  const timeSrc = nonRec.filter(r => r.cat === '정상' && r.startTime && r.endTime);
+  const list = timeSrc.length > 0 ? timeSrc : nonRec.filter(r => r.startTime && r.endTime);
+  if (list.length === 0) return 'early';
+
+  let aStart = null, aEnd = null;
+  list.forEach(r => {
+    const s = parseTimeStrToMinutes(r.startTime);
+    const e = parseTimeStrToMinutes(r.endTime);
+    if (s !== null && (aStart === null || s < aStart)) aStart = s;
+    if (e !== null && (aEnd === null || e > aEnd)) aEnd = e;
+  });
+  if (aStart === null || aEnd === null) return 'early';
+
+  const lateDiff = Math.max(0, aStart - pStart);
+  const earlyDiff = Math.max(0, pEnd - aEnd);
+  return (lateDiff > earlyDiff && lateDiff >= 20) ? 'late' : 'early';
+}
+
 // 📌 월간 활동기록지(서식) / 활동계획서(달력) 통합 데이터 빌드
 function buildUserMonthlyReportData(year, month, uName) {
   const ym = `${year}-${String(month).padStart(2, '0')}`;
@@ -415,9 +443,11 @@ function buildUserMonthlyReportData(year, month, uName) {
     // 바우처 데이터가 있는 날짜까지만 활동기록/활동시간 표시 (미업로드 미래 날짜는 공란)
     const showActualForDay = !isWeekend && !isOff && (hasVoucherUpToDay || voucherActualTotal > 0);
 
-    // 30분(0.5시간) 단위 반올림 및 지각/조퇴/추가이용 구분
+    // 30분(0.5시간) 단위 반올림 및 지각/조퇴/추가이용 구분 (수동 선택 우선, 미선택 시 바우처 승인시각으로 1차 자동 판별)
     const savedNoteObj = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[`${dateStr}__${uName}`]) || null;
-    const shortType = savedNoteObj?.type === 'late' ? 'late' : 'early'; // 'late'(지각) | 'early'(조퇴)
+    const shortType = (savedNoteObj?.type === 'late' || savedNoteObj?.type === 'early')
+      ? savedNoteObj.type
+      : guessLateOrEarlyFromVouchers(planStartMin, planEndMin, dayVouchers, uObj?.hoursType || '');
     const usedHoursHalf = Math.round(voucherActualTotal * 2) / 2;
     const diffHoursHalf = Math.round(Math.max(0, dayPlannedHours - usedHoursHalf) * 2) / 2;
     const extraHoursHalf = Math.round(Math.max(0, usedHoursHalf - dayPlannedHours) * 2) / 2;
