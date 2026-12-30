@@ -368,12 +368,13 @@ function getActiveUsersOnDate(dateStr) {
   }).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
 }
 
-// 📌 점심시간(12~13) 내부/외부 1클릭 전환
+// 📌 점심시간(12~13) 전원 일괄 내부/외부 전환 또는 개별 이용인 이동
 async function setLunchLocType(slotIdx, locType) {
   const weekInfo = getWeekInfo(currentWeekOffset);
   const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const dayName = DAY_NAMES[currentDayIdx];
   const dayData = getEditableDayData(currentDateStr, currentWeekOffset, currentDayIdx);
-  if (!dayData?.slots?.[slotIdx]?.groups?.[0]) return;
+  if (!dayData?.slots?.[slotIdx]?.groups) return;
 
   if (programEditMode === 'plan') {
     const ok = typeof showCustomConfirm === 'function'
@@ -382,8 +383,67 @@ async function setLunchLocType(slotIdx, locType) {
     if (!ok) return;
   }
 
-  dayData.slots[slotIdx].groups[0].name = '점심식사, 휴식';
-  dayData.slots[slotIdx].groups[0].locType = locType === '외부' ? '외부' : '내부';
+  const slot = dayData.slots[slotIdx];
+  if (!slot.groups[0]) slot.groups[0] = { id: 'A', name: '점심식사, 휴식', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [], customUserNames: [], separatedStaffNames: [] };
+  if (!slot.groups[1]) slot.groups[1] = { id: 'B', name: '점심식사, 휴식', loc: '', locType: '외부', isPaid: false, matchedStaffNames: [], customUserNames: [], separatedStaffNames: [] };
+
+  slot.groups[0].name = '점심식사, 휴식';
+  slot.groups[0].locType = '내부';
+  slot.groups[1].name = '점심식사, 휴식';
+  slot.groups[1].locType = '외부';
+
+  if (locType === '외부') {
+    const lunchUsers = getActiveUsersOnDate(currentDateStr)
+      .filter(u => isUserAttendingSlot(u, dayName, '점심', currentDateStr))
+      .map(u => u.name);
+    slot.groups[1].customUserNames = lunchUsers;
+  } else {
+    slot.groups[1].customUserNames = [];
+  }
+
+  saveAll();
+  renderProgramSchedule();
+}
+
+// 📌 점심시간(12~13) 특정 이용인을 내부 <-> 외부로 1클릭 이동
+async function toggleLunchUserExternal(slotIdx, uName) {
+  const weekInfo = getWeekInfo(currentWeekOffset);
+  const currentDateStr = weekInfo.dayFullDates[currentDayIdx];
+  const dayName = DAY_NAMES[currentDayIdx];
+  const dayData = getEditableDayData(currentDateStr, currentWeekOffset, currentDayIdx);
+  if (!dayData?.slots?.[slotIdx]?.groups) return;
+
+  if (programEditMode === 'plan') {
+    const ok = typeof showCustomConfirm === 'function'
+      ? await showCustomConfirm('확정계획을 수정하시겠습니까?')
+      : confirm('확정계획을 수정하시겠습니까?');
+    if (!ok) return;
+  }
+
+  const slot = dayData.slots[slotIdx];
+  if (!slot.groups[0]) slot.groups[0] = { id: 'A', name: '점심식사, 휴식', loc: '', locType: '내부', isPaid: false, matchedStaffNames: [], customUserNames: [], separatedStaffNames: [] };
+  if (!slot.groups[1]) slot.groups[1] = { id: 'B', name: '점심식사, 휴식', loc: '', locType: '외부', isPaid: false, matchedStaffNames: [], customUserNames: [], separatedStaffNames: [] };
+
+  // 기존 전체 외부 레거시 데이터 호환: groups[0].locType === '외부'이면 먼저 외부 목록으로 펼침
+  if (slot.groups[0].locType === '외부' && !(slot.groups[1].customUserNames || []).length) {
+    const lunchUsers = getActiveUsersOnDate(currentDateStr)
+      .filter(u => isUserAttendingSlot(u, dayName, '점심', currentDateStr))
+      .map(u => u.name);
+    slot.groups[1].customUserNames = lunchUsers;
+    slot.groups[0].locType = '내부';
+  }
+
+  slot.groups[0].name = '점심식사, 휴식';
+  slot.groups[0].locType = '내부';
+  slot.groups[1].name = '점심식사, 휴식';
+  slot.groups[1].locType = '외부';
+
+  const extList = [...(slot.groups[1].customUserNames || [])];
+  const idx = extList.indexOf(uName);
+  if (idx !== -1) extList.splice(idx, 1);
+  else extList.push(uName);
+  slot.groups[1].customUserNames = extList;
+
   saveAll();
   renderProgramSchedule();
 }
@@ -401,19 +461,27 @@ function getSubSlotUserAssignment(dayData, slotIdx, uObj, uName, dayName, dateSt
 
   if (slot.key === '점심') {
     if (!attending) return null;
-    const lunchLoc = groups[0]?.locType === '외부' ? '외부' : '내부';
-    return { name: '점심식사, 휴식', locType: lunchLoc, isSub: true };
+    const extList = groups[1]?.customUserNames || [];
+    if (extList.includes(uName)) {
+      return { name: '점심식사, 휴식', locType: '외부', isSub: true };
+    }
+    if (extList.length === 0 && groups[0]?.locType === '외부') {
+      return { name: '점심식사, 휴식', locType: '외부', isSub: true };
+    }
+    return { name: '점심식사, 휴식', locType: '내부', isSub: true };
   }
 
   if (slot.key === '등원') {
-    if (attending && isUserTransportEnabled(uObj)) {
-      return { name: '송영', locType: '송영', isSub: true };
-    }
+    // 1) B/C/D 그룹에 명시적으로 이동된 이용인을 우선 적용 (송영 이용자도 해당 날짜에는 다른 프로그램으로 이동 가능)
     for (let gIdx = 1; gIdx < groups.length; gIdx++) {
       const g = groups[gIdx];
       if ((g.customUserNames || []).includes(uName)) {
         return { name: (g.name || '').trim(), locType: g.locType || '내부', isSub: true };
       }
+    }
+    // 2) 그 외 기본값: 송영 이용 체크된 당일 이용인은 그룹 A(송영) 자동 배치
+    if (attending && isUserTransportEnabled(uObj)) {
+      return { name: '송영', locType: '송영', isSub: true };
     }
     return null;
   }
@@ -747,12 +815,16 @@ function renderProgramSchedule() {
     const isSubSlot = !!slot.isSub;
 
     // -----------------------------------------------------------------
-    // [비프로그램 특화 1] 12:00 ~ 13:00 (점심/휴식) — 전원 자동 '점심식사, 휴식'
+    // [비프로그램 특화 1] 12:00 ~ 13:00 (점심/휴식) — 내부 / 외부 2슬롯 (기본값 전원 내부, 이름 클릭으로 이동)
     // -----------------------------------------------------------------
     if (slot.key === '점심') {
-      const lunchGroup = slotData.groups[0] || { id: 'A', name: '점심식사, 휴식', locType: '내부' };
-      const lunchLoc = lunchGroup.locType === '외부' ? '외부' : '내부';
       const lunchUsers = getActiveUsersOnDate(currentDateStr).filter(u => isUserAttendingSlot(u, dayName, '점심', currentDateStr));
+      const rawExt = slotData.groups[1]?.customUserNames || [];
+      const isLegacyAllExt = rawExt.length === 0 && slotData.groups[0]?.locType === '외부';
+      const extSet = new Set(isLegacyAllExt ? lunchUsers.map(u => u.name) : rawExt);
+
+      const internalUsers = lunchUsers.filter(u => !extSet.has(u.name));
+      const externalUsers = lunchUsers.filter(u => extSet.has(u.name));
 
       const slotEl = document.createElement('div');
       slotEl.className = "bg-slate-50/90 rounded-2xl p-3.5 sm:p-4 border border-dashed border-slate-300 shadow-2xs space-y-2.5";
@@ -761,24 +833,48 @@ function renderProgramSchedule() {
           <span class="flex items-center gap-1.5 flex-wrap">
             <i class="fa-solid fa-utensils text-slate-400"></i>
             ${slot.name}
-            <span class="bg-slate-200 text-slate-600 text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full">전원 자동</span>
+            <span class="bg-slate-200 text-slate-600 text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full">이름 클릭으로 내부/외부 이동</span>
             ${programEditMode === 'plan' ? `<span class="bg-indigo-600 text-white text-[10px] sm:text-xs font-black px-2 py-0.5 rounded-full">확정계획 수정</span>` : ''}
           </span>
-          <div class="flex items-center gap-2">
-            <div class="flex bg-white p-0.5 rounded-lg border border-slate-300 text-xs font-bold">
-              <button type="button" onclick="setLunchLocType(${slotIdx}, '내부')" class="px-3 py-1 rounded-md transition-all ${lunchLoc === '내부' ? 'bg-blue-600 text-white font-black shadow-2xs' : 'text-slate-600 hover:bg-slate-100'}">내부</button>
-              <button type="button" onclick="setLunchLocType(${slotIdx}, '외부')" class="px-3 py-1 rounded-md transition-all ${lunchLoc === '외부' ? 'bg-emerald-600 text-white font-black shadow-2xs' : 'text-slate-600 hover:bg-slate-100'}">외부</button>
-            </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="setLunchLocType(${slotIdx}, '내부')" class="px-2.5 py-1 rounded-lg border text-xs font-bold bg-white hover:bg-blue-50 text-blue-700 border-blue-200">전원 내부</button>
+            <button type="button" onclick="setLunchLocType(${slotIdx}, '외부')" class="px-2.5 py-1 rounded-lg border text-xs font-bold bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200">전원 외부</button>
             <span class="text-xs sm:text-sm font-extrabold text-slate-600 bg-white border border-slate-300 px-3 py-1 rounded-full">
               전체: ${lunchUsers.length}명
             </span>
           </div>
         </div>
-        <div class="bg-white/90 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center gap-1.5">
-          <span class="font-black text-slate-900 text-sm mr-2"><i class="fa-solid fa-bowl-food text-amber-500"></i> 점심식사, 휴식 (${lunchLoc})</span>
-          ${lunchUsers.length > 0
-            ? lunchUsers.map(u => `<span class="text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md">${u.name}</span>`).join('')
-            : '<span class="text-xs font-bold text-slate-400">해당 시간대 이용인 없음</span>'}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <!-- 내부 슬롯 -->
+          <div class="bg-white/95 border border-slate-200 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-black text-slate-900 text-sm flex items-center gap-1.5">
+                <span class="bg-slate-600 text-white text-[11px] px-2 py-0.5 rounded-md">내부</span>
+                점심식사, 휴식
+              </span>
+              <span class="text-xs font-extrabold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">${internalUsers.length}명</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${internalUsers.length > 0
+                ? internalUsers.map(u => `<button type="button" onclick="toggleLunchUserExternal(${slotIdx}, '${u.name}')" title="클릭하여 외부로 이동" class="text-xs font-black bg-slate-100 hover:bg-emerald-100 hover:text-emerald-900 hover:border-emerald-300 text-slate-800 border border-slate-200 px-2.5 py-1 rounded-lg transition-all">${u.name} <span class="text-[10px] text-slate-400">→</span></button>`).join('')
+                : '<span class="text-xs font-bold text-slate-400 py-0.5">(내부 식사 이용인 없음)</span>'}
+            </div>
+          </div>
+          <!-- 외부 슬롯 -->
+          <div class="bg-emerald-50/70 border border-emerald-300 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-black text-emerald-950 text-sm flex items-center gap-1.5">
+                <span class="bg-emerald-600 text-white text-[11px] px-2 py-0.5 rounded-md">외부</span>
+                점심식사, 휴식
+              </span>
+              <span class="text-xs font-extrabold text-emerald-900 bg-white/90 border border-emerald-200 px-2 py-0.5 rounded-md">${externalUsers.length}명</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${externalUsers.length > 0
+                ? externalUsers.map(u => `<button type="button" onclick="toggleLunchUserExternal(${slotIdx}, '${u.name}')" title="클릭하여 내부로 이동" class="text-xs font-black bg-white hover:bg-slate-100 text-emerald-900 border border-emerald-300 px-2.5 py-1 rounded-lg transition-all"><span class="text-[10px] text-emerald-500">←</span> ${u.name}</button>`).join('')
+                : '<span class="text-xs font-bold text-emerald-700/60 py-0.5">(외부 식사 이용인 없음 — 왼쪽 이름 클릭 시 이동)</span>'}
+            </div>
+          </div>
         </div>
       `;
       container.appendChild(slotEl);
@@ -798,9 +894,20 @@ function renderProgramSchedule() {
         : [];
       const transportUserNameSet = new Set(transportUsersToday.map(u => u.name));
 
+      // B/C/D 그룹에 명시적으로 이동된 이용인 집합 (송영 기본 이용인도 이동 가능)
+      const movedOutOfTransportSet = new Set();
+      if (slot.key === '등원') {
+        slotData.groups.forEach((g, idx) => {
+          if (idx === 0) return;
+          (g.customUserNames || []).forEach(uName => movedOutOfTransportSet.add(uName));
+        });
+      }
+
       const assignedUserSet = new Set();
       if (slot.key === '등원') {
-        transportUsersToday.forEach(u => assignedUserSet.add(u.name));
+        transportUsersToday.forEach(u => {
+          if (!movedOutOfTransportSet.has(u.name)) assignedUserSet.add(u.name);
+        });
       }
       slotData.groups.forEach((group, gIdx) => {
         if (slot.key === '등원' && gIdx === 0) return;
@@ -852,8 +959,8 @@ function renderProgramSchedule() {
         }
 
         const displayUsers = isFixedTransport
-          ? transportUsersToday.map(u => u.name)
-          : (group.customUserNames || []).filter(uName => attendingUsersToday.some(u => u.name === uName) && !transportUserNameSet.has(uName));
+          ? transportUsersToday.filter(u => !movedOutOfTransportSet.has(u.name)).map(u => u.name)
+          : (group.customUserNames || []).filter(uName => attendingUsersToday.some(u => u.name === uName));
 
         const displayTitle = isFixedTransport
           ? `<span class="text-sky-900"><i class="fa-solid fa-van-shuttle text-sky-600 mr-1"></i>송영</span>`
@@ -1278,17 +1385,26 @@ function renderModalMatchingGroups() {
     const transportSet = new Set(transportUsers.map(u => u.name));
 
     if (slotKey === '등원' && editingGroupIdx === 0) {
+      const movedOutSet = new Set();
+      currentSlotGroups.forEach((g, idx) => {
+        if (idx === 0) return;
+        (g.customUserNames || []).forEach(uName => movedOutSet.add(uName));
+      });
+      const currentTransportUsers = transportUsers.filter(u => !movedOutSet.has(u.name));
+      const movedOutUsers = transportUsers.filter(u => movedOutSet.has(u.name));
+
       container.innerHTML = `
         <div class="p-3 bg-sky-50 border border-sky-200 rounded-xl space-y-2">
           <div class="text-xs font-black text-sky-900">
-            <i class="fa-solid fa-van-shuttle text-sky-600"></i> 09~10시 그룹 A는 무조건 '송영'으로 고정됩니다.
+            <i class="fa-solid fa-van-shuttle text-sky-600"></i> 09~10시 그룹 A는 기본 '송영' 그룹입니다.
           </div>
-          <p class="text-[11px] font-bold text-sky-700">이용인 관리에서 '송영 이용'으로 체크된 당일 이용인이 제공인력 매칭과 무관하게 자동 배치됩니다.</p>
+          <p class="text-[11px] font-bold text-sky-700">송영 이용 체크된 당일 이용인이 기본 배치되며, 다른 그룹(B~D)에서 체크하면 해당 날짜만 그 그룹으로 이동됩니다.</p>
           <div class="flex flex-wrap gap-1.5 pt-1">
-            ${transportUsers.length > 0
-              ? transportUsers.map(u => `<span class="px-2.5 py-1 bg-white border border-sky-200 rounded-lg text-xs font-black text-sky-900">${u.name}</span>`).join('')
+            ${currentTransportUsers.length > 0
+              ? currentTransportUsers.map(u => `<span class="px-2.5 py-1 bg-white border border-sky-200 rounded-lg text-xs font-black text-sky-900">${u.name}</span>`).join('')
               : '<span class="text-xs font-bold text-slate-400">당일 송영 이용인이 없습니다.</span>'}
           </div>
+          ${movedOutUsers.length > 0 ? `<div class="text-[11px] font-bold text-amber-700 pt-1">타 그룹 이동: ${movedOutUsers.map(u => u.name).join(', ')}</div>` : ''}
         </div>
       `;
       return;
@@ -1308,27 +1424,26 @@ function renderModalMatchingGroups() {
     }
 
     container.innerHTML = `
-      <div class="text-[11px] font-black text-slate-500 mb-2">
-        ${slotKey === '등원' ? '송영 고정 이용인을 제외한 나머지 이용인을 선택하세요.' : '12~18시 이용인 및 해당 월 기준시간이 8시간 초과(예외 등록)인 이용인만 표시됩니다.'}
-      </div>
+      ${slotKey === '하원' ? `<div class="text-[11px] font-black text-slate-500 mb-2">12~18시 이용인 및 해당 월 기준시간이 8시간 초과(예외 등록)인 이용인만 표시됩니다.</div>` : ''}
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         ${targetUsers.map(u => {
-          const isTransportFixed = slotKey === '등원' && transportSet.has(u.name);
           const otherGrp = takenByOtherGroup[u.name] || '';
-          const isDisabled = isTransportFixed || !!otherGrp;
-          const isChecked = !isTransportFixed && tempGroupUserNames.includes(u.name);
+          const isDisabled = !!otherGrp;
+          const isChecked = tempGroupUserNames.includes(u.name);
           let extraTag = '';
           if (slotKey === '하원' && u.hoursType === '09~17' && typeof getUserMonthlyStdHoursInfo === 'function') {
             const stdInfo = getUserMonthlyStdHoursInfo(u, currentYM);
             const dayStd = Number(stdInfo?.dailyMap?.[dayName] ?? stdInfo?.baseDaily ?? 8);
             if (dayStd > 8) extraTag = ` (${dayStd}h)`;
+          } else if (slotKey === '등원' && transportSet.has(u.name) && !otherGrp) {
+            extraTag = ' (송영)';
           }
-          const hint = isTransportFixed ? '(송영 고정)' : (otherGrp ? `(${otherGrp})` : extraTag);
+          const hint = otherGrp ? `(${otherGrp})` : extraTag;
           return `
             <label class="flex items-center gap-2 p-2 rounded-xl border text-xs sm:text-sm font-bold ${isDisabled ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed' : (isChecked ? 'bg-blue-50 border-blue-300 text-slate-900 cursor-pointer' : 'bg-white border-slate-200 text-slate-800 cursor-pointer hover:border-blue-300')}">
               <input type="checkbox" onchange="toggleModalIndividualUser('${u.name}')" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} class="w-4 h-4 accent-blue-600">
               <span class="truncate font-black">${u.name}</span>
-              ${hint ? `<span class="text-[10px] font-bold shrink-0">${hint}</span>` : ''}
+              ${hint ? `<span class="text-[10px] font-bold ${extraTag === ' (송영)' ? 'text-sky-600' : ''} shrink-0">${hint}</span>` : ''}
             </label>
           `;
         }).join('')}
