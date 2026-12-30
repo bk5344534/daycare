@@ -828,10 +828,13 @@ function buildMonthlyAttendanceModel(year, month) {
       ? (matchedUsersByStaff[assignedStaffByUser[uName]]?.length || 2)
       : 2;
     const hasConcentratedRec = validList.some(r => r.userName === uName && r.userRatio && r.userRatio.includes('집중'));
-    const ratioPct = (hasConcentratedRec || assignedMatchedCount === 1) ? 150 : 100;
+    const hasGroup3Rec = validList.some(r => r.userName === uName && r.userRatio && r.userRatio.includes('3인'));
+    let ratioPct = 100;
+    if (hasConcentratedRec || assignedMatchedCount === 1) ratioPct = 150;
+    else if (hasGroup3Rec || assignedMatchedCount >= 3) ratioPct = 80;
     const unitPrice = ratioPct === 150
       ? Math.round((baseUnitPrice * 1.5) / 10) * 10
-      : baseUnitPrice;
+      : (ratioPct === 80 ? Math.round((baseUnitPrice * 0.8) / 10) * 10 : baseUnitPrice);
 
     let p1Hours = 0, p2Hours = 0, p3ActualHours = 0;
     let p1Amount = 0, p2Amount = 0, p3ActualAmount = 0, recognizedAmount = 0;
@@ -1728,7 +1731,7 @@ function renderVoucherSettlementTableHTML(model, opts) {
                  class="w-24 px-2 py-1 border border-blue-300 rounded-lg bg-white text-center font-black text-blue-800 outline-none"> 원
         </span>
         <span class="text-slate-400">|</span>
-        <span class="text-[11px] text-slate-600">집중(150%): <strong class="text-indigo-700">${(Math.round((basePrice * 1.5) / 10) * 10).toLocaleString()}원</strong> · 2인/그룹(100%): <strong class="text-slate-800">${basePrice.toLocaleString()}원</strong></span>
+        <span class="text-[11px] text-slate-600">집중(150%): <strong class="text-indigo-700">${(Math.round((basePrice * 1.5) / 10) * 10).toLocaleString()}원</strong> · 2인그룹(100%): <strong class="text-slate-800">${basePrice.toLocaleString()}원</strong> · 3인그룹(80%): <strong class="text-emerald-700">${(Math.round((basePrice * 0.8) / 10) * 10).toLocaleString()}원</strong></span>
       </div>
       <div class="text-[11px] text-slate-500">실제 정산 금액: 업로드된 바우처 승인금액 합계 기준 · 예상 금액만 단가 수식 계산</div>
     </div>
@@ -1771,7 +1774,7 @@ function renderVoucherSettlementTableHTML(model, opts) {
                 <td class="p-2 border-r border-slate-200">
                   <span class="px-2 py-0.5 rounded-full text-[11px] font-black ${s.vInfo.voucherType === '확장형' ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800'}">${s.vInfo.monthlyLimit}h</span>
                 </td>
-                <td class="p-2 border-r border-slate-200 ${st.ratioPct === 150 ? 'text-rose-700 font-black' : 'text-slate-600'}">${st.ratioPct}%</td>
+                <td class="p-2 border-r border-slate-200 ${st.ratioPct === 150 ? 'text-rose-700 font-black' : (st.ratioPct === 80 ? 'text-emerald-700 font-black' : 'text-slate-600')}">${st.ratioPct}%</td>
                 <td class="p-2 text-right border-r-2 border-slate-300 text-slate-600">${st.unitPrice.toLocaleString()}</td>
                 <td class="p-2 border-r border-slate-100">${fmtHours(st.p1Hours)}</td>
                 <td class="p-2 text-right border-r-2 border-slate-300">${st.p1Amount.toLocaleString()}</td>
