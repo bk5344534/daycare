@@ -697,6 +697,9 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
     }
   }
 
+  // 점심식사는 시간유형과 무관하게 당일 이용 중인 모든 이용인 포함
+  if (slotKey === '점심') return true;
+
   if (u.hoursType === '09~17') {
     if (slotKey === '하원') {
       // 출결관리 기준시간 설정에서 해당 월·요일 기준시간이 8시간 초과(8.5h, 9h 등)로 설정된 경우 17~18시 개방
