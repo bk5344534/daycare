@@ -880,8 +880,14 @@ function renderActivityRecordSheetHTML(data) {
       </div>
 
       <div class="mt-5 text-center text-sm font-bold">${data.year}년 ${data.month}월 ${data.lastDay}일</div>
-      <div class="mt-3 flex flex-col items-end gap-1.5 text-sm font-bold pr-4">
-        <div>제공기관명 : &nbsp; 안성시 발달장애인 활동센터 &nbsp;&nbsp; (인)</div>
+      <div class="mt-4 flex flex-col items-end gap-3 text-sm font-bold pr-6">
+        <div class="relative flex items-center">
+          <span>제공기관명 : &nbsp; 안성시 발달장애인 활동센터 &nbsp;&nbsp; </span>
+          <span class="relative inline-block">
+            (인)
+            <img src="stamp.png" alt="기관직인" class="pointer-events-none select-none" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:56px; height:56px; max-width:none; object-fit:contain; mix-blend-mode:multiply; opacity:0.92;">
+          </span>
+        </div>
         <div>이용자(혹은 보호자)명 : &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; (인)</div>
       </div>
     </div>
