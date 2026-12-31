@@ -8,6 +8,34 @@
 // 4. 이용인 검색 필터 및 시간 구분(기타 커스텀 요일/시간) 설정
 // =========================================================================
 
+// 📌 2-0. 이용인 바우처 구분(기본형 132h / 확장형 176h) 조회 헬퍼 (구분 선택은 이용인 카드 전담)
+function getUserBaseVoucherType(u) {
+  if (!u) return '기본형';
+  if (u.voucherType === '기본형' || u.voucherType === '확장형') return u.voucherType;
+  if (['김희성', '최애리', '오명준', '박상훈', '김재경', '최동주'].includes(u.name)) return '기본형';
+  return u.hoursType === '09~17' ? '확장형' : '기본형';
+}
+
+function getUserVoucherInfo(u, yearMonth = null) {
+  const vType = getUserBaseVoucherType(u);
+  const monthlyLimit = vType === '확장형' ? 176 : 132;
+
+  // 월별 기준시간 설정(7_attendance.js의 getMonthlyStdConfigForYM) 연동
+  if (typeof getUserMonthlyStdHoursInfo === 'function') {
+    return getUserMonthlyStdHoursInfo(u, yearMonth);
+  }
+
+  const baseDaily = vType === '확장형' ? 8 : 6;
+  return {
+    voucherType: vType,
+    monthlyLimit,
+    baseDaily,
+    hasCustomStdHours: false,
+    dailyMap: { '월': baseDaily, '화': baseDaily, '수': baseDaily, '목': baseDaily, '금': baseDaily },
+    stdDesc: `일 ${baseDaily}h`
+  };
+}
+
 // 📌 2-1. 특정 월(yearMonth) 기준 이용인의 담당 교사 배정 수 기반 비율 텍스트(집중, 2인그룹 등) 반환
 function getUserRatioText(userName, yearMonth = null) {
   const ym = yearMonth || `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
@@ -99,6 +127,7 @@ function renderUsersList() {
 
     const staffAssigned = staff.find(s => getStaffMatchedUsersForMonth(s, currentYM).includes(u.name))?.name || '미매칭';
     const autoRatio = getUserRatioText(u.name, currentYM);
+    const vInfo = getUserVoucherInfo(u);
     let hoursDesc = u.hoursType === '12~17' ? '12~18' : u.hoursType;
     if (u.hoursType === '기타') hoursDesc = '기타(맞춤)';
     
@@ -138,7 +167,10 @@ function renderUsersList() {
         </p>
         <!-- 📌 휴원 정보 안내 (휴원 상태 시 노출) -->
         ${isOnLeave && u.leaveInfo?.reason ? `<p class="text-xs sm:text-sm font-bold text-amber-800 bg-amber-100/60 p-2 rounded-xl"><i class="fa-solid fa-circle-info text-amber-600"></i> 휴원 사유: ${u.leaveInfo.reason}</p>` : ''}
-        <!-- 📌 4. 이용 시간 유형 -->
+        <!-- 📌 4. 바우처 구분 및 이용 시간 유형 -->
+        <p class="text-sm sm:text-base text-slate-600">
+          <i class="fa-solid fa-ticket text-blue-500"></i> 구분: <strong class="${vInfo.voucherType === '확장형' ? 'text-indigo-700' : 'text-emerald-700'} font-black">${vInfo.voucherType} (${vInfo.monthlyLimit}시간)</strong>
+        </p>
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-regular fa-clock text-blue-500"></i> 시간: ${hoursDesc}</p>
         <!-- 📌 5. 송영 서비스 이용 여부 -->
         <p class="text-sm sm:text-base text-slate-600"><i class="fa-solid fa-car text-blue-500"></i> 송영: ${u.transport || '미이용'}</p>
@@ -156,10 +188,12 @@ let editingUserId = null;
 // 📌 2-4. 이용인 등록 및 수정 모달창 열기 (종료일 및 휴원 폼 데이터 연동)
 function openUserModal(id = null) {
   editingUserId = id;
-  const todayStr = new Date().toISOString().split('T')[0];
+  const _td = new Date();
+  const todayStr = `${_td.getFullYear()}-${String(_td.getMonth() + 1).padStart(2, '0')}-${String(_td.getDate()).padStart(2, '0')}`;
   const u = users.find(x => x.id === id) || { 
-    name: '', birth: '', startDate: todayStr, endDate: '', status: '이용중', hoursType: '09~17', transport: '이용', customSchedule: {}, leaveInfo: { start: '', end: '', reason: '' }
+    name: '', birth: '', startDate: todayStr, endDate: '', status: '이용중', voucherType: '확장형', hoursType: '09~17', transport: '이용', customSchedule: {}, leaveInfo: { start: '', end: '', reason: '' }
   };
+  const vType = id ? getUserBaseVoucherType(u) : '확장형';
   
   const titleEl = document.getElementById('userModalTitle');
   if (titleEl) titleEl.innerText = id ? '이용인 정보 수정' : '이용인 신규 등록';
@@ -169,7 +203,11 @@ function openUserModal(id = null) {
   document.getElementById('uStartDate').value = u.startDate || todayStr;
   document.getElementById('uEndDate').value = u.endDate || '';
   document.getElementById('uStatus').value = u.status || '이용중';
-  document.getElementById('uHoursType').value = (u.hoursType === '12~17' ? '12~18' : u.hoursType) || '09~17';
+
+  const vTypeEl = document.getElementById('uVoucherType');
+  if (vTypeEl) vTypeEl.value = vType;
+  const savedHoursType = (u.hoursType === '12~17' ? '12~18' : u.hoursType) || (vType === '확장형' ? '09~17' : '09~15');
+  syncHoursTypeOptionsByVoucherType(savedHoursType);
   
   // 휴원 폼 세팅
   const lInfo = u.leaveInfo || {};
@@ -210,6 +248,35 @@ function toggleUserModalStatusUI() {
 
 // 📌 2-5. 이용인 등록 및 수정 모달창 닫기
 function closeUserModal() { document.getElementById('userModal').classList.add('hidden'); }
+
+// 📌 2-5-A. 바우처 구분에 맞춰 이용 시간 유형(uHoursType) 선택지 동적 제한
+function syncHoursTypeOptionsByVoucherType(preferredValue = null) {
+  const vType = document.getElementById('uVoucherType')?.value || '확장형';
+  const selectEl = document.getElementById('uHoursType');
+  if (!selectEl) return;
+
+  const currentVal = preferredValue !== null ? preferredValue : selectEl.value;
+  const options = vType === '확장형'
+    ? [
+        { value: '09~17', label: '09:00 ~ 17:00 (전일)' },
+        { value: '기타', label: '기타 (요일별 선택)' }
+      ]
+    : [
+        { value: '09~15', label: '09:00 ~ 15:00 (오전~오후1)' },
+        { value: '12~18', label: '12:00 ~ 18:00 (오후1~오후2)' },
+        { value: '기타', label: '기타 (요일별 선택)' }
+      ];
+
+  selectEl.innerHTML = options.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+  const validValues = options.map(o => o.value);
+  selectEl.value = validValues.includes(currentVal) ? currentVal : options[0].value;
+}
+
+// 📌 2-5-B. 바우처 구분(기본형/확장형) 변경 시 이용 시간 유형 선택지 연동
+function onUserVoucherTypeChange() {
+  syncHoursTypeOptionsByVoucherType();
+  toggleCustomScheduleUI();
+}
 
 // 📌 2-6. 시간 구분이 '기타'인 경우 요일별 커스텀 체크박스 UI 표시/숨김
 function toggleCustomScheduleUI(savedSchedule = null) {
@@ -254,6 +321,7 @@ function saveUserModal() {
   const startDate = formatDateString(document.getElementById('uStartDate').value.trim());
   const endDate = formatDateString(document.getElementById('uEndDate').value.trim());
   const status = document.getElementById('uStatus').value;
+  const voucherType = document.getElementById('uVoucherType')?.value || '확장형';
   const hoursType = document.getElementById('uHoursType').value;
   const transport = document.querySelector('input[name="uTransport"]:checked')?.value || '이용';
 
@@ -277,14 +345,16 @@ function saveUserModal() {
 
   if (editingUserId) {
     const target = users.find(x => x.id === editingUserId);
-    Object.assign(target, { name, birth, startDate, endDate, status, hoursType, transport, customSchedule, leaveInfo });
+    Object.assign(target, { name, birth, startDate, endDate, status, voucherType, hoursType, transport, customSchedule, leaveInfo });
   } else {
-    users.push({ id: `u_${Date.now()}`, name, birth, startDate, endDate, status, hoursType, transport, customSchedule, leaveInfo });
+    users.push({ id: `u_${Date.now()}`, name, birth, startDate, endDate, status, voucherType, hoursType, transport, customSchedule, leaveInfo });
   }
   saveAll();
   closeUserModal();
   renderUsersList();
   renderProgramSchedule();
+  if (typeof renderAttendanceSection === 'function') renderAttendanceSection();
+  if (typeof renderObservationSection === 'function') renderObservationSection();
 }
 
 // 📌 2-9. 이용인 삭제 및 종사자 월별 매칭 연결 정보 해제 (showCustomConfirm 비동기 팝업 연동)

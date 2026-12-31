@@ -10,8 +10,12 @@ $files = @(
   "4_program.js",
   "5_cost.js",
   "6_modals.js",
+  "7_attendance.js",
+  "8_reports.js",
+  "9_observation.js",
   "index.html",
-  "modals.html"
+  "modals.html",
+  "stamp.png"
 )
 
 if (-not (Test-Path "test")) {
@@ -61,6 +65,12 @@ if (-not $indexText.Contains($titleFrom)) {
   throw "test/index.html 에서 치환할 title을 찾지 못했습니다."
 }
 $indexText = $indexText.Replace($titleFrom, $titleTo)
+
+$themeFrom = '<meta name="theme-color" content="#34d399">'
+$themeTo   = '<meta name="theme-color" content="#d97706">'
+if ($indexText.Contains($themeFrom)) {
+  $indexText = $indexText.Replace($themeFrom, $themeTo)
+}
 
 $badgePattern = '<span id="syncBadge"[^>]*>\s*<span id="syncBadgeText">.*?</span>\s*</span>'
 $badgeReplace = '<span class="bg-amber-400 text-slate-900 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1">' + "`r`n" +

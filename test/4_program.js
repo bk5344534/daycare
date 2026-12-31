@@ -697,6 +697,12 @@ function isUserAttendingSlot(u, dayName, slotKey, currentDateStr = null) {
     }
   }
 
+  // 기타(요일별 맞춤) 이용인이 해당 요일에 출석 슬롯이 전혀 없으면(미이용 요일) 점심 포함 전 시간대 제외
+  if (u.hoursType === '기타') {
+    const daySlots = (u.customSchedule || {})[dayName] || [];
+    if (daySlots.length === 0) return false;
+  }
+
   // 점심식사는 시간유형과 무관하게 당일 이용 중인 모든 이용인 포함
   if (slotKey === '점심') return true;
 

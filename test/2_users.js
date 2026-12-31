@@ -188,7 +188,8 @@ let editingUserId = null;
 // 📌 2-4. 이용인 등록 및 수정 모달창 열기 (종료일 및 휴원 폼 데이터 연동)
 function openUserModal(id = null) {
   editingUserId = id;
-  const todayStr = new Date().toISOString().split('T')[0];
+  const _td = new Date();
+  const todayStr = `${_td.getFullYear()}-${String(_td.getMonth() + 1).padStart(2, '0')}-${String(_td.getDate()).padStart(2, '0')}`;
   const u = users.find(x => x.id === id) || { 
     name: '', birth: '', startDate: todayStr, endDate: '', status: '이용중', voucherType: '확장형', hoursType: '09~17', transport: '이용', customSchedule: {}, leaveInfo: { start: '', end: '', reason: '' }
   };
@@ -353,6 +354,7 @@ function saveUserModal() {
   renderUsersList();
   renderProgramSchedule();
   if (typeof renderAttendanceSection === 'function') renderAttendanceSection();
+  if (typeof renderObservationSection === 'function') renderObservationSection();
 }
 
 // 📌 2-9. 이용인 삭제 및 종사자 월별 매칭 연결 정보 해제 (showCustomConfirm 비동기 팝업 연동)

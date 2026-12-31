@@ -312,15 +312,27 @@ function fmtShortHours(val) {
 }
 
 // 📌 바우처 승인 시작/종료 시각 패턴으로 지각('late') / 조퇴('early') 1차 자동 판별
-function guessLateOrEarlyFromVouchers(planStartMin, planEndMin, voucherRecords, hoursType = '') {
+function guessLateOrEarlyFromVouchers(planStartMin, planEndMin, voucherRecords, hoursType = '', expectedHours = null) {
   let pStart = planStartMin;
   let pEnd = planEndMin;
+  const expMin = (expectedHours !== null && expectedHours !== undefined && Number(expectedHours) > 0)
+    ? Math.round(Number(expectedHours) * 60)
+    : null;
+
   if (pStart === null || pEnd === null) {
-    if (hoursType === '09~15') { pStart = 9 * 60; pEnd = 15 * 60; }
-    else if (hoursType === '12~18' || hoursType === '12~17') { pStart = 12 * 60; pEnd = 18 * 60; }
-    else { pStart = 9 * 60; pEnd = 17 * 60; }
+    if (hoursType === '12~18' || hoursType === '12~17') {
+      pEnd = 18 * 60;
+      pStart = (expMin && expMin < 6 * 60) ? (pEnd - expMin) : 12 * 60;
+    } else if (hoursType === '09~15') {
+      pStart = 9 * 60;
+      pEnd = expMin ? (pStart + expMin) : 15 * 60;
+    } else {
+      pStart = 9 * 60;
+      pEnd = expMin ? (pStart + expMin) : 17 * 60;
+    }
   }
   const nonRec = (voucherRecords || []).filter(r => !r.isCancel && r.cat !== '인정');
+  const hasTransportTag = nonRec.some(r => r.cat === '송영' && Number(r.hours || 0) > 0);
   const timeSrc = nonRec.filter(r => r.cat === '정상' && r.startTime && r.endTime);
   const list = timeSrc.length > 0 ? timeSrc : nonRec.filter(r => r.startTime && r.endTime);
   if (list.length === 0) return 'early';
@@ -334,8 +346,12 @@ function guessLateOrEarlyFromVouchers(planStartMin, planEndMin, voucherRecords, 
   });
   if (aStart === null || aEnd === null) return 'early';
 
-  const lateDiff = Math.max(0, aStart - pStart);
-  const earlyDiff = Math.max(0, pEnd - aEnd);
+  // 송영서비스(1h) 태그가 함께 있는 날은 센터 차량 운행 패턴상 정상 태그가 약 +20분 시작 ~ -40분 종료로 찍히는 점 보정
+  const baseStart = (hasTransportTag && timeSrc.length > 0) ? (pStart + 20) : pStart;
+  const baseEnd = (hasTransportTag && timeSrc.length > 0) ? (pEnd - 40) : pEnd;
+
+  const lateDiff = Math.max(0, aStart - baseStart);
+  const earlyDiff = Math.max(0, baseEnd - aEnd);
   return (lateDiff > earlyDiff && lateDiff >= 20) ? 'late' : 'early';
 }
 
@@ -374,7 +390,7 @@ function buildUserMonthlyReportData(year, month, uName) {
   voucherRecords.forEach(r => {
     if (!voucherByDate[r.date]) voucherByDate[r.date] = [];
     voucherByDate[r.date].push(r);
-    if (assignedStaffName && r.staffName && r.staffName !== assignedStaffName) {
+    if (r.cat !== '인정' && assignedStaffName && r.staffName && r.staffName !== assignedStaffName) {
       subStaffSet.add(r.staffName);
     }
   });
@@ -410,7 +426,7 @@ function buildUserMonthlyReportData(year, month, uName) {
     const nonRecognizedVouchers = dayVouchers.filter(r => r.cat !== '인정');
     const voucherTransport = dayVouchers.filter(r => r.cat === '송영').reduce((s, r) => s + Number(r.hours || 0), 0);
     const voucherActualTotal = Math.round(nonRecognizedVouchers.reduce((s, r) => s + Number(r.hours || 0), 0) * 100) / 100;
-    const daySubStaffs = [...new Set(dayVouchers.filter(r => assignedStaffName && r.staffName && r.staffName !== assignedStaffName).map(r => r.staffName))];
+    const daySubStaffs = [...new Set(nonRecognizedVouchers.filter(r => assignedStaffName && r.staffName && r.staffName !== assignedStaffName).map(r => r.staffName))];
     const providerOnVac = !isWeekend && assignedStaffName && typeof isStaffOnVacationOnDate === 'function'
       ? isStaffOnVacationOnDate(assignedStaffName, dateStr)
       : false;
@@ -447,7 +463,7 @@ function buildUserMonthlyReportData(year, month, uName) {
     const savedNoteObj = (typeof attendanceNotes !== 'undefined' && attendanceNotes?.[`${dateStr}__${uName}`]) || null;
     const shortType = (savedNoteObj?.type === 'late' || savedNoteObj?.type === 'early')
       ? savedNoteObj.type
-      : guessLateOrEarlyFromVouchers(planStartMin, planEndMin, dayVouchers, uObj?.hoursType || '');
+      : guessLateOrEarlyFromVouchers(planStartMin, planEndMin, dayVouchers, uObj?.hoursType || '', dayPlannedHours);
     const usedHoursHalf = Math.round(voucherActualTotal * 2) / 2;
     const diffHoursHalf = Math.round(Math.max(0, dayPlannedHours - usedHoursHalf) * 2) / 2;
     const extraHoursHalf = Math.round(Math.max(0, usedHoursHalf - dayPlannedHours) * 2) / 2;
@@ -568,7 +584,11 @@ function buildUserMonthlyReportData(year, month, uName) {
         }
         if (showActualForDay && !isAbsentDay && hasLockedPlan && p && a && (p.name !== a.name || p.locType !== a.locType)) {
           const reasonSuffix = a.changeReason ? `, ${a.changeReason}` : '';
-          notesParts.push(`변경(${p.name || '미입력'}→${a.name || '미입력'}${reasonSuffix})`);
+          if (p.name === a.name && p.locType !== a.locType) {
+            notesParts.push(`변경(${p.name || '미입력'}: ${p.locType}→${a.locType}${reasonSuffix})`);
+          } else {
+            notesParts.push(`변경(${p.name || '미입력'}→${a.name || '미입력'}${reasonSuffix})`);
+          }
         }
       });
     }

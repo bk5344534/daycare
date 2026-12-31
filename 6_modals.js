@@ -126,6 +126,7 @@ function renderIndividualSchedule() {
 
   let html = '';
   const weekInfo = getWeekInfo(currentWeekOffset);
+  if (typeof initScheduleForWeek === 'function') initScheduleForWeek(currentWeekOffset);
 
   DAY_NAMES.forEach((dName, dayIdx) => {
     const dayData = weeklySchedules[currentWeekOffset]?.[dayIdx];
@@ -203,7 +204,20 @@ function renderIndividualSchedule() {
     let hasSlotItem = false;
 
     dayData.slots.forEach((slot, sIdx) => {
+      const slotDef = TIME_SLOTS[sIdx];
+      if (!slotDef) return;
       if (scheduleViewMode === 'user') {
+        if (slotDef.isSub && typeof getSubSlotUserAssignment === 'function') {
+          const subAssign = getSubSlotUserAssignment(dayData, sIdx, uObj, userName, dName, currentDateStr);
+          if (subAssign && subAssign.name) {
+            hasSlotItem = true;
+            html += `<div class="flex justify-between items-center text-xs sm:text-sm bg-white p-2.5 rounded-lg mb-1 border border-slate-100">
+              <span><strong>${slotDef.name}:</strong> ${subAssign.name}</span>
+              <span class="text-slate-400 text-xs">${subAssign.locType || ''}</span>
+            </div>`;
+          }
+          return;
+        }
         const group = slot.groups.find(g => {
           const isMatchedByStaff = (g.matchedStaffNames || []).some(sName => {
             const st = staff.find(x => x.name === sName);
@@ -213,21 +227,22 @@ function renderIndividualSchedule() {
             if (isSeparated) return (g.customUserNames || []).includes(userName);
 
             const matched = getStaffMatchedUsersForMonth(st, currentYM);
-            return matched.includes(userName) && uObj && isUserAttendingSlot(uObj, dName, slot.key, currentDateStr);
+            return matched.includes(userName) && uObj && isUserAttendingSlot(uObj, dName, slotDef.key, currentDateStr);
           });
 
-          const isCustomMatched = (g.customUserNames || []).includes(userName) && uObj && isUserAttendingSlot(uObj, dName, slot.key, currentDateStr);
+          const isCustomMatched = (g.customUserNames || []).includes(userName) && uObj && isUserAttendingSlot(uObj, dName, slotDef.key, currentDateStr);
           return isMatchedByStaff || isCustomMatched;
         });
 
         if (group) {
           hasSlotItem = true;
           html += `<div class="flex justify-between items-center text-xs sm:text-sm bg-white p-2.5 rounded-lg mb-1 border border-slate-100">
-            <span><strong>${TIME_SLOTS[sIdx].name}:</strong> ${group.name || '미정'} (그룹${group.id})</span>
+            <span><strong>${slotDef.name}:</strong> ${group.name || '미정'} (그룹${group.id})</span>
             <span class="text-slate-400 text-xs">${(group.matchedStaffNames || []).join(', ')}</span>
           </div>`;
         }
       } else if (scheduleViewMode === 'staff') {
+        if (slotDef.isSub) return;
         const group = slot.groups.find(g => (g.matchedStaffNames || []).includes(staffName));
         if (group) {
           hasSlotItem = true;
@@ -236,14 +251,14 @@ function renderIndividualSchedule() {
           const rawUsers = sObj ? getStaffMatchedUsersForMonth(sObj, currentYM) : [];
           const activeAttendingUsers = rawUsers.filter(uName => {
             const xObj = users.find(x => x.name === uName);
-            if (!xObj || !isUserAttendingSlot(xObj, dName, slot.key, currentDateStr)) return false;
+            if (!xObj || !isUserAttendingSlot(xObj, dName, slotDef.key, currentDateStr)) return false;
             if (isSeparated) return (group.customUserNames || []).includes(uName);
             return true;
           });
           const userLabel = activeAttendingUsers.length > 0 ? activeAttendingUsers.join(', ') : '담당 이용인 없음';
 
           html += `<div class="flex justify-between items-center text-xs sm:text-sm bg-white p-2.5 rounded-lg mb-1 border border-slate-100">
-            <span><strong>${TIME_SLOTS[sIdx].name}:</strong> ${group.name || '미정'} (그룹${group.id})</span>
+            <span><strong>${slotDef.name}:</strong> ${group.name || '미정'} (그룹${group.id})</span>
             <span class="text-emerald-700 font-bold text-xs">${userLabel}</span>
           </div>`;
         }
@@ -473,5 +488,7 @@ function saveMonthlyMatchModal() {
   renderStaffList();
   renderUsersList();
   renderProgramSchedule();
+  if (typeof renderAttendanceSection === 'function') renderAttendanceSection();
+  if (typeof renderObservationSection === 'function') renderObservationSection();
   alert(`${matchYear}년 ${matchMonth}월 매칭 정보가 성공적으로 저장되었습니다.`);
 }

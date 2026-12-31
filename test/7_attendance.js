@@ -755,8 +755,9 @@ function buildMonthlyAttendanceModel(year, month) {
       cell.status = 'none';
       cell.diffHours = 0;
 
+      const actualPay = Math.round((cell.normal + cell.transport) * 100) / 100;
+
       if (cell.total > 0) {
-        sum.attendDays++;
         sum.normal += cell.normal;
         sum.transport += cell.transport;
         sum.recognized += cell.recognized;
@@ -765,8 +766,10 @@ function buildMonthlyAttendanceModel(year, month) {
         sum.amount += cell.amount;
         if (cell.hasSub) { sum.subCount++; totalSubCount++; }
         if (cell.hasRetro) { sum.retroCount++; totalRetroCount++; }
+      }
 
-        const actualPay = Math.round((cell.normal + cell.transport) * 100) / 100;
+      if (actualPay > 0) {
+        sum.attendDays++;
         if (expInfo.active && actualPay + 0.001 < expInfo.expected) {
           cell.status = 'short';
           cell.diffHours = Math.round((actualPay - expInfo.expected) * 100) / 100;
@@ -904,6 +907,8 @@ function buildMonthlyAttendanceModel(year, month) {
   const totalAmount = validList.reduce((acc, r) => acc + r.amount, 0);
 
   return {
+    year,
+    month,
     ym,
     rawCount: rawList.length,
     validCount: validList.length,
@@ -1178,7 +1183,7 @@ function renderUserDateMatrixHTML(model, opts) {
       else if (cell.status === 'short') cellBg = 'bg-amber-50/90';
       else if (cell.hasSub) cellBg = 'bg-purple-50/60';
 
-      if (cell.status === 'absent' && opts.showBadges) {
+      if (cell.status === 'absent' && cell.total === 0 && opts.showBadges) {
         html += `<td colspan="${span}" onclick="openAttendanceDetailModal('${d.dateStr}', '${uName}', '')" class="${cellBg} ${dimClass} px-1.5 py-1.5 border-r-2 border-slate-300 cursor-pointer hover:brightness-95"><span class="text-[11px] font-black text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full">결석</span></td>`;
         return;
       }
@@ -1201,7 +1206,9 @@ function renderUserDateMatrixHTML(model, opts) {
         const catHasRetro = catLabel === '합계' ? cell.hasRetro : !!cell.retroByCat?.[catLabel];
 
         if (opts.showBadges) {
-          if (idx === 0 && cell.status === 'short') {
+          if (idx === 0 && cell.status === 'absent') {
+            badges += `<span class="ml-0.5 text-[9px] font-black text-rose-700 bg-rose-100 px-1 rounded">결석</span>`;
+          } else if (idx === 0 && cell.status === 'short') {
             badges += `<span class="ml-0.5 text-[9px] font-black text-amber-800 bg-amber-200/80 px-1 rounded" title="기준 ${cell.expected}h 대비 ${cell.diffHours}h">${cell.diffHours}h</span>`;
           } else if (idx === 0 && cell.status === 'over') {
             badges += `<span class="ml-0.5 text-[9px] font-black text-white bg-teal-600 px-1 rounded" title="기준 ${cell.expected}h 대비 +${cell.diffHours}h 추가결제">+${cell.diffHours}h</span>`;
@@ -1619,7 +1626,7 @@ function renderByProviderUsersMatrixHTML(model, opts) {
       const noteObj = (typeof attendanceNotes !== 'undefined' && attendanceNotes) ? attendanceNotes[`${d.dateStr}__${c.userName}`] : null;
       const noteIcon = noteObj?.reason ? ` <i class="fa-solid fa-comment-dots text-amber-600 text-xs" title="${String(noteObj.reason).replace(/"/g, '&quot;')}"></i>` : '';
 
-      if (!c.isSub && uCell?.status === 'absent' && opts.showBadges) {
+      if (!c.isSub && uCell?.status === 'absent' && (uCell?.total || 0) === 0 && opts.showBadges) {
         html += `<td colspan="${span}" onclick="openAttendanceDetailModal('${d.dateStr}', '${c.userName}', '')" class="bg-rose-50/90 px-2 py-2 border-r-2 border-slate-300 cursor-pointer"><span class="text-xs font-black text-rose-600 bg-rose-100 px-2.5 py-0.5 rounded-full">결석</span>${noteIcon}</td>`;
         return;
       }
@@ -1634,7 +1641,8 @@ function renderByProviderUsersMatrixHTML(model, opts) {
         const isLast = idx === span - 1;
         let badges = '';
         if (opts.showBadges && idx === 0) {
-          if (pc.total > 0 && uCell?.status === 'short') badges += `<span class="ml-1 text-[11px] font-black text-amber-800 bg-amber-200/80 px-1.5 py-0.5 rounded">${uCell.diffHours}h</span>`;
+          if (!c.isSub && uCell?.status === 'absent') badges += `<span class="ml-1 text-[11px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded">결석</span>`;
+          else if (pc.total > 0 && uCell?.status === 'short') badges += `<span class="ml-1 text-[11px] font-black text-amber-800 bg-amber-200/80 px-1.5 py-0.5 rounded">${uCell.diffHours}h</span>`;
           else if (pc.total > 0 && uCell?.status === 'over') badges += `<span class="ml-1 text-[11px] font-black text-white bg-teal-600 px-1.5 py-0.5 rounded">+${uCell.diffHours}h</span>`;
           if (pc.total > 0 && pc.hasRetro) badges += `<span class="ml-1 text-[11px] font-black text-sky-800 bg-sky-200/80 px-1.5 py-0.5 rounded">소급</span>`;
           if (!c.isSub && noteIcon) badges += noteIcon;
@@ -2059,7 +2067,7 @@ function openAttendanceDetailModal(dateStr, userName, staffName) {
     const hasManualType = savedNoteObj?.type === 'late' || savedNoteObj?.type === 'early';
     const uObjForGuess = (users || []).find(u => u.name === userName);
     const guessedType = (isShort && !hasManualType && typeof guessLateOrEarlyFromVouchers === 'function')
-      ? guessLateOrEarlyFromVouchers(null, null, userDayCell.records || [], uObjForGuess?.hoursType || '')
+      ? guessLateOrEarlyFromVouchers(null, null, userDayCell.records || [], uObjForGuess?.hoursType || '', userDayCell.expected)
       : 'early';
     const effectiveType = hasManualType ? savedNoteObj.type : guessedType;
     const safeReason = String(savedReason).replace(/"/g, '&quot;');

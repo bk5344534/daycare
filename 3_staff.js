@@ -151,7 +151,8 @@ function renderStaffList() {
     applyStaffLeaveAdjustments();
   }
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const _td = new Date();
+  const todayStr = `${_td.getFullYear()}-${String(_td.getMonth() + 1).padStart(2, '0')}-${String(_td.getDate()).padStart(2, '0')}`;
   let filteredStaff = staff;
   if (staffFilter === 'working') {
     filteredStaff = staff.filter(s => !s.resignDate || s.resignDate > todayStr);
@@ -305,6 +306,8 @@ function saveStaffModal() {
   renderStaffList();
   renderUsersList();
   renderProgramSchedule();
+  if (typeof renderAttendanceSection === 'function') renderAttendanceSection();
+  if (typeof renderObservationSection === 'function') renderObservationSection();
 }
 
 // 📌 3-9. 종사자 정보 및 연차 내역 삭제
@@ -327,6 +330,8 @@ async function deleteStaffModal() {
     renderUsersList();
     renderVacationCalendar();
     renderProgramSchedule();
+    if (typeof renderAttendanceSection === 'function') renderAttendanceSection();
+    if (typeof renderObservationSection === 'function') renderObservationSection();
   }
 }
 
@@ -376,6 +381,9 @@ function saveVacationModal() {
   closeVacationModal();
   renderStaffList();
   renderVacationCalendar();
+  if (typeof renderProgramSchedule === 'function') renderProgramSchedule();
+  if (typeof renderAttendanceSection === 'function') renderAttendanceSection();
+  if (typeof renderObservationSection === 'function') renderObservationSection();
 }
 
 // 📌 3-14. 휴가 사용 상세 내역 모달창 열기
@@ -457,6 +465,9 @@ async function cancelVacation(vId) {
     openVacationHistoryModal(curVacStaffName);
     renderStaffList();
     renderVacationCalendar();
+    if (typeof renderProgramSchedule === 'function') renderProgramSchedule();
+    if (typeof renderAttendanceSection === 'function') renderAttendanceSection();
+    if (typeof renderObservationSection === 'function') renderObservationSection();
   }
 }
 
