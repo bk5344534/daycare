@@ -1300,11 +1300,11 @@ function renderWeeklySchedulePrintHTML(weekOffset) {
         bodyRowsHtml += `
           <td class="border border-slate-700 px-1.5 py-1.5 align-top text-left leading-[1.3]">
             ${hasContent ? `
-              <div class="text-[11px] font-black text-slate-900 mb-0.5 leading-tight">
-                <span class="text-blue-800 mr-0.5">그룹${gLabel}</span>${cleanProgName.replace(/</g, '&lt;')}${locBadge}
+              <div class="text-[12px] font-black text-slate-900 mb-0.5 leading-tight">
+                <span class="text-blue-800 mr-1">${gLabel}</span>${cleanProgName.replace(/</g, '&lt;')}${locBadge}
               </div>
-              <div class="text-[10px] font-semibold text-slate-700 break-words leading-[1.3]">${attendeesHtml || '<span class="text-slate-300">-</span>'}</div>
-            ` : `<div class="text-[10px] text-slate-300 h-7">&nbsp;</div>`}
+              <div class="text-[11px] font-semibold text-slate-700 break-words leading-[1.3]">${attendeesHtml || '<span class="text-slate-300">-</span>'}</div>
+            ` : `<div class="text-[11px] text-slate-300 h-7">&nbsp;</div>`}
           </td>
         `;
       });
@@ -1331,13 +1331,13 @@ function renderWeeklySchedulePrintHTML(weekOffset) {
           <col style="width: 18.9%;">
           <col style="width: 18.9%;">
         </colgroup>
-        <thead class="bg-slate-200/80 text-xs font-black">
+        <thead class="bg-slate-200/80 text-[13px] font-black">
           <tr>
             <th class="border border-slate-700 px-0.5 py-1.5 whitespace-nowrap">구분</th>
             ${DAY_NAMES.map((dName, i) => `
               <th class="border border-slate-700 px-1 py-1.5">
                 <span>${dName}</span>
-                <span class="text-[10.5px] font-bold text-slate-600 ml-0.5">(${weekInfo.dayDates[i]})</span>
+                <span class="text-[12px] font-bold text-slate-600 ml-0.5">(${weekInfo.dayDates[i]})</span>
               </th>
             `).join('')}
           </tr>
