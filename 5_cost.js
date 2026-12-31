@@ -161,6 +161,8 @@ function renderCostSection() {
 
   let bankCount = 0;
   let cardCount = 0;
+  let bankTotalSum = 0;
+  let cardTotalSum = 0;
   let paidTotalSum = 0;
 
   progNames.forEach(pName => {
@@ -264,13 +266,20 @@ function renderCostSection() {
     if (payMethod === '카드') {
       cardRowHtml += rowHtml;
       cardCardHtml += cardHtml;
+      cardTotalSum += costTotal;
       cardCount++;
     } else {
       bankRowHtml += rowHtml;
       bankCardHtml += cardHtml;
+      bankTotalSum += costTotal;
       bankCount++;
     }
   });
+
+  const bankTotalEl = document.getElementById('paidBankTotalSum');
+  if (bankTotalEl) bankTotalEl.innerText = `₩ ${bankTotalSum.toLocaleString()}`;
+  const cardTotalEl = document.getElementById('paidCardTotalSum');
+  if (cardTotalEl) cardTotalEl.innerText = `₩ ${cardTotalSum.toLocaleString()}`;
 
   const bankTbody = document.getElementById('paidBankTableBody');
   const cardTbody = document.getElementById('paidCardTableBody');
@@ -285,10 +294,19 @@ function renderCostSection() {
           <td colspan="7" class="p-0 border-none bg-transparent">
             <div class="space-y-3 w-full">
               ${bankCardHtml}
+              <div class="w-full bg-blue-50 border border-blue-200 rounded-2xl p-4 flex justify-between items-center">
+                <span class="text-sm font-black text-blue-900">계좌이체 합계 (${bankCount}건)</span>
+                <span class="text-base font-black text-blue-700">₩ ${bankTotalSum.toLocaleString()}</span>
+              </div>
             </div>
           </td>
         </tr>
         ${bankRowHtml}
+        <tr class="hidden sm:table-row bg-blue-50/70 border-t-2 border-blue-200 font-black">
+          <td colspan="5" class="p-3.5 sm:p-4 text-right text-blue-900 text-sm sm:text-base">계좌이체 합계 (${bankCount}건)</td>
+          <td class="p-3.5 sm:p-4 text-blue-700 text-sm sm:text-base whitespace-nowrap">₩ ${bankTotalSum.toLocaleString()}</td>
+          <td></td>
+        </tr>
       `;
     }
   }
@@ -303,10 +321,19 @@ function renderCostSection() {
           <td colspan="7" class="p-0 border-none bg-transparent">
             <div class="space-y-3 w-full">
               ${cardCardHtml}
+              <div class="w-full bg-purple-50 border border-purple-200 rounded-2xl p-4 flex justify-between items-center">
+                <span class="text-sm font-black text-purple-900">카드 지출 합계 (${cardCount}건)</span>
+                <span class="text-base font-black text-purple-700">₩ ${cardTotalSum.toLocaleString()}</span>
+              </div>
             </div>
           </td>
         </tr>
         ${cardRowHtml}
+        <tr class="hidden sm:table-row bg-purple-50/70 border-t-2 border-purple-200 font-black">
+          <td colspan="5" class="p-3.5 sm:p-4 text-right text-purple-900 text-sm sm:text-base">카드 지출 합계 (${cardCount}건)</td>
+          <td class="p-3.5 sm:p-4 text-purple-700 text-sm sm:text-base whitespace-nowrap">₩ ${cardTotalSum.toLocaleString()}</td>
+          <td></td>
+        </tr>
       `;
     }
   }
