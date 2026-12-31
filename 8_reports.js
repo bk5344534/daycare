@@ -214,8 +214,8 @@ function updateReportViewToggleUI() {
     else userSel.classList.remove('hidden');
   }
   if (redBar) {
-    if (rptView === 'weekly') redBar.classList.add('hidden');
-    else redBar.classList.remove('hidden');
+    if (rptView === 'record') redBar.classList.remove('hidden');
+    else redBar.classList.add('hidden');
   }
 }
 
