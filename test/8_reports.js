@@ -12,7 +12,8 @@
 
 let rptYear = _now.getFullYear();
 let rptMonth = _now.getMonth() + 1;
-let rptView = 'record'; // 'record'(활동기록지 서식) | 'plan'(활동계획서 달력)
+let rptWeekOffset = typeof currentWeekOffset !== 'undefined' ? currentWeekOffset : 0;
+let rptView = 'record'; // 'record'(활동기록지 서식) | 'plan'(활동계획서 달력) | 'obs'(관찰/상담일지) | 'weekly'(주간일정표)
 let rptUserName = '';
 
 // 📌 특정 날짜/이용인 기준, 지정 dayData(계획 또는 실제)에서 6개 슬롯별 배정 프로그램 추출
@@ -160,6 +161,7 @@ function openActivityRecordModal(preferredView = 'record', preferredUser = '', p
   rptView = preferredView || 'record';
   rptYear = preferredYear || ttYear || attYear || _now.getFullYear();
   rptMonth = preferredMonth || ttMonth || attMonth || (_now.getMonth() + 1);
+  rptWeekOffset = typeof currentWeekOffset !== 'undefined' ? currentWeekOffset : 0;
   rptUserName = preferredUser || document.getElementById('ttUserSelect')?.value || '';
 
   populateReportUserSelect(rptUserName);
@@ -183,6 +185,10 @@ function updateReportViewToggleUI() {
   const btnRec = document.getElementById('rptViewBtn-record');
   const btnPlan = document.getElementById('rptViewBtn-plan');
   const btnObs = document.getElementById('rptViewBtn-obs');
+  const btnWeekly = document.getElementById('rptViewBtn-weekly');
+  const userSel = document.getElementById('rptUserSelect');
+  const redBar = document.getElementById('rptReductionBar');
+
   if (btnRec) {
     btnRec.className = rptView === 'record'
       ? 'px-3 py-1 rounded-lg text-xs sm:text-sm font-black bg-blue-600 text-white shadow-2xs whitespace-nowrap'
@@ -198,9 +204,27 @@ function updateReportViewToggleUI() {
       ? 'px-3 py-1 rounded-lg text-xs sm:text-sm font-black bg-emerald-600 text-white shadow-2xs whitespace-nowrap'
       : 'px-3 py-1 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-emerald-700 whitespace-nowrap';
   }
+  if (btnWeekly) {
+    btnWeekly.className = rptView === 'weekly'
+      ? 'px-3 py-1 rounded-lg text-xs sm:text-sm font-black bg-amber-600 text-white shadow-2xs whitespace-nowrap'
+      : 'px-3 py-1 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-amber-700 whitespace-nowrap';
+  }
+  if (userSel) {
+    if (rptView === 'weekly') userSel.classList.add('hidden');
+    else userSel.classList.remove('hidden');
+  }
+  if (redBar) {
+    if (rptView === 'weekly') redBar.classList.add('hidden');
+    else redBar.classList.remove('hidden');
+  }
 }
 
 function changeReportMonth(delta) {
+  if (rptView === 'weekly') {
+    rptWeekOffset += delta;
+    renderActivityReportContent();
+    return;
+  }
   rptMonth += delta;
   if (rptMonth < 1) { rptMonth = 12; rptYear--; }
   else if (rptMonth > 12) { rptMonth = 1; rptYear++; }
@@ -269,6 +293,11 @@ let lastRenderedReportData = null;
 function printActivityReport() {
   const area = document.getElementById('activityReportPrintArea');
   if (!area) return;
+
+  if (rptView === 'weekly') {
+    window.print();
+    return;
+  }
 
   if (rptView === 'record') {
     if (!lastRenderedReportData?.hasLockedPlan) {
@@ -683,10 +712,23 @@ function buildUserMonthlyReportData(year, month, uName) {
 // 📌 미리보기 영역 렌더링
 function renderActivityReportContent() {
   const titleEl = document.getElementById('rptMonthTitle');
-  if (titleEl) titleEl.innerText = `${rptYear}년 ${rptMonth}월`;
-
   const container = document.getElementById('activityReportPrintArea');
   if (!container) return;
+
+  // 주간일정표 뷰 (계획 확정 여부·이용인 선택과 무관하게 주간 프로그램 출력)
+  if (rptView === 'weekly') {
+    const wInfo = getWeekInfo(rptWeekOffset);
+    if (titleEl) titleEl.innerText = `${wInfo.year}년 ${wInfo.month}월 ${wInfo.weekOfMonth}주차`;
+    const verifyBar = document.getElementById('rptVerifyBar');
+    if (verifyBar) {
+      verifyBar.className = 'no-print hidden';
+      verifyBar.innerHTML = '';
+    }
+    container.innerHTML = renderWeeklySchedulePrintHTML(rptWeekOffset);
+    return;
+  }
+
+  if (titleEl) titleEl.innerText = `${rptYear}년 ${rptMonth}월`;
 
   if (!rptUserName) {
     container.innerHTML = `<div class="py-16 text-center text-slate-400 font-bold text-sm">상단에서 출력할 이용인을 선택해 주세요.</div>`;
@@ -1153,6 +1195,161 @@ function renderObservationLogPrintHTML(data) {
           ${bodyRowsHtml}
         </tbody>
       </table>
+    </div>
+  `;
+}
+
+// 📌 [양식 4] 주간 프로그램 일정표 (오전 / 오후1 / 오후2 · 그룹 A~C + 사용 시 D · A4 가로 출력)
+function renderWeeklySchedulePrintHTML(weekOffset) {
+  if (typeof initScheduleForWeek === 'function') initScheduleForWeek(weekOffset);
+  const weekInfo = getWeekInfo(weekOffset);
+  const weekData = weeklySchedules[weekOffset] || [];
+
+  const mainSlots = [];
+  TIME_SLOTS.forEach((slot, sIdx) => {
+    if (!slot.isSub) mainSlots.push({ slot, sIdx });
+  });
+
+  // 그룹별 참석자/제공인력 HTML 생성 (프로그램 탭 카드와 동일한 매칭·분리·개별배정 로직)
+  const buildGroupAttendeesHtml = (group, dayName, slotKey, dateStr, ym) => {
+    if (!group) return '';
+    const lines = [];
+    const displayedUsers = new Set();
+
+    (group.matchedStaffNames || []).forEach(sName => {
+      const isSeparated = (group.separatedStaffNames || []).includes(sName);
+      const st = (staff || []).find(x => x.name === sName);
+      const rawUsers = st && typeof getStaffMatchedUsersForMonth === 'function'
+        ? getStaffMatchedUsersForMonth(st, ym)
+        : [];
+      const attending = rawUsers.filter(uName => {
+        const uObj = (users || []).find(x => x.name === uName);
+        if (!uObj || typeof isUserAttendingSlot !== 'function' || !isUserAttendingSlot(uObj, dayName, slotKey, dateStr)) return false;
+        if (isSeparated) return (group.customUserNames || []).includes(uName);
+        return true;
+      });
+      attending.forEach(uName => displayedUsers.add(uName));
+      const isVac = typeof isStaffOnVacationOnDate === 'function' && isStaffOnVacationOnDate(sName, dateStr);
+      const uText = attending.length > 0 ? attending.join(', ') : '없음';
+      const sText = isVac ? `<span class="text-rose-600 line-through">${sName}</span><span class="text-rose-600 font-black">(휴)</span>` : sName;
+      lines.push(`${uText} <span class="text-slate-500">/ ${sText}</span>`);
+    });
+
+    const standalone = (group.customUserNames || []).filter(uName => {
+      if (displayedUsers.has(uName)) return false;
+      const uObj = (users || []).find(x => x.name === uName);
+      return uObj && uObj.status !== '종료';
+    });
+    if (standalone.length > 0) {
+      lines.push(`${standalone.join(', ')} <span class="text-slate-400">(개별)</span>`);
+    }
+
+    return lines.join('<br>');
+  };
+
+  let bodyRowsHtml = '';
+  mainSlots.forEach(({ slot, sIdx }) => {
+    // 기본 3개 그룹(A/B/C) 출력, 그룹D에 프로그램명이나 인원이 있으면 4행으로 자동 확장
+    const hasGroupD = DAY_NAMES.some((_, dIdx) => {
+      const day = weekData[dIdx];
+      if (!day || day.isOffDay) return false;
+      const gD = day.slots?.[sIdx]?.groups?.[3];
+      return gD && ((gD.name || '').trim() || (gD.matchedStaffNames || []).length > 0 || (gD.customUserNames || []).length > 0);
+    });
+    const rowCount = hasGroupD ? 4 : 3;
+
+    for (let gIdx = 0; gIdx < rowCount; gIdx++) {
+      bodyRowsHtml += `<tr>`;
+      if (gIdx === 0) {
+        bodyRowsHtml += `
+          <td rowspan="${rowCount}" class="border border-slate-700 bg-slate-100 text-center font-black text-xs sm:text-sm align-middle px-1 py-2">
+            <div>${slot.key}</div>
+            <div class="text-[10px] font-bold text-slate-500 mt-0.5">${slot.shortName}</div>
+          </td>
+        `;
+      }
+
+      DAY_NAMES.forEach((dayName, dIdx) => {
+        const day = weekData[dIdx];
+        const dateStr = weekInfo.dayFullDates[dIdx];
+        const ym = dateStr.substring(0, 7);
+
+        if (day?.isOffDay) {
+          if (gIdx === 0) {
+            bodyRowsHtml += `
+              <td rowspan="${rowCount}" class="border border-slate-700 bg-rose-50/70 text-center text-rose-700 font-black text-xs align-middle px-1.5 py-2">
+                ${(day.offNote || '휴무').replace(/</g, '&lt;')}
+              </td>
+            `;
+          }
+          return;
+        }
+
+        const group = day?.slots?.[sIdx]?.groups?.[gIdx] || null;
+        const gLabel = group?.id || ['A', 'B', 'C', 'D'][gIdx];
+        const rawProgName = (group?.name || '').trim();
+        const progDisplay = rawProgName
+          ? (group.locType === '협력' && !rawProgName.includes('(협)') ? `${rawProgName}(협)` : rawProgName)
+          : '';
+        const locBadge = (rawProgName && group?.locType && group.locType !== '내부')
+          ? `<span class="text-[9.5px] font-bold ml-1 ${group.locType === '외부' ? 'text-emerald-700' : 'text-rose-700'}">[${group.locType}]</span>`
+          : '';
+        const attendeesHtml = buildGroupAttendeesHtml(group, dayName, slot.key, dateStr, ym);
+        const hasContent = !!(rawProgName || attendeesHtml);
+
+        bodyRowsHtml += `
+          <td class="border border-slate-700 px-2 py-1.5 align-top text-left leading-snug" style="min-height: 54px;">
+            ${hasContent ? `
+              <div class="text-[11px] font-black text-slate-900 mb-0.5">
+                <span class="text-blue-800 mr-1">그룹${gLabel}</span>${progDisplay.replace(/</g, '&lt;')}${locBadge}
+              </div>
+              <div class="text-[10px] font-semibold text-slate-700 break-words">${attendeesHtml || '<span class="text-slate-300">-</span>'}</div>
+            ` : `<div class="text-[10px] text-slate-300 h-10">&nbsp;</div>`}
+          </td>
+        `;
+      });
+
+      bodyRowsHtml += `</tr>`;
+    }
+  });
+
+  return `
+    <div class="report-sheet report-sheet-weekly box-border bg-white text-slate-900 mx-auto max-w-[1060px] p-4 sm:p-5">
+      <div class="text-center mb-3">
+        <h2 class="text-lg sm:text-xl font-black tracking-tight">
+          ${weekInfo.year}년 ${weekInfo.month}월 ${weekInfo.weekOfMonth}주차 주간 프로그램
+        </h2>
+        <p class="text-xs font-bold text-slate-500 mt-0.5">${weekInfo.sub}</p>
+      </div>
+
+      <table class="w-full table-fixed border-collapse border-2 border-slate-800">
+        <colgroup>
+          <col style="width: 7%;">
+          <col style="width: 18.6%;">
+          <col style="width: 18.6%;">
+          <col style="width: 18.6%;">
+          <col style="width: 18.6%;">
+          <col style="width: 18.6%;">
+        </colgroup>
+        <thead class="bg-slate-200/80 text-xs font-black">
+          <tr>
+            <th class="border border-slate-700 px-1 py-2">구분</th>
+            ${DAY_NAMES.map((dName, i) => `
+              <th class="border border-slate-700 px-1 py-2">
+                <span>${dName}</span>
+                <span class="text-[10.5px] font-bold text-slate-600 ml-1">(${weekInfo.dayDates[i]})</span>
+              </th>
+            `).join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${bodyRowsHtml}
+        </tbody>
+      </table>
+
+      <div class="mt-2.5 text-right text-[11px] font-bold text-slate-500">
+        안성시 발달장애인 활동센터
+      </div>
     </div>
   `;
 }

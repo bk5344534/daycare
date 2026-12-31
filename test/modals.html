@@ -787,6 +787,7 @@
             <button id="rptViewBtn-record" onclick="setReportViewMode('record')" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-black bg-blue-600 text-white shadow-2xs whitespace-nowrap">활동기록지 (서식)</button>
             <button id="rptViewBtn-plan" onclick="setReportViewMode('plan')" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-indigo-700 whitespace-nowrap">활동계획서 (달력)</button>
             <button id="rptViewBtn-obs" onclick="setReportViewMode('obs')" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-emerald-700 whitespace-nowrap">관찰/상담일지</button>
+            <button id="rptViewBtn-weekly" onclick="setReportViewMode('weekly')" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-amber-700 whitespace-nowrap">주간일정표</button>
           </div>
         </div>
 
@@ -805,7 +806,7 @@
       </div>
 
       <!-- 계획시간 축소사유 입력 바 (인쇄 시 숨김) -->
-      <div class="no-print flex flex-wrap items-center gap-2 py-2 border-b border-slate-100 text-xs shrink-0">
+      <div id="rptReductionBar" class="no-print flex flex-wrap items-center gap-2 py-2 border-b border-slate-100 text-xs shrink-0">
         <span class="font-black text-slate-600 whitespace-nowrap">계획시간 축소사유 (선택):</span>
         <input type="text" id="rptReductionReasonInput" placeholder="예: 이용인 개인 사정 및 병원 진료로 일 5.5시간 이용" class="flex-1 min-w-[200px] px-3 py-1.5 border border-slate-200 rounded-lg font-bold outline-none focus:border-blue-500">
         <button onclick="saveReportReductionReason()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-lg whitespace-nowrap">사유 저장</button>

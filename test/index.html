@@ -43,6 +43,8 @@
     /* A4 인쇄 전용 스타일 (활동계획서 / 활동기록지 출력) */
     @media print {
       @page { size: A4 portrait; margin: 8mm; }
+      @page weekly-landscape { size: A4 landscape; margin: 8mm; }
+      .report-sheet-weekly { page: weekly-landscape; }
       html, body {
         margin: 0 !important;
         padding: 0 !important;
