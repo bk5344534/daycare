@@ -1262,9 +1262,9 @@ function renderWeeklySchedulePrintHTML(weekOffset) {
       bodyRowsHtml += `<tr>`;
       if (gIdx === 0) {
         bodyRowsHtml += `
-          <td rowspan="${rowCount}" class="border border-slate-700 bg-slate-100 text-center font-black text-[10px] align-middle px-0.5 py-1 leading-tight">
+          <td rowspan="${rowCount}" class="border border-slate-700 bg-slate-100 text-center font-black text-[11px] align-middle px-0.5 py-1.5 leading-tight">
             <div>${slot.key}</div>
-            <div class="text-[8px] font-bold text-slate-500 mt-0.5 whitespace-nowrap">${slot.shortName}</div>
+            <div class="text-[9px] font-bold text-slate-500 mt-0.5 whitespace-nowrap">${slot.shortName}</div>
           </td>
         `;
       }
@@ -1292,19 +1292,19 @@ function renderWeeklySchedulePrintHTML(weekOffset) {
           ? rawProgName.replace(/\s*\(협\)\s*/g, '').trim()
           : rawProgName;
         const locBadge = (cleanProgName && group?.locType && group.locType !== '내부')
-          ? `<span class="text-[8.5px] font-bold ml-0.5 ${group.locType === '외부' ? 'text-emerald-700' : 'text-rose-700'}">[${group.locType}]</span>`
+          ? `<span class="text-[9.5px] font-bold ml-0.5 ${group.locType === '외부' ? 'text-emerald-700' : 'text-rose-700'}">[${group.locType}]</span>`
           : '';
         const attendeesHtml = buildGroupAttendeesHtml(group, dayName, slot.key, dateStr, ym);
         const hasContent = !!(cleanProgName || attendeesHtml);
 
         bodyRowsHtml += `
-          <td class="border border-slate-700 px-1.5 py-1 align-top text-left leading-[1.25]">
+          <td class="border border-slate-700 px-1.5 py-1.5 align-top text-left leading-[1.3]">
             ${hasContent ? `
-              <div class="text-[9.5px] font-black text-slate-900 mb-0.5 leading-tight">
+              <div class="text-[11px] font-black text-slate-900 mb-0.5 leading-tight">
                 <span class="text-blue-800 mr-0.5">그룹${gLabel}</span>${cleanProgName.replace(/</g, '&lt;')}${locBadge}
               </div>
-              <div class="text-[8.5px] font-semibold text-slate-700 break-words leading-[1.25]">${attendeesHtml || '<span class="text-slate-300">-</span>'}</div>
-            ` : `<div class="text-[8.5px] text-slate-300 h-6">&nbsp;</div>`}
+              <div class="text-[10px] font-semibold text-slate-700 break-words leading-[1.3]">${attendeesHtml || '<span class="text-slate-300">-</span>'}</div>
+            ` : `<div class="text-[10px] text-slate-300 h-7">&nbsp;</div>`}
           </td>
         `;
       });
@@ -1316,28 +1316,28 @@ function renderWeeklySchedulePrintHTML(weekOffset) {
   return `
     <div class="report-sheet box-border bg-white text-slate-900 mx-auto max-w-[1000px] p-2.5 sm:p-3 flex flex-col" style="page-break-inside:avoid; break-inside:avoid;">
       <div class="text-center mb-2 shrink-0">
-        <h2 class="text-base sm:text-lg font-black tracking-tight">
+        <h2 class="text-lg sm:text-xl font-black tracking-tight">
           ${weekInfo.year}년 ${weekInfo.month}월 ${weekInfo.weekOfMonth}주차 주간 프로그램
-          <span class="text-xs font-bold text-slate-500 ml-1">${weekInfo.sub}</span>
+          <span class="text-sm font-bold text-slate-500 ml-1">${weekInfo.sub}</span>
         </h2>
       </div>
 
       <table class="w-full table-fixed border-collapse border-2 border-slate-800">
         <colgroup>
-          <col style="width: 5%;">
-          <col style="width: 19%;">
-          <col style="width: 19%;">
-          <col style="width: 19%;">
-          <col style="width: 19%;">
-          <col style="width: 19%;">
+          <col style="width: 5.5%;">
+          <col style="width: 18.9%;">
+          <col style="width: 18.9%;">
+          <col style="width: 18.9%;">
+          <col style="width: 18.9%;">
+          <col style="width: 18.9%;">
         </colgroup>
-        <thead class="bg-slate-200/80 text-[11px] font-black">
+        <thead class="bg-slate-200/80 text-xs font-black">
           <tr>
             <th class="border border-slate-700 px-0.5 py-1.5 whitespace-nowrap">구분</th>
             ${DAY_NAMES.map((dName, i) => `
               <th class="border border-slate-700 px-1 py-1.5">
                 <span>${dName}</span>
-                <span class="text-[9.5px] font-bold text-slate-600 ml-0.5">(${weekInfo.dayDates[i]})</span>
+                <span class="text-[10.5px] font-bold text-slate-600 ml-0.5">(${weekInfo.dayDates[i]})</span>
               </th>
             `).join('')}
           </tr>
